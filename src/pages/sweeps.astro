@@ -2,160 +2,347 @@
 import { getCollection, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import SignalTag from '../components/SignalTag.astro';
-import { fmtDate } from '../lib/taxonomy';
+import PageHead from '../components/explain/PageHead.astro';
+import Reservation from '../components/explain/Reservation.astro';
+import { fmtDate, newLeadUrl } from '../lib/taxonomy';
 
 const sweeps = (await getCollection('sweeps')).sort((a, b) => b.data.published.valueOf() - a.data.published.valueOf());
 const rendered = await Promise.all(sweeps.map(async (s) => ({ s, Content: (await render(s)).Content })));
+
+/**
+ * The fields this page lays out by hand. Anything else the schema gains later is shown
+ * in the card under its own name, so the page keeps up with the content without an edit here.
+ */
+const KNOWN = new Set(['name', 'by', 'published', 'signals', 'scanned', 'flagged', 'method', 'caveat', 'sources']);
+const humanise = (key: string) => {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+const isLink = (v: unknown): v is { label: string; url: string } =>
+  !!v && typeof v === 'object' && typeof (v as any).url === 'string' && typeof (v as any).label === 'string';
+const extras = (data: Record<string, unknown>) =>
+  Object.entries(data)
+    .filter(([k, v]) => !KNOWN.has(k) && v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => {
+      if (v instanceof Date) return { key: k, label: humanise(k), text: fmtDate(v) };
+      if (Array.isArray(v) && v.length && v.every(isLink)) return { key: k, label: humanise(k), links: v as { label: string; url: string }[] };
+      if (Array.isArray(v) && v.every((x) => typeof x === 'string' || typeof x === 'number')) return { key: k, label: humanise(k), text: v.join(', ') };
+      if (typeof v === 'string' || typeof v === 'number') return { key: k, label: humanise(k), text: String(v) };
+      return null;
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+// Rows in each card: header, run by, published, signals, scanned, flagged, method, caveat, notes, sources, plus extras.
+const maxExtras = Math.max(0, ...rendered.map(({ s }) => extras(s.data as Record<string, unknown>).length));
+const rowCount = 9 + maxExtras;
 ---
 
-<Base title="Sweeps" description="Large automated scans of the scientific literature: what each checked, what it flagged, and where it can go wrong.">
-  <div class="wrap page">
-    <header class="page-head">
-      <h1>Sweeps</h1>
-      <p class="lede">
-        Large automated scans that flag many papers at once. A sweep’s flags are leads, not cases, until someone checks
-        each paper.
-      </p>
-    </header>
+<Base title="Sweeps" description="Large automated scans of the scientific literature, side by side: who ran each, what it checked, what it flagged, and where it can go wrong.">
+  <div class="wrap">
+    <PageHead>
+      <Fragment slot="title">Sweeps, side by side</Fragment>
+      A sweep is a large automated scan that flags many papers at once. Here is who ran each one, what it checked, what it
+      flagged and where it can go wrong.
+    </PageHead>
 
-    {
-      rendered.map(({ s, Content }) => (
-        <article id={s.id} class="sweep">
-          <header>
-            <span class="mono date">{fmtDate(s.data.published)}</span>
-            <h2>{s.data.name}</h2>
-            <p class="by">{s.data.by}</p>
-          </header>
-          <div class="grid">
-            <dl class="facts">
-              <div>
-                <dt>Scanned</dt>
-                <dd>{s.data.scanned}</dd>
+    <ol class="path" aria-label="How a sweep becomes a case">
+      <li>
+        <span class="step mono">1</span>
+        <div>
+          <h2>A sweep scans</h2>
+          <p>Software checks thousands or millions of papers for one pattern.</p>
+        </div>
+      </li>
+      <li>
+        <span class="step mono">2</span>
+        <div>
+          <h2>Its flags are leads</h2>
+          <p>A flag means “look here”. At this scale some flags will be wrong.</p>
+        </div>
+      </li>
+      <li>
+        <span class="step mono">3</span>
+        <div>
+          <h2>A person checks</h2>
+          <p>A flag can become a case once it is tied to one paper and a check anyone can rerun.</p>
+        </div>
+      </li>
+    </ol>
+
+    <ul class="cards" style={`--rows:${rowCount}`}>
+      {
+        rendered.map(({ s, Content }) => {
+          const more = extras(s.data as Record<string, unknown>);
+          return (
+            <li id={s.id} class="card">
+              <header class="r-head">
+                <p class="date mono">{fmtDate(s.data.published)}</p>
+                <h2>{s.data.name}</h2>
+              </header>
+              <div class="r">
+                <p class="k">Run by</p>
+                <p class="v">{s.data.by}</p>
               </div>
-              <div>
-                <dt>Flagged</dt>
-                <dd class="flagged">{s.data.flagged}</dd>
-              </div>
-              <div>
-                <dt>Method</dt>
-                <dd>{s.data.method}</dd>
-              </div>
-              <div>
-                <dt>Signals</dt>
-                <dd class="tags">
+              <div class="r">
+                <p class="k">Looked for</p>
+                <p class="v tags">
                   {s.data.signals.map((id) => (
                     <SignalTag id={id} />
                   ))}
-                </dd>
+                </p>
               </div>
-            </dl>
-            <div class="notes">
-              <div class="prose">
-                <Content />
+              <div class="r">
+                <p class="k">Papers scanned</p>
+                <p class="v">{s.data.scanned}</p>
               </div>
-              <p class="caveat">
-                <strong>Where it can go wrong.</strong> {s.data.caveat}
-              </p>
-              <ul class="sources">
-                {s.data.sources.map((src) => (
-                  <li>
-                    <a href={src.url}>{src.label}</a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </article>
-      ))
-    }
+              <div class="r">
+                <p class="k">Papers flagged</p>
+                <p class="v"><span class="hl">{s.data.flagged}</span></p>
+              </div>
+              <div class="r">
+                <p class="k">Method</p>
+                <p class="v">{s.data.method}</p>
+              </div>
+              <div class="r r-caveat">
+                <Reservation title="Where it can go wrong">
+                  <p>{s.data.caveat}</p>
+                </Reservation>
+              </div>
+              <div class="r r-notes">
+                <p class="k">Notes</p>
+                <div class="v prose-s"><Content /></div>
+              </div>
+              <div class="r">
+                <p class="k">Sources</p>
+                <ul class="v sources">
+                  {
+                    s.data.sources.map((src) => (
+                      <li>
+                        <a href={src.url} rel="noopener">{src.label}</a>
+                      </li>
+                    ))
+                  }
+                </ul>
+              </div>
+              {
+                more.map((m) => (
+                  <div class="r">
+                    <p class="k">{m.label}</p>
+                    {'links' in m && m.links ? (
+                      <ul class="v sources">
+                        {m.links.map((l) => (
+                          <li>
+                            <a href={l.url} rel="noopener">{l.label}</a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p class="v">{'text' in m ? m.text : ''}</p>
+                    )}
+                  </div>
+                ))
+              }
+            </li>
+          );
+        })
+      }
+    </ul>
+
+    <section class="more" aria-labelledby="more-h">
+      <h2 id="more-h">Reading the numbers</h2>
+      <div class="more-grid">
+        <p>
+          <strong>Compare the denominators, not only the totals.</strong> A scan of millions of papers and a scan of a few
+          thousand with figure files measure different things, even when both flag a few hundred papers.
+        </p>
+        <p>
+          <strong>Overlap is a cross-check.</strong> When two teams run similar methods separately and flag some of the same
+          papers, that is more reassuring than either list alone. It still does not tell you why a pattern is there.
+        </p>
+        <p>
+          <strong>Counts can differ between reports.</strong> We quote each sweep from its own authors and the sources linked
+          in its column, and say so where figures disagree.
+        </p>
+      </div>
+      <p class="missing">
+        Know a sweep that is missing? <a href={newLeadUrl}>Tell us about it</a>, with a link to the public write-up.
+      </p>
+    </section>
   </div>
 </Base>
 
 <style>
-  .page {
-    padding-top: var(--s-8);
+  /* From scan to case */
+  .path {
+    list-style: none;
+    margin: 0 0 var(--s-8);
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: var(--rule-strong);
+    background: var(--sheet);
   }
-  .page-head {
-    margin-bottom: var(--s-7);
+  .path li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--s-4);
+    padding: var(--s-4) var(--s-5);
+    border-left: var(--rule);
   }
-  .page-head h1 {
-    font-size: var(--t-3xl);
-    letter-spacing: -0.028em;
-    margin-bottom: var(--s-4);
+  .path li:first-child {
+    border-left: 0;
   }
-  .sweep {
-    padding-block: var(--s-7);
-    border-top: var(--rule-strong);
-    scroll-margin-top: var(--s-4);
+  .step {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    font-weight: 500;
+    box-shadow: inset 0 0 0 1.5px var(--ballpoint);
+    color: var(--ballpoint);
   }
-  .sweep header {
+  .path h2 {
+    font-size: var(--t-md);
+    margin-bottom: var(--s-1);
+  }
+  .path p {
+    margin: 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+
+  /* One column per sweep, rows aligned across columns */
+  .cards {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 0 var(--s-5);
+  }
+  .card {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span var(--rows);
+    row-gap: 0;
+    padding: 0 var(--s-4) var(--s-5);
+    background: var(--sheet);
+    border: var(--rule-strong);
     margin-bottom: var(--s-5);
+    scroll-margin-top: var(--s-4);
+    min-width: 0;
+  }
+  .card:target {
+    outline: var(--select);
+    outline-offset: 3px;
+  }
+  .r-head {
+    padding-block: var(--s-4) var(--s-3);
+    margin-inline: calc(var(--s-4) * -1);
+    padding-inline: var(--s-4);
+    background: var(--gutter);
+    border-bottom: var(--rule-strong);
   }
   .date {
+    margin: 0 0 var(--s-1);
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
-  .sweep h2 {
-    margin: var(--s-2) 0 var(--s-2);
-    max-width: 24ch;
+  .r-head h2 {
+    font-size: var(--t-lg);
+    line-height: 1.1;
   }
-  .by {
-    color: var(--ink-2);
-    margin: 0;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--s-7);
-  }
-  .facts {
-    margin: 0;
-    background: var(--sheet);
-    border: var(--rule);
-    align-self: start;
-  }
-  .facts div {
-    display: grid;
-    grid-template-columns: 6.5rem 1fr;
-    gap: var(--s-4);
-    padding: var(--s-3) var(--s-4);
+  .r {
+    padding-block: var(--s-3);
     border-bottom: var(--rule);
+    min-width: 0;
   }
-  .facts div:last-child {
+  .r:last-child {
     border-bottom: 0;
   }
-  .facts dt {
+  .k {
+    margin: 0 0 var(--s-1);
     font-size: var(--t-sm);
-    font-weight: 600;
-    font-stretch: 80%;
-    color: var(--ink-3);
+    font-weight: 650;
+    font-stretch: 82%;
+    color: var(--ink-2);
   }
-  .facts dd {
+  .v {
     margin: 0;
     font-size: var(--t-sm);
-  }
-  .flagged {
-    font-weight: 650;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
   }
   .tags {
     display: flex;
     flex-wrap: wrap;
     gap: var(--s-1);
   }
-  .caveat {
+  .r-caveat {
+    border-bottom: 0;
+  }
+  .r-caveat :global(.reservation) {
+    padding: var(--s-3);
+  }
+  .r-caveat :global(.res-title) {
     font-size: var(--t-sm);
-    padding: var(--s-3) var(--s-4);
-    border-left: 3px solid var(--highlighter-edge);
-    background: color-mix(in srgb, var(--highlighter) 22%, var(--sheet));
+  }
+  .r-caveat :global(.res-body) {
+    font-size: var(--t-sm);
+  }
+  .prose-s :global(p) {
+    margin: 0;
   }
   .sources {
-    padding-left: 1.1em;
-    font-size: var(--t-sm);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s-2);
   }
+
+  .more {
+    margin-top: var(--s-7);
+    padding-top: var(--s-6);
+    border-top: var(--rule-strong);
+  }
+  .more h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-5);
+  }
+  .more-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-6);
+    max-width: 62rem;
+  }
+  .more-grid p {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    margin: 0;
+  }
+  .more-grid strong {
+    color: var(--ink);
+    display: block;
+  }
+  .missing {
+    margin-top: var(--s-6);
+  }
+
   @media (max-width: 52rem) {
-    .grid {
+    .path {
       grid-template-columns: 1fr;
-      gap: var(--s-5);
+    }
+    .path li {
+      border-left: 0;
+      border-top: var(--rule);
+    }
+    .path li:first-child {
+      border-top: 0;
+    }
+    .more-grid {
+      grid-template-columns: 1fr;
+      gap: var(--s-4);
     }
   }
 </style>

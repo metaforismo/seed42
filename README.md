@@ -19,16 +19,32 @@ the last word. See [Principles](src/pages/principles.astro).
 | **Leads** | Public claims not yet tied to a DOI. They never name authors | `src/data/leads.yaml` |
 | **Projects** | Other people and tools doing this work | `src/data/projects.yaml` |
 
-The vocabularies, six **signals** (kinds of anomaly) and six **statuses**, are defined in
+The vocabularies, six **signals** (kinds of anomaly) and eight **statuses** (flagged, reproduced, responded,
+expression of concern, corrected, retracted, explained, withdrawn), are defined in
 [`src/lib/taxonomy.ts`](src/lib/taxonomy.ts). The content schema is in [`src/content.config.ts`](src/content.config.ts),
-and the build fails if an entry doesn't match it.
+and the build fails if an entry doesn't match it. How the pieces fit together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## For agents
+
+Seed42 is built to be read and fed by software.
+
+- **Read:** [`/api/registry.json`](https://seed42.vercel.app/api/registry.json),
+  [`/api/cases.json`](https://seed42.vercel.app/api/cases.json),
+  [`/api/doi-index.json`](https://seed42.vercel.app/api/doi-index.json), [`/feed.xml`](https://seed42.vercel.app/feed.xml),
+  [`/llms.txt`](https://seed42.vercel.app/llms.txt).
+- **Submit:** read the [agent guide](docs/AGENT_GUIDE.md) and the
+  [submission schema](https://seed42.vercel.app/api/submission.schema.json), then open an issue with one JSON block.
+  A workflow checks the structure and labels it within a minute.
+- **Work on this repository:** [AGENTS.md](AGENTS.md).
 
 ## Contributing
 
 - **Report a case:** open an issue with the [case form](../../issues/new?template=case.yml).
 - **Report a lead without a DOI:** use the [lead form](../../issues/new?template=lead.yml).
+- **News about a listed case** (retraction, correction, an error in the entry): the [update form](../../issues/new?template=update.yml).
+- **A large scan:** the [sweep form](../../issues/new?template=sweep.yml).
 - **Authors replying to a case:** use the [right of reply form](../../issues/new?template=right-of-reply.yml).
-- **Add an entry directly:** see [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Add an entry directly:** see [CONTRIBUTING.md](CONTRIBUTING.md). Editors follow [docs/TRIAGE.md](docs/TRIAGE.md).
 
 ## Running it
 
@@ -36,7 +52,7 @@ and the build fails if an entry doesn't match it.
 npm install
 npm run dev      # http://localhost:4321
 npm run build    # static site in dist/
-npx astro check  # type-check content and components
+npm run verify   # type-check, build, cross-entry validation, agent-guide examples
 ```
 
 Built with [Astro](https://astro.build). It's a static site with no database and no tracking, and it deploys anywhere

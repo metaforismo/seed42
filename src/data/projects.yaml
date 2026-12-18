@@ -13,8 +13,8 @@
   what: Flags tortured phrases, generated text and other fingerprints across the literature.
 - id: blacklight
   name: Blacklight Science
-  url: https://www.science.org/content/article/ai-sniffs-out-hundreds-papers-data-cooked-random-number-generators
-  what: Seed-matching scan for random-number fingerprints in published data.
+  url: https://blacklight.science/
+  what: Seed-matching scan for random-number fingerprints in published data, with a public per-paper list.
 - id: audit-science
   name: Audit Science
   url: https://audit.science/
@@ -23,3 +23,11 @@
   name: Casey Handmer's Alzheimer's audit
   url: https://science.caseyhandmer.com/alzheimers/
   what: GPU image matching across the most-cited Alzheimer's research groups.
+- id: metascience-observatory
+  name: Metascience Observatory
+  url: https://metascienceobservatory.org/
+  what: Open-source random-number detector run over Europe PMC, with a public reproduction repository for each finding.
+- id: duped
+  name: DUPED
+  url: https://rtrd.dev/duped/alz/
+  what: Image-duplication cases published in dated batches, each with the matched regions and correlation scores.

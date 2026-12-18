@@ -1,97 +1,268 @@
 ---
 import Base from '../layouts/Base.astro';
 import Status from '../components/Status.astro';
+import PageHead from '../components/explain/PageHead.astro';
 import { STATUSES, STATUS_IDS, SITE, replyUrl } from '../lib/taxonomy';
+
+const rules = [
+  {
+    h: 'Name papers, not people',
+    p: 'An entry is about a paper and its data. Authors appear only as they do in the citation.',
+    how: 'No careers, motives or private messages.',
+  },
+  {
+    h: 'Every claim is sourced',
+    p: 'Each claim points to the paper, its figures, its deposited data or a public report.',
+    how: 'If we can’t point to it, we don’t publish it.',
+  },
+  {
+    h: 'The innocent explanation is always shown',
+    p: 'Next to every anomaly sits the ordinary explanation that would account for it.',
+    how: 'We say whether it fits, and we keep cleared cases up.',
+  },
+  {
+    h: 'Authors have a right of reply',
+    p: 'Replies are published in full and unedited, whenever they arrive.',
+    how: 'Anyone connected to the paper can use the reply form.',
+  },
+  {
+    h: 'Corrections are logged',
+    p: 'Every change to an entry is public, dated and linked.',
+    how: 'If we get something wrong, we fix it and say so.',
+  },
+  {
+    h: 'No accusations of intent',
+    p: 'We describe what the numbers show, never why they are there or who is responsible.',
+    how: 'Verdicts belong to journals and institutions.',
+  },
+];
 ---
 
-<Base title="Principles" description="Seed42's editorial principles, status definitions, right of reply and corrections policy.">
-  <div class="wrap page">
-    <header class="page-head">
-      <h1>An anomaly is not an accusation.</h1>
-      <p class="lede">
-        Seed42 records what is visible in public data. It does not decide who did what, or why. These rules keep it that way.
-      </p>
-    </header>
+<Base title="Principles" description="The six rules behind Seed42: name papers not people, source every claim, show the innocent explanation, right of reply, logged corrections and no accusations of intent.">
+  <div class="wrap">
+    <PageHead>
+      <Fragment slot="title">An anomaly is <span class="pen-under">not</span> an accusation.</Fragment>
+      Seed42 records what is visible in public data. It does not decide who did what, or why. Six rules keep it that way.
+    </PageHead>
 
-    <div class="prose">
-      <h2>What we publish</h2>
-      <ul>
-        <li>Anomalies that anyone can check against the published paper, its figures or its deposited data.</li>
-        <li>The steps to reproduce each one, and the innocent explanation that would account for it.</li>
-        <li>What happened next: replies, corrections, retractions and explanations, each with a date and a link.</li>
-      </ul>
-
-      <h2>What we don’t publish</h2>
-      <ul>
-        <li>Claims of fraud or misconduct. Those are for institutions and journals to decide.</li>
-        <li>Anything about people beyond their names in the citation: no motives, careers or private messages.</li>
-        <li>Unreproducible claims. A lead without a paper stays a lead, and leads never name authors.</li>
-      </ul>
-
-      <h2>Words we use</h2>
-      <p>
-        We say <em>anomaly</em>, <em>match</em>, <em>flagged</em> and <em>reproduced</em>. We don’t say <em>fraud</em>,
-        <em>fake</em> or <em>fabricated</em> unless we are quoting a journal, an institution or a court.
-      </p>
-
-      <h2>How a case moves</h2>
-      <p>A status changes only when there is a dated, linked event behind it.</p>
-    </div>
-
-    <dl class="statuses">
+    <ol class="rules" aria-label="The six rules">
       {
-        STATUS_IDS.map((id) => (
-          <div>
-            <dt>
-              <Status id={id} />
-            </dt>
-            <dd>{STATUSES[id].explain}</dd>
-          </div>
+        rules.map((r, i) => (
+          <li class="rule">
+            <span class="no mono" aria-hidden="true">{i + 1}</span>
+            <h2>{r.h}</h2>
+            <p>{r.p}</p>
+            <p class="how">{r.how}</p>
+          </li>
         ))
       }
-    </dl>
+    </ol>
 
-    <div class="prose">
-      <h2>Right of reply</h2>
-      <p>
-        When a case enters the registry, we write to the corresponding author and the journal. Any reply is published on
-        the case page in full and unedited, whenever it arrives. Authors can also <a href={replyUrl}>reply directly</a>.
-      </p>
+    <section class="block two" aria-labelledby="publish-h">
+      <div>
+        <h2 id="publish-h">What we publish</h2>
+        <ul class="yes">
+          <li>Anomalies that anyone can check against the published paper, its figures or its deposited data.</li>
+          <li>The steps to reproduce each one, and the innocent explanation that would account for it.</li>
+          <li>What happened next: replies, corrections, retractions and explanations, each with a date and a link.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>What we don’t publish</h2>
+        <ul class="no-list">
+          <li>Verdicts about misconduct. Those are for institutions and journals to decide.</li>
+          <li>Anything about people beyond their names in the citation: no motives, careers or private messages.</li>
+          <li>Claims nobody can reproduce. A lead without a paper stays a lead, and leads never name authors.</li>
+        </ul>
+      </div>
+    </section>
 
-      <h2>Corrections and takedowns</h2>
-      <p>
-        If we get something wrong, we correct it on the case page and log the change; the full history of every entry is public
-        <a href={SITE.repo}>on GitHub</a>. If an anomaly turns out to have an innocent explanation, the case is marked
-        <em>Explained</em> and stays up, so the paper’s record shows it was checked and cleared. We remove an entry only if it
-        contains personal information or a factual error that cannot be corrected.
-      </p>
+    <section class="block" aria-labelledby="words-h">
+      <h2 id="words-h">Words we use</h2>
+      <div class="words">
+        <p>
+          We say <em>anomaly</em>, <em>match</em>, <em>flagged</em>, <em>reproduced</em> and <em>explained</em>. We write what
+          the numbers show: “Values in two experiments share the same decimals.”
+        </p>
+        <p>
+          We avoid any word that names a motive or hands down a verdict, unless we are quoting a journal, an institution or a
+          court, and then we say who said it.
+        </p>
+      </div>
+    </section>
 
-      <h2>About AI</h2>
-      <p>
-        Many anomalies are first found by AI models. A model’s judgement is a lead, never evidence. Evidence is a deterministic
-        check that anyone can rerun on the public files, such as a short script or a spreadsheet formula, and it is published
-        with the case. The tool and prompt that found the anomaly are recorded so the method can be audited.
-      </p>
-    </div>
+    <section class="block" aria-labelledby="moves-h">
+      <h2 id="moves-h">How a case moves</h2>
+      <p class="intro">A status changes only when there is a dated, linked event behind it.</p>
+      <dl class="statuses">
+        {
+          STATUS_IDS.map((id) => (
+            <div id={`status-${id}`}>
+              <dt>
+                <Status id={id} />
+              </dt>
+              <dd>{STATUSES[id].explain}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <section class="block three" aria-label="Replies, corrections and AI">
+      <div>
+        <h2 id="reply">Right of reply</h2>
+        <p>
+          When a case enters the registry, we write to the corresponding author and the journal. Any reply is published on the
+          case page in full and unedited, whenever it arrives. Authors can also <a href={replyUrl}>reply directly</a>.
+        </p>
+      </div>
+      <div>
+        <h2 id="corrections">Corrections and takedowns</h2>
+        <p>
+          If we get something wrong, we correct it on the case page and log the change. The full history of every entry is public{' '}
+          <a href={SITE.repo}>on GitHub</a>. If an anomaly has an innocent explanation, the case is marked <em>Explained</em> and
+          stays up, so the paper’s record shows it was checked and cleared. We remove an entry only if it contains personal
+          information or a factual error that cannot be corrected.
+        </p>
+      </div>
+      <div>
+        <h2 id="ai">About AI</h2>
+        <p>
+          Many anomalies are first found by AI models. A model’s judgement is a lead, never evidence. Evidence is a deterministic
+          check that anyone can rerun on the public files, such as a short script or a spreadsheet formula, and it is published
+          with the case. The tool and prompt that found the anomaly are recorded so the method can be audited.
+        </p>
+      </div>
+    </section>
+
+    <p class="more">
+      Questions about how this works? Read the <a href="/faq">FAQ</a>. Think we got a rule wrong?{' '}
+      <a href={`${SITE.repo}/issues/new/choose`}>Open an issue</a>.
+    </p>
   </div>
 </Base>
 
 <style>
-  .page {
-    padding-top: var(--s-8);
+  /* A blue pen stroke under the one word that matters */
+  .pen-under {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6 C 20 2, 40 8, 60 4 S 90 6, 99 3' fill='none' stroke='%232140b4' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E")
+      no-repeat 0 100% / 100% 0.22em;
+    padding-bottom: 0.14em;
   }
-  .page-head {
-    margin-bottom: var(--s-7);
-    max-width: 52rem;
+
+  .rules {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: var(--rule-strong);
+    background: var(--sheet);
   }
-  .page-head h1 {
-    font-size: var(--t-3xl);
-    line-height: 0.95;
-    letter-spacing: -0.028em;
-    margin-bottom: var(--s-5);
+  .rule {
+    padding: var(--s-5);
+    border-right: var(--rule);
+    border-bottom: var(--rule);
+  }
+  .rule:nth-child(3n) {
+    border-right: 0;
+  }
+  .rule:nth-last-child(-n + 3) {
+    border-bottom: 0;
+  }
+  .no {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    margin-bottom: var(--s-4);
+    font-weight: 500;
+    color: var(--ballpoint);
+    box-shadow: inset 0 0 0 1.5px var(--ballpoint);
+  }
+  .rule h2 {
+    font-size: var(--t-lg);
+    line-height: 1.1;
+    margin-bottom: var(--s-3);
+  }
+  .rule p {
+    margin: 0 0 var(--s-2);
+  }
+  .rule .how {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    margin: 0;
+  }
+
+  .block {
+    margin-top: var(--s-8);
+    padding-top: var(--s-6);
+    border-top: var(--rule-strong);
+  }
+  .block h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-4);
+  }
+  .two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-7);
+  }
+  .three {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-6);
+  }
+  .three p {
+    font-size: var(--t-sm);
+  }
+  .yes,
+  .no-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-width: 34rem;
+  }
+  .yes li,
+  .no-list li {
+    position: relative;
+    padding-left: 1.75rem;
+  }
+  .yes li + li,
+  .no-list li + li {
+    margin-top: var(--s-3);
+  }
+  .yes li::before,
+  .no-list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.45em;
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+  .yes li::before {
+    background: var(--ink);
+  }
+  .no-list li::before {
+    border: 1.5px dashed var(--pencil);
+  }
+  .words {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-6);
+    max-width: 62rem;
+  }
+  .words p {
+    margin: 0;
+  }
+
+  .intro {
+    color: var(--ink-2);
   }
   .statuses {
-    margin: var(--s-5) 0 var(--s-6);
+    margin: var(--s-5) 0 0;
     max-width: 52rem;
     background: var(--sheet);
     border: var(--rule);
@@ -103,6 +274,7 @@ import { STATUSES, STATUS_IDS, SITE, replyUrl } from '../lib/taxonomy';
     padding: var(--s-3) var(--s-4);
     border-bottom: var(--rule);
     align-items: baseline;
+    scroll-margin-top: var(--s-4);
   }
   .statuses div:last-child {
     border-bottom: 0;
@@ -112,7 +284,47 @@ import { STATUSES, STATUS_IDS, SITE, replyUrl } from '../lib/taxonomy';
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
+  .more {
+    margin-top: var(--s-8);
+  }
+
+  @media (max-width: 62rem) {
+    .rules {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .rule:nth-child(3n) {
+      border-right: var(--rule);
+    }
+    .rule:nth-child(2n) {
+      border-right: 0;
+    }
+    .rule:nth-last-child(-n + 3) {
+      border-bottom: var(--rule);
+    }
+    .rule:nth-last-child(-n + 2) {
+      border-bottom: 0;
+    }
+    .three {
+      grid-template-columns: 1fr;
+    }
+  }
   @media (max-width: 40rem) {
+    .rules {
+      grid-template-columns: 1fr;
+    }
+    .rule,
+    .rule:nth-child(n) {
+      border-right: 0;
+      border-bottom: var(--rule);
+    }
+    .rule:last-child {
+      border-bottom: 0;
+    }
+    .two,
+    .words {
+      grid-template-columns: 1fr;
+      gap: var(--s-5);
+    }
     .statuses div {
       grid-template-columns: 1fr;
       gap: var(--s-2);

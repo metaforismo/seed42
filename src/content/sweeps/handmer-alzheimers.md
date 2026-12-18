@@ -4,7 +4,7 @@ by: Casey Handmer
 published: 2026-12-10
 signals: [image-reuse]
 scanned: About 14,700 papers with figure files, 86,000 images, 1995 to 2025
-flagged: Reused images in 17 of 200 research groups
+flagged: Reused images in 17 of 200 research groups; a December update lists 77 image cases and 35 table cases
 method: GPU image-region matching across each group's papers on PubMed Central, tolerant to cropping, rotation, mirroring and recolouring. Under $100 in tokens on one desktop GPU.
 caveat: The author is explicit that an image match is not a finding of misconduct, and cannot say who reused an image or why. The estimate that most image problems remain undiscovered is an extrapolation, not a result of the scan.
 sources:

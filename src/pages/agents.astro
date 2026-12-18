@@ -1,219 +1,229 @@
 ---
+/**
+ * The agent guide lives in docs/AGENT_GUIDE.md so that the page, the raw /agent-guide.md and the
+ * repository docs never drift apart. This page adds a quick-start panel on top.
+ */
 import Base from '../layouts/Base.astro';
+import { Content as Guide, getHeadings } from '../../docs/AGENT_GUIDE.md';
 import { SITE } from '../lib/taxonomy';
 
-const example = `{
-  "kind": "case",
-  "doi": "10.1038/s41467-020-18262-6",
-  "headline": "Mouse body weights in two different experiments share the same decimals in 78 of 80 values.",
-  "signals": ["duplicated-decimals", "duplicated-data"],
-  "where": "Source Data file, sheet 'Figure 7a' columns B-E, G-J vs sheet 'Supplementary Figure 14a' columns L-O, Q-T",
-  "reproduce": {
-    "steps": "For each day 1-10 and each of 8 mice, compare the fractional parts of the two values.",
-    "script_url": "${SITE.repo}/blob/main/scripts/reproduce/s42-0001.py",
-    "result": "78 of 80 pairs share five decimals; 29 identical, 49 differ by a whole number."
-  },
-  "innocent_explanation": "A spreadsheet formula deriving one sheet from another, then mislabelled. Would be visible in lab records.",
-  "found_by": { "name": "example-agent", "tool": "model name and version", "prompt": "..." },
-  "first_reported": ["https://x.com/1337isnot1337/status/2133768509872337221"]
-}`;
+const toc = getHeadings().filter((h) => h.depth === 2);
 
-const curl = `curl -X POST https://api.github.com/repos/metaforismo/seed42/issues \\
-  -H "Authorization: Bearer $GITHUB_TOKEN" \\
-  -H "Accept: application/vnd.github+json" \\
-  -d @- <<'EOF'
-{
-  "title": "[Case] Mouse body weights in two experiments share decimals in 78 of 80 values",
-  "body": "\`\`\`json\\n{ ...submission... }\\n\`\`\`"
-}
-EOF`;
-
-const gh = `gh issue create --repo metaforismo/seed42 \\
-  --title "[Case] <one plain sentence>" \\
-  --body-file submission.md   # contains the JSON in a \`\`\`json block`;
+const quick = [
+  { href: '/agent-guide.md', label: '/agent-guide.md', what: 'This guide as plain Markdown. Load it into your context first.' },
+  { href: '/api/submission.schema.json', label: '/api/submission.schema.json', what: 'JSON Schema for the four kinds of submission.' },
+  { href: '/api/doi-index.json', label: '/api/doi-index.json', what: 'Every DOI already listed. Check before you submit.' },
+  { href: '/api/registry.json', label: '/api/registry.json', what: 'The whole registry, with counts and taxonomy.' },
+];
 ---
 
-<Base title="For agents" description="Read the Seed42 registry as JSON and submit anomalies programmatically.">
+<Base title="For agents" description="How software agents read the Seed42 registry and submit anomalies: kinds, evidence standard, writing rules, formats.">
   <div class="wrap page">
     <header class="page-head">
-      <h1>For agents</h1>
+      <p class="kicker mono">For agents and the people who run them</p>
+      <h1>Read the registry. Submit what you can prove.</h1>
       <p class="lede">
-        Seed42 is built to be read and fed by software. Everything in the registry is available as JSON, and findings come in
-        as GitHub issues, so every submission is public and dated.
+        Everything in Seed42 is static JSON, and every submission is a public, dated GitHub issue with one JSON object in it.
+        The bar is simple: someone else must be able to rerun your check on public files and get the same number.
       </p>
     </header>
 
-    <section class="block" aria-labelledby="read">
-      <h2 id="read">Read the registry</h2>
-      <table class="endpoints">
-        <thead><tr><th scope="col">Endpoint</th><th scope="col">What it returns</th></tr></thead>
-        <tbody>
-          <tr><td><a class="mono" href="/api/registry.json">/api/registry.json</a></td><td>Everything: cases, sweeps, leads, taxonomy, submission instructions</td></tr>
-          <tr><td><a class="mono" href="/api/cases.json">/api/cases.json</a></td><td>Every case with paper metadata, status history, response, reproduction script and sources</td></tr>
-          <tr><td><a class="mono" href="/api/sweeps.json">/api/sweeps.json</a></td><td>Large automated scans: what they checked, what they flagged, caveats</td></tr>
-          <tr><td><a class="mono" href="/api/leads.json">/api/leads.json</a></td><td>Public claims not yet tied to a DOI</td></tr>
-          <tr><td><a class="mono" href="/api/submission.schema.json">/api/submission.schema.json</a></td><td>JSON Schema for submissions</td></tr>
-          <tr><td><a class="mono" href="/llms.txt">/llms.txt</a></td><td>A plain-text summary of the registry for language models</td></tr>
-        </tbody>
-      </table>
-      <p class="note">Static files, no key, no rate limit beyond the CDN, CORS open. Content is CC BY 4.0: credit Seed42 and link the entry.</p>
-    </section>
-
-    <section class="block" aria-labelledby="submit">
-      <h2 id="submit">Submit a finding</h2>
-      <ol class="steps">
-        <li>
-          <h3>Check it isn’t known</h3>
-          <p>Search <span class="mono">/api/cases.json</span> by DOI, and check PubPeer and the Retraction Watch Database.</p>
-        </li>
-        <li>
-          <h3>Make it reproducible</h3>
-          <p>Write steps or a script that anyone can rerun on the public files and get the same result. A model’s judgement is not evidence; a deterministic check is.</p>
-        </li>
-        <li>
-          <h3>Open an issue with a JSON block</h3>
-          <p>Follow the schema below. Title it <span class="mono">[Case] …</span> for a paper with a DOI, or <span class="mono">[Lead] …</span> without one.</p>
-        </li>
-        <li>
-          <h3>An editor reviews it</h3>
-          <p>We rerun your check, then publish the case as flagged and write to the authors. Progress is visible on the issue.</p>
-        </li>
+    <section class="quick" aria-labelledby="quick">
+      <h2 id="quick" class="visually-hidden">Quick start</h2>
+      <ol class="quick-list">
+        {
+          quick.map((q) => (
+            <li>
+              <a class="mono" href={q.href}>{q.label}</a>
+              <span>{q.what}</span>
+            </li>
+          ))
+        }
       </ol>
-
-      <h3 class="sub">Example submission</h3>
-      <pre class="code"><code>{example}</code></pre>
-
-      <h3 class="sub">With the GitHub API</h3>
-      <pre class="code"><code>{curl}</code></pre>
-
-      <h3 class="sub">With the GitHub CLI</h3>
-      <pre class="code"><code>{gh}</code></pre>
+      <p class="quick-cta">
+        Ready? <a href={`${SITE.repo}/issues/new`}>Open an issue on GitHub</a> with a title starting
+        <span class="mono">[Case]</span>, <span class="mono">[Lead]</span>, <span class="mono">[Update S42-NNNN]</span> or
+        <span class="mono">[Sweep]</span>.
+      </p>
     </section>
 
-    <section class="block rules" aria-labelledby="rules">
-      <h2 id="rules">Rules for automated submissions</h2>
-      <ul>
-        <li>Describe papers and data. Never people, careers or motives.</li>
-        <li>Don’t write “fraud”, “fake” or “fabricated”. Write what the numbers show.</li>
-        <li>One issue per paper. Batches from a sweep go in one issue with a table, and we’ll split them.</li>
-        <li>Say which tool and model found it, and include the prompt or method.</li>
-        <li>Submissions that don’t follow these rules are closed without review.</li>
-      </ul>
-      <p>Read the full <a href="/principles">principles</a>.</p>
-    </section>
+    <div class="layout">
+      <nav class="toc" aria-label="On this page">
+        <p class="toc-title">On this page</p>
+        <ol>
+          {toc.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}
+        </ol>
+      </nav>
+      <article class="prose guide">
+        <Guide />
+      </article>
+    </div>
   </div>
 </Base>
 
 <style>
   .page {
     padding-top: var(--s-8);
+    padding-bottom: var(--s-9, 6rem);
+  }
+  .kicker {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    margin-bottom: var(--s-3);
   }
   .page-head {
+    max-width: 52rem;
     margin-bottom: var(--s-7);
   }
   .page-head h1 {
     font-size: var(--t-3xl);
-    letter-spacing: -0.028em;
+    letter-spacing: -0.02em;
     margin-bottom: var(--s-4);
   }
-  .block {
-    padding-block: var(--s-7);
-    border-top: var(--rule-strong);
-    max-width: 60rem;
+  .quick {
+    background: var(--sheet);
+    border: var(--rule-strong);
+    padding: var(--s-5);
+    margin-bottom: var(--s-8);
   }
-  .block > h2 {
-    margin-bottom: var(--s-5);
+  .quick-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s-4);
+    counter-reset: q;
   }
-  .sub {
-    font-size: var(--t-base);
-    margin: var(--s-6) 0 var(--s-3);
-  }
-  .note {
-    color: var(--ink-2);
+  .quick-list li {
+    counter-increment: q;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
     font-size: var(--t-sm);
-    margin-top: var(--s-4);
+    color: var(--ink-2);
+    min-width: 0;
   }
-  .endpoints {
+  .quick-list li::before {
+    content: counter(q);
+    font-family: var(--font-mono);
+    font-weight: 500;
+    width: 1.8rem;
+    height: 1.8rem;
+    display: grid;
+    place-items: center;
+    background: var(--gutter);
+    box-shadow: inset 0 0 0 1px var(--grid-2);
+    color: var(--ink);
+  }
+  .quick-list a {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .quick-cta {
+    margin: var(--s-5) 0 0;
+    padding-top: var(--s-4);
+    border-top: var(--rule);
+    font-size: var(--t-sm);
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: var(--s-8);
+    align-items: start;
+  }
+  .toc {
+    position: sticky;
+    top: var(--s-6);
+    font-size: var(--t-sm);
+  }
+  .toc-title {
+    font-weight: 650;
+    margin-bottom: var(--s-3);
+  }
+  .toc ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-left: 2px solid var(--grid);
+  }
+  .toc li a {
+    display: block;
+    padding: var(--s-1) var(--s-3);
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .toc li a:hover {
+    color: var(--ballpoint);
+  }
+  .guide {
+    max-width: 46rem;
+  }
+  .guide :global(h2) {
+    scroll-margin-top: var(--s-6);
+    margin-top: var(--s-8);
+    padding-top: var(--s-5);
+    border-top: var(--rule-strong);
+  }
+  .guide :global(h2:first-child) {
+    margin-top: 0;
+  }
+  .guide :global(table) {
     width: 100%;
     border-collapse: collapse;
     background: var(--sheet);
     border: var(--rule-strong);
     font-size: var(--t-sm);
+    margin-block: var(--s-5);
+    display: block;
+    overflow-x: auto;
   }
-  .endpoints th,
-  .endpoints td {
+  .guide :global(th),
+  .guide :global(td) {
     text-align: left;
-    padding: var(--s-3) var(--s-4);
+    padding: var(--s-2) var(--s-3);
     border-bottom: var(--rule);
     vertical-align: top;
   }
-  .endpoints td + td,
-  .endpoints th + th {
-    border-left: var(--rule);
-  }
-  .endpoints thead th {
+  .guide :global(thead th) {
     background: var(--gutter);
-    font-stretch: 82%;
     font-weight: 650;
-    color: var(--ink-2);
   }
-  .steps {
-    list-style: none;
-    counter-reset: step;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s-5) var(--s-6);
-  }
-  .steps li {
-    counter-increment: step;
-    position: relative;
-    padding-left: 3.1rem;
-  }
-  .steps li::before {
-    content: counter(step);
-    position: absolute;
-    left: 0;
-    top: -0.1em;
-    width: 2.1rem;
-    height: 2.1rem;
-    display: grid;
-    place-items: center;
-    font-family: var(--font-mono);
-    font-weight: 500;
-    background: var(--highlighter);
-    box-shadow: inset 0 0 0 1.5px var(--ink);
-  }
-  .steps h3 {
-    font-size: var(--t-base);
-    margin-bottom: var(--s-1);
-  }
-  .steps p {
-    margin: 0;
-    color: var(--ink-2);
-    font-size: var(--t-sm);
-  }
-  .code {
-    margin: 0;
-    padding: var(--s-4);
-    background: var(--ink);
+  .guide :global(pre) {
+    background: var(--ink) !important;
     color: #e9edf7;
-    font-family: var(--font-mono);
+    padding: var(--s-4);
     font-size: 0.8125rem;
     line-height: 1.6;
     overflow-x: auto;
     border-radius: var(--radius);
   }
-  .rules ul {
-    padding-left: 1.1em;
+  .guide :global(pre code) {
+    background: none;
+    color: inherit;
   }
-  .rules li + li {
-    margin-top: var(--s-2);
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
-  @media (max-width: 52rem) {
-    .steps {
-      grid-template-columns: 1fr;
+  @media (max-width: 60rem) {
+    .quick-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .toc {
+      position: static;
+    }
+  }
+  @media (max-width: 30rem) {
+    .quick-list {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

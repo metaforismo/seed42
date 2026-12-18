@@ -2,17 +2,24 @@
 import { SIGNALS, type SignalId } from '../lib/taxonomy';
 interface Props {
   id: SignalId;
+  /** Link to the signal's entry on /signals. On by default. */
   link?: boolean;
+  /** Use the short label ("RNG", "Decimals") for tight spaces. */
+  short?: boolean;
 }
-const { id, link = true } = Astro.props;
+const { id, link = true, short = false } = Astro.props;
 const s = SIGNALS[id];
 const Tag = link ? 'a' : 'span';
 ---
 
-<Tag class="signal" href={link ? `/signals#${id}` : undefined} title={s.explain}>{s.label}</Tag>
+<Tag class="signal" href={link ? `/signals#${id}` : undefined} title={s.explain} aria-label={short ? s.label : undefined}
+  >{short ? s.short : s.label}</Tag
+>
 
 <style>
   .signal {
+    position: relative;
+    z-index: 1; /* sits above a stretched row link in the registry */
     display: inline-block;
     font-size: var(--t-sm);
     font-weight: 560;
@@ -28,5 +35,6 @@ const Tag = link ? 'a' : 'span';
   }
   a.signal:hover {
     border-color: var(--ink);
+    background: var(--sheet);
   }
 </style>

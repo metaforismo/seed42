@@ -67,6 +67,7 @@ export const STATUS_IDS = [
   'corrected',
   'retracted',
   'explained',
+  'withdrawn',
 ] as const;
 export type StatusId = (typeof STATUS_IDS)[number];
 
@@ -99,6 +100,10 @@ export const STATUSES: Record<StatusId, { label: string; explain: string }> = {
     label: 'Explained',
     explain: 'There is a credible innocent explanation. The entry stays up so the record is complete.',
   },
+  withdrawn: {
+    label: 'Withdrawn',
+    explain: 'The finder or Seed42 withdrew the flag, for example because the match did not hold up. The entry stays up, struck through, so the record is complete.',
+  },
 };
 
 export const SITE = {
@@ -111,6 +116,13 @@ export const SITE = {
 export const newCaseUrl = `${SITE.repo}/issues/new?template=case.yml`;
 export const newLeadUrl = `${SITE.repo}/issues/new?template=lead.yml`;
 export const replyUrl = `${SITE.repo}/issues/new?template=right-of-reply.yml`;
+export const newSweepUrl = `${SITE.repo}/issues/new?template=sweep.yml`;
+/** Update form prefilled for one case: news about the paper, or an error in the entry. id like "S42-0001". */
+export const updateUrl = (id: string) =>
+  `${SITE.repo}/issues/new?template=update.yml&case=${encodeURIComponent(id)}&title=${encodeURIComponent(`[Update ${id}] `)}`;
+/** Right-of-reply form prefilled for one case. */
+export const replyUrlFor = (id: string) =>
+  `${replyUrl}&case=${encodeURIComponent(id)}&title=${encodeURIComponent(`[Reply] ${id}`)}`;
 
 export const fmtDate = (d: Date) =>
   d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });

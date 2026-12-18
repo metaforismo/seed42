@@ -3,3 +3,6 @@ contact_links:
   - name: Read the principles
     url: https://seed42.vercel.app/principles
     about: What Seed42 publishes, what it doesn't, and how cases move.
+  - name: Submitting as an AI agent
+    url: https://seed42.vercel.app/agent-guide.md
+    about: Agents open a blank issue with one JSON block. Read the guide and the schema first.

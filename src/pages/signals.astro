@@ -2,97 +2,423 @@
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import SignalSpecimen from '../components/SignalSpecimen.astro';
-import { SIGNALS, SIGNAL_IDS } from '../lib/taxonomy';
+import PageHead from '../components/explain/PageHead.astro';
+import Reservation from '../components/explain/Reservation.astro';
+import { SIGNALS, SIGNAL_IDS, newCaseUrl, type SignalId } from '../lib/taxonomy';
 
-const cases = await getCollection('cases');
+const cases = (await getCollection('cases')).sort((a, b) => a.id.localeCompare(b.id));
 const sweeps = await getCollection('sweeps');
-const count = (id: string) => ({
-  cases: cases.filter((c) => (c.data.signals as string[]).includes(id)).length,
-  sweeps: sweeps.filter((s) => (s.data.signals as string[]).includes(id)).length,
-});
+const stats = (id: SignalId) => {
+  const mine = cases.filter((c) => (c.data.signals as string[]).includes(id));
+  return {
+    cases: mine.length,
+    sweeps: sweeps.filter((s) => (s.data.signals as string[]).includes(id)).length,
+    example: mine[0],
+  };
+};
+
+/**
+ * Plain-English companions to the short definitions in taxonomy.ts:
+ *  plain   what the pattern is, for someone who has never opened a spreadsheet of research data
+ *  detect  how it is found, in steps that anyone could repeat
+ *  also    ordinary reasons for the pattern, added to the one-line `innocent` in taxonomy.ts
+ */
+const guide: Record<SignalId, { plain: string; detect: string[]; also: string[] }> = {
+  'rng-fingerprint': {
+    plain:
+      'A random-number generator is a recipe, not a coin toss. Start it from the same number, its seed, and it prints exactly the same “random” numbers every time. Seed 42 is among the most common choices. If values that a paper presents as measurements match that printout digit for digit, they may have come from code rather than from an instrument.',
+    detect: [
+      'Generate number sequences from popular generators and seeds.',
+      'Search the data that papers deposit alongside their figures for those sequences, allowing for simple changes such as rescaling.',
+      'Count how many values match and to how many digits. A long run of matches is rerunnable in a few lines of code.',
+    ],
+    also: [
+      'Short runs of coarse numbers, such as whole numbers from 1 to 5, match by chance. That is why the check needs many digits.',
+      'A figure may be an illustration or a simulation that the paper does not label as one.',
+    ],
+  },
+  'duplicated-decimals': {
+    plain:
+      'Measurements from groups that are independent of each other, such as two sets of mice, should have unrelated digits after the decimal point. When pair after pair shares the same decimals and differs only by a whole number, one set looks as if it was derived from the other.',
+    detect: [
+      'Take two columns that should be independent.',
+      'Compare only the digits after the decimal point, pair by pair.',
+      'Count the pairs whose difference is a whole number. With several decimal places, independent measurements should almost never do that.',
+    ],
+    also: [
+      'If values are rounded to one or two decimals, matching decimals happen by chance much more often. The check needs several decimal places.',
+      'Both groups may have been computed from the same baseline values, with the method described elsewhere in the paper.',
+    ],
+  },
+  'duplicated-data': {
+    plain:
+      'The same column of numbers, curve or plot appears more than once, each time labelled as a different experiment, group or time point. Real experiments rarely produce the same values twice.',
+    detect: [
+      'Line up columns and series from different figures, supplementary tables and source files.',
+      'Look for identical runs of values, including after sorting or a small shift.',
+      'Check whether the labels say these should be different samples.',
+    ],
+    also: [
+      'The same data may be shown twice on purpose, for example in a summary figure, without saying so.',
+      'Two experiments may rely on the same measurements for a different part of the analysis.',
+    ],
+  },
+  'image-reuse': {
+    plain:
+      'The same photograph of a gel, blot or microscope slide appears in two places, standing for different samples or conditions. Sometimes it has been cropped, rotated, mirrored or recoloured first.',
+    detect: [
+      'Software compares small regions of every figure image with all the others, within a paper or across a research group’s papers.',
+      'The comparison tolerates cropping, rotation, mirroring and recolouring.',
+      'A person then looks at each candidate pair and marks the matching area.',
+    ],
+    also: [
+      'An image may be shown twice on purpose, for example as a reference, where the caption says so.',
+      'A reused control image may be legitimate when the experiments shared it and the paper states that.',
+    ],
+  },
+  'paper-mill-text': {
+    plain:
+      'Paper mills are businesses that sell authorship or ready-made manuscripts. Their text can leave traces: odd synonyms in place of standard terms, or recycled structure. A classifier trained on papers already retracted for this reason can rate how closely a new paper resembles them.',
+    detect: [
+      'Train a text classifier on papers that were retracted as paper-mill products.',
+      'Score other papers on how closely their language and structure resemble those.',
+      'Treat a high score as a reason for a specialist to read the paper, nothing more.',
+    ],
+    also: [
+      'Authors writing in a second language who rely on translation or paraphrasing software can produce odd phrasing.',
+      'Some kinds of paper follow a rigid template legitimately, so they look alike.',
+    ],
+  },
+  'impossible-statistics': {
+    plain:
+      'Some reported numbers cannot all be true at once. If 12 people each give a whole-number score, their average must be a whole number divided by 12. A reported average that cannot be written that way could not have come from those 12 people.',
+    detect: [
+      'GRIM checks whether a reported mean is possible for the sample size, when the answers are whole numbers.',
+      'statcheck recomputes a p-value from the reported test statistic and degrees of freedom and compares it with the printed one.',
+      'Both are a few lines of arithmetic that anyone can redo by hand.',
+    ],
+    also: [
+      'GRIM only applies when each answer is a single whole number. Scores averaged over several items can legitimately take other values.',
+      'A different test, correction or rounding rule than the one assumed by the check.',
+    ],
+  },
+};
 ---
 
-<Base title="Signals" description="The six kinds of anomaly Seed42 tracks, how each is detected, and the innocent explanation for each.">
-  <div class="wrap page">
-    <header class="page-head">
-      <h1>Signals</h1>
-      <p class="lede">The kinds of anomaly we track. For each one: what it looks like, how it is found, and the innocent explanation to rule out first.</p>
-    </header>
+<Base title="Signals" description="The six kinds of anomaly Seed42 tracks: what each looks like, how it is detected, and the innocent explanations to rule out first.">
+  <div class="wrap">
+    <PageHead>
+      <Fragment slot="title">Six patterns we look for</Fragment>
+      A signal is a pattern in published data. For each one: what it looks like, how it is found, and the ordinary explanations to rule out first.
+    </PageHead>
+
+    <div class="read-first">
+      <Reservation title="Read this first">
+        <p>
+          A signal says <em>look here</em>. It does not say why the pattern is there, and most patterns have a dull explanation. Every case
+          on Seed42 shows the innocent explanation next to the evidence.
+        </p>
+      </Reservation>
+    </div>
+
+    <nav class="tabs" aria-label="Signals">
+      <ul>
+        {
+          SIGNAL_IDS.map((id, i) => {
+            const n = stats(id);
+            return (
+              <li>
+                <a href={`#${id}`}>
+                  <span class="tab-no mono">{i + 1}</span>
+                  <span class="tab-label">{SIGNALS[id].label}</span>
+                  <span class="tab-n mono" aria-label={`${n.cases} cases`}>{n.cases}</span>
+                </a>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </nav>
 
     {
-      SIGNAL_IDS.map((id) => {
+      SIGNAL_IDS.map((id, i) => {
         const s = SIGNALS[id];
-        const n = count(id);
+        const g = guide[id];
+        const n = stats(id);
         return (
-          <section id={id} class="signal">
-            <div class="spec-col">
-              <SignalSpecimen id={id} />
+          <section id={id} class="signal" aria-labelledby={`${id}-h`}>
+            <div class="top">
+              <div class="spec-col">
+                <SignalSpecimen id={id} size="lg" caption />
+              </div>
+              <div class="text-col">
+                <p class="count-line mono">Signal {i + 1} of {SIGNAL_IDS.length}</p>
+                <h2 id={`${id}-h`}>{s.label}</h2>
+                <p class="plain">{g.plain}</p>
+                <h3>How it is detected</h3>
+                <ol class="detect">
+                  {g.detect.map((d) => (
+                    <li>{d}</li>
+                  ))}
+                </ol>
+              </div>
             </div>
-            <div class="text-col">
-              <h2>{s.label}</h2>
-              <p>{s.explain}</p>
-              <p class="innocent">
-                <strong>Rule out first:</strong> {s.innocent}
-              </p>
-              <p class="links">
-                <a href={`/cases?signal=${id}`}>
-                  {n.cases === 1 ? '1 case' : `${n.cases} cases`}
-                </a>
-                {n.sweeps > 0 && (
-                  <>
-                    {' and '}
-                    <a href="/sweeps">{n.sweeps === 1 ? '1 sweep' : `${n.sweeps} sweeps`}</a>
-                  </>
-                )}
-              </p>
+
+            <Reservation title="Innocent explanations: rule these out first" as="h3">
+              <ul>
+                <li>{s.innocent}</li>
+                {g.also.map((a) => (
+                  <li>{a}</li>
+                ))}
+              </ul>
+            </Reservation>
+
+            <div class="registry">
+              <a class="tally" href={`/cases?signal=${id}`}>
+                <span class="num mono">{n.cases}</span>
+                <span class="what">
+                  {n.cases === 1 ? 'case' : 'cases'} in the registry with this signal{' '}
+                  <span class="go">See them</span>
+                </span>
+              </a>
+              {
+                n.sweeps > 0 && (
+                  <a class="tally" href="/sweeps">
+                    <span class="num mono">{n.sweeps}</span>
+                    <span class="what">
+                      large {n.sweeps === 1 ? 'sweep' : 'sweeps'} looked for it{' '}
+                      <span class="go">Compare sweeps</span>
+                    </span>
+                  </a>
+                )
+              }
+              {
+                n.example ? (
+                  <a class="example" href={`/cases/${n.example.id}`}>
+                    <span class="ex-label">Example: {n.example.id.toUpperCase()}</span>
+                    <span class="ex-text">{n.example.data.headline}</span>
+                  </a>
+                ) : (
+                  <p class="example example--none">
+                    <span class="ex-label">No cases yet</span>
+                    <span class="ex-text">
+                      Found one? <a href={newCaseUrl}>Report it</a>.
+                    </span>
+                  </p>
+                )
+              }
             </div>
           </section>
         );
       })
     }
+
+    <section class="closing" aria-labelledby="closing-h">
+      <h2 id="closing-h">Seen something that isn’t on this list?</h2>
+      <p>
+        Six signals cover almost everything reported so far, and the list can grow. Describe what you saw and how anyone can check it.{' '}
+        <a href="/submit">How to submit</a>
+      </p>
+    </section>
   </div>
 </Base>
 
 <style>
-  .page {
-    padding-top: var(--s-8);
+  .read-first {
+    max-width: 46rem;
+    margin-bottom: var(--s-6);
   }
-  .page-head {
-    margin-bottom: var(--s-7);
+
+  /* Spreadsheet tabs along the top */
+  .tabs ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
   }
-  .page-head h1 {
-    font-size: var(--t-3xl);
-    letter-spacing: -0.028em;
-    margin-bottom: var(--s-4);
+  .tabs a {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--s-2);
+    padding: var(--s-2) var(--s-3);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    color: var(--ink);
+    text-decoration: none;
+    font-size: var(--t-sm);
+    font-weight: 560;
+    line-height: 1.25;
   }
+  .tabs a:hover {
+    border-color: var(--ink);
+  }
+  .tab-no {
+    color: var(--ink-2);
+    font-size: var(--t-xs);
+  }
+  .tab-n {
+    color: var(--ink-2);
+    font-size: var(--t-xs);
+    border-left: var(--rule);
+    padding-left: var(--s-2);
+  }
+
   .signal {
-    display: grid;
-    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
-    gap: var(--s-7);
     padding-block: var(--s-7);
+    margin-top: var(--s-7);
     border-top: var(--rule-strong);
     scroll-margin-top: var(--s-4);
   }
-  .signal h2 {
-    margin-bottom: var(--s-4);
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    gap: var(--s-7);
+    margin-bottom: var(--s-6);
+  }
+  .count-line {
+    margin: 0 0 var(--s-2);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
   }
   .text-col {
     max-width: var(--measure);
   }
-  .innocent {
+  .text-col h2 {
+    font-size: clamp(2rem, 5vw, var(--t-xl));
+    margin-bottom: var(--s-4);
+  }
+  .plain {
+    font-size: var(--t-base);
+    margin-bottom: var(--s-5);
+  }
+  .text-col h3 {
+    font-size: var(--t-md);
+    margin-bottom: var(--s-3);
+  }
+  .detect {
+    margin: 0;
+    padding-left: 1.4em;
     color: var(--ink-2);
   }
-  .links {
-    font-size: var(--t-sm);
+  .detect li + li {
+    margin-top: var(--s-2);
   }
+  .detect li::marker {
+    font-family: var(--font-mono);
+    color: var(--ink);
+  }
+  .signal :global(.res-title) {
+    font-family: var(--font-serif);
+    font-size: var(--t-md);
+    font-weight: 500;
+    font-stretch: 100%;
+    letter-spacing: -0.005em;
+    margin-bottom: var(--s-3);
+  }
+  .signal :global(.reservation) {
+    padding: var(--s-5) var(--s-6);
+    max-width: 52rem;
+  }
+
+  /* How much of the registry carries this signal */
+  .registry {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 15rem)) minmax(0, 1fr);
+    gap: var(--s-4);
+    margin-top: var(--s-5);
+    max-width: 62rem;
+  }
+  .tally,
+  .example {
+    display: grid;
+    align-content: start;
+    gap: var(--s-1);
+    padding: var(--s-4);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .tally {
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    gap: var(--s-3);
+  }
+  .tally:hover,
+  a.example:hover {
+    border-color: var(--ink);
+  }
+  .num {
+    font-size: var(--t-xl);
+    line-height: 1;
+    font-weight: 500;
+  }
+  .what {
+    display: grid;
+    gap: var(--s-1);
+    font-size: var(--t-sm);
+    line-height: 1.3;
+  }
+  .go {
+    color: var(--ballpoint);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    font-weight: 560;
+  }
+  .ex-label {
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 85%;
+    color: var(--ink-2);
+  }
+  .ex-text {
+    font-family: var(--font-serif);
+    font-size: var(--t-base);
+    line-height: 1.3;
+  }
+  .example--none {
+    margin: 0;
+    border-style: dashed;
+  }
+
   .signal:target .spec-col {
     outline: var(--select);
-    outline-offset: 4px;
+    outline-offset: 6px;
+  }
+
+  .closing {
+    margin-top: var(--s-7);
+    padding-top: var(--s-6);
+    border-top: var(--rule-strong);
+    max-width: var(--measure);
+  }
+  .closing h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-3);
+  }
+
+  @media (max-width: 62rem) {
+    .registry {
+      grid-template-columns: 1fr 1fr;
+    }
+    .example {
+      grid-column: 1 / -1;
+    }
   }
   @media (max-width: 52rem) {
-    .signal {
+    .top {
       grid-template-columns: 1fr;
       gap: var(--s-5);
+    }
+    .signal :global(.reservation) {
+      padding: var(--s-4);
+    }
+  }
+  @media (max-width: 36rem) {
+    .registry {
+      grid-template-columns: 1fr;
     }
   }
 </style>

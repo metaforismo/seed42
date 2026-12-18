@@ -1,0 +1,51 @@
+---
+/**
+ * The pencil box: a dashed outline, the same mark as the "Explained" status.
+ * Used wherever the page owes the reader a reservation: the innocent explanation,
+ * the caveat on a sweep, the limits of a method. Never the highlighter, because
+ * nothing in here is an anomaly.
+ */
+interface Props {
+  title: string;
+  /** Heading level for the title; defaults to a plain label, not a heading. */
+  as?: 'p' | 'h3' | 'h4';
+}
+const { title, as: Tag = 'p' } = Astro.props;
+---
+
+<div class="reservation">
+  <Tag class="res-title">{title}</Tag>
+  <div class="res-body"><slot /></div>
+</div>
+
+<style>
+  .reservation {
+    background: var(--sheet);
+    border: 1.5px dashed var(--pencil);
+    padding: var(--s-4) var(--s-5);
+  }
+  .res-title {
+    margin: 0 0 var(--s-2);
+    font-family: var(--font-sans);
+    font-size: var(--t-base);
+    font-weight: 650;
+    font-stretch: 90%;
+    line-height: 1.25;
+    letter-spacing: 0;
+    color: var(--ink);
+  }
+  .res-body {
+    font-size: var(--t-base);
+    color: var(--ink);
+  }
+  .res-body :global(> :last-child) {
+    margin-bottom: 0;
+  }
+  .res-body :global(ul) {
+    margin: 0;
+    padding-left: 1.2em;
+  }
+  .res-body :global(li + li) {
+    margin-top: var(--s-1);
+  }
+</style>

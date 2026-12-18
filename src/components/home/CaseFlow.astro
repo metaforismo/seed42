@@ -1,0 +1,246 @@
+---
+/**
+ * "How a case moves": the status vocabulary as four stages, laid out like four spreadsheet columns.
+ * Labels and explanations come from STATUSES in src/lib/taxonomy.ts. Only the grouping lives here, and any
+ * status that is not grouped is appended to the last stage so a new one can never go missing.
+ * The count under each status is the number of cases in that status right now.
+ */
+import type { CollectionEntry } from 'astro:content';
+import Status from '../Status.astro';
+import { STATUSES, STATUS_IDS, type StatusId } from '../../lib/taxonomy';
+
+interface Props {
+  cases: CollectionEntry<'cases'>[];
+}
+const { cases } = Astro.props;
+
+const stages: { title: string; hint: string; ids: StatusId[] }[] = [
+  { title: 'Reported', hint: 'Someone publishes the anomaly.', ids: ['flagged'] },
+  { title: 'Checked', hint: 'An editor tries to reproduce it.', ids: ['reproduced'] },
+  { title: 'Answered', hint: 'The authors or the journal react.', ids: ['responded', 'concern'] },
+  { title: 'Outcome', hint: 'Where the record ends up.', ids: ['corrected', 'retracted', 'explained', 'withdrawn'] },
+];
+const grouped = new Set(stages.flatMap((s) => s.ids));
+stages[stages.length - 1].ids.push(...STATUS_IDS.filter((id) => !grouped.has(id)));
+
+const countOf = (id: StatusId) => cases.filter((c) => c.data.status === id).length;
+---
+
+<section class="flow section wrap" aria-labelledby="flow-h">
+  <div class="section-head">
+    <h2 id="flow-h">How a case moves</h2>
+    <p>
+      A case changes only when someone does something public: an editor reproduces it, the authors reply, or the journal acts.
+      Each move is dated on the case page, with its source where there is one. The number under each status is how many cases
+      are there now.
+    </p>
+  </div>
+
+  <ol class="stages">
+    {
+      stages.map((stage, i) => (
+        <li class="stage">
+          <header>
+            <span class="pin" aria-hidden="true">{i + 1}</span>
+            <div>
+              <h3>{stage.title}</h3>
+              <p>{stage.hint}</p>
+            </div>
+          </header>
+          <ul class:list={['marks', { 'marks--grid': stage.ids.length > 2 }]}>
+            {stage.ids.map((id) => {
+              const n = countOf(id);
+              return (
+                <li>
+                  <Status id={id} />
+                  <p>{STATUSES[id].explain}</p>
+                  <p class="count">
+                    {n > 0 ? (
+                      <a href={`/cases?status=${id}`}>
+                        {n} {n === 1 ? 'case' : 'cases'}
+                      </a>
+                    ) : (
+                      <span>No cases yet</span>
+                    )}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </li>
+      ))
+    }
+  </ol>
+</section>
+
+<style>
+  .stages {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.2fr 2.2fr;
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  .stage {
+    position: relative;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .stage + .stage {
+    border-left: var(--rule-strong);
+  }
+  /* A pen arrow in the seam between two stages */
+  .stage + .stage::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    left: -0.8rem;
+    top: 1.55rem;
+    width: 1.6rem;
+    height: 1.6rem;
+    background: var(--paper);
+    border: 1.5px solid var(--ballpoint);
+    border-radius: 50%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%232140b4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8h8.5M8.5 4l3.8 4-3.8 4'/%3E%3C/svg%3E");
+    background-size: 70%;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .stage > header {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s-3);
+    padding: var(--s-3) var(--s-4);
+    background: var(--gutter);
+    border-bottom: var(--rule-strong);
+    min-height: 5rem;
+  }
+  .stage > header .pin {
+    margin-top: 0.1rem;
+  }
+  .stage h3 {
+    font-size: var(--t-md);
+  }
+  .stage > header p {
+    margin: var(--s-1) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    line-height: 1.35;
+  }
+
+  .marks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    display: grid;
+    align-content: start;
+  }
+  .marks li {
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: var(--s-2);
+    padding: var(--s-4);
+    border-bottom: var(--rule);
+  }
+  .marks li:last-child {
+    border-bottom: 0;
+  }
+  /* "or": alternatives inside one stage */
+  .marks li + li {
+    position: relative;
+  }
+  .marks li p {
+    margin: 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    line-height: 1.45;
+  }
+  .marks li .count {
+    margin-top: auto;
+    font-family: var(--font-mono);
+    font-size: var(--t-sm);
+    color: var(--ink);
+  }
+  .count a {
+    color: var(--ballpoint);
+  }
+  .count span {
+    color: var(--ink-2);
+  }
+  .marks--grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .marks--grid li {
+    border-bottom: var(--rule);
+  }
+  .marks--grid li:nth-child(odd) {
+    border-right: var(--rule);
+  }
+  .marks--grid li:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  @media (max-width: 72rem) {
+    .stages {
+      grid-template-columns: 1fr 1fr;
+    }
+    .stage + .stage::before {
+      display: none;
+    }
+    .stage:nth-child(odd) {
+      border-left: 0;
+    }
+    .stage:nth-child(n + 3) {
+      border-top: var(--rule-strong);
+    }
+    .stage:nth-child(4) {
+      grid-column: 1 / -1;
+      border-left: 0;
+    }
+  }
+  @media (max-width: 40rem) {
+    .stages {
+      grid-template-columns: 1fr;
+    }
+    .stage,
+    .stage:nth-child(4) {
+      grid-column: auto;
+      border-left: 0;
+    }
+    .stage + .stage {
+      border-top: var(--rule-strong);
+    }
+    .stage + .stage::before {
+      display: block;
+      left: auto;
+      right: var(--s-4);
+      top: -0.8rem;
+      transform: rotate(90deg);
+    }
+    .stage > header {
+      min-height: 0;
+      align-items: center;
+    }
+    .stage > header p {
+      margin-top: 0;
+    }
+    .marks li {
+      padding: var(--s-3) var(--s-4);
+      gap: var(--s-1);
+    }
+    .marks--grid {
+      grid-template-columns: 1fr;
+    }
+    .marks--grid li:nth-child(odd) {
+      border-right: 0;
+    }
+    .marks--grid li:nth-last-child(2) {
+      border-bottom: var(--rule);
+    }
+  }
+</style>

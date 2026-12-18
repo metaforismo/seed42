@@ -4,10 +4,12 @@ by: Derik Kauffman, Blacklight Science
 published: 2026-12-15
 signals: [rng-fingerprint]
 scanned: About 1 million papers with machine-readable data
-flagged: About 500 papers, 168 of them in Nature Communications, 47 in PLOS One and 20 in Nature
+flagged: About 500 papers; the public list showed 169 in Nature Communications, 48 in PLOS One and 21 in Nature on 18 December 2026
 method: Generate number sequences from popular generators and seeds, then use Claude to search published data for matches, allowing for simple changes such as rescaling.
-caveat: The method can only see papers that deposit machine-readable data, and only catches common generators and seeds. A match is not proof of intent; some are placeholder values that were never replaced.
+caveat: The method can only see papers that deposit machine-readable data, and only catches common generators and seeds. The list changes as entries are reviewed, and some flags have been withdrawn. A match is not proof of intent; some are placeholder values that were never replaced.
 sources:
+  - label: Blacklight Science report, with the full list and per-paper notes
+    url: https://blacklight.science/posts/papers-report-rng-data/
   - label: Science news report, 15 December 2026
     url: https://www.science.org/content/article/ai-sniffs-out-hundreds-papers-data-cooked-random-number-generators
   - label: Coverage summarising the findings

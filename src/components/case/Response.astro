@@ -1,0 +1,145 @@
+---
+/**
+ * The authors' side of the case.
+ *
+ * A quote is verbatim, set in the serif with quotation marks and a blue rule, and credited.
+ * A summary is our own paraphrase of a linked source: set in the interface sans, in a dashed pencil box,
+ * labelled "not a quote", with no quotation marks. The two must never be mistaken for each other.
+ */
+import type { CollectionEntry } from 'astro:content';
+import { fmtDate, replyUrlFor } from '../../lib/taxonomy';
+
+interface Props {
+  response?: CollectionEntry<'cases'>['data']['response'];
+  caseId: string;
+}
+const { response, caseId } = Astro.props;
+const reply = replyUrlFor(caseId);
+---
+
+{
+  response ? (
+    response.kind === 'quote' ? (
+      <figure class="resp resp--quote">
+        <p class="kind">In their words</p>
+        <blockquote cite={response.url}>
+          <p>{response.text}</p>
+        </blockquote>
+        <figcaption>
+          {response.by}, <time datetime={response.date.toISOString().slice(0, 10)}>{fmtDate(response.date)}</time>.
+          {response.url && (
+            <>
+              {' '}
+              <a href={response.url}>Read the original</a>
+            </>
+          )}
+        </figcaption>
+      </figure>
+    ) : (
+      <div class="resp resp--summary">
+        <p class="kind">Our summary, not a quote</p>
+        <p class="text">{response.text}</p>
+        <p class="by">
+          Summarised from {response.by}, <time datetime={response.date.toISOString().slice(0, 10)}>{fmtDate(response.date)}</time>.
+          {response.url && (
+            <>
+              {' '}
+              <a href={response.url}>Read the linked source</a> to see the exact wording.
+            </>
+          )}
+        </p>
+      </div>
+    )
+  ) : (
+    <div class="resp resp--none">
+      <p>No response recorded yet.</p>
+    </div>
+  )
+}
+<p class="invite">
+  {response ? 'Are you an author of this paper? ' : 'If you are an author of this paper, '}
+  <a href={reply}>send your own reply</a>. It is published here in full.
+</p>
+
+<style>
+  .resp {
+    margin: 0;
+    max-width: 56rem;
+  }
+  .kind {
+    margin: 0 0 var(--s-3);
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 85%;
+  }
+
+  /* Quote: verbatim, the authors' own voice. Blue ballpoint rule and the serif. */
+  .resp--quote {
+    position: relative;
+    padding: var(--s-5) var(--s-5) var(--s-4) var(--s-6);
+    background: var(--ballpoint-wash);
+    border-left: 4px solid var(--ballpoint);
+  }
+  .resp--quote .kind {
+    color: var(--ballpoint);
+  }
+  blockquote {
+    margin: 0;
+    quotes: '\201C' '\201D';
+  }
+  blockquote p {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    font-size: 1.375rem;
+    line-height: 1.38;
+    letter-spacing: -0.005em;
+    margin: 0;
+    max-width: 52ch;
+    text-indent: -0.42em;
+  }
+  blockquote p::before {
+    content: open-quote;
+  }
+  blockquote p::after {
+    content: close-quote;
+  }
+  figcaption {
+    margin-top: var(--s-3);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+
+  /* Summary: ours, plain, boxed in pencil. No quotation marks, no serif. */
+  .resp--summary {
+    padding: var(--s-4) var(--s-5);
+    background: var(--sheet);
+    border: 1.5px dashed var(--pencil);
+  }
+  .resp--summary .kind {
+    color: var(--ink-2);
+  }
+  .resp--summary .text {
+    font-size: var(--t-base);
+    margin-bottom: var(--s-3);
+    max-width: 62ch;
+  }
+  .resp--summary .by {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    margin: 0;
+  }
+
+  .resp--none {
+    padding: var(--s-4) var(--s-5);
+    border: 1px dashed var(--grid-2);
+    color: var(--ink-2);
+  }
+  .resp--none p {
+    margin: 0;
+  }
+  .invite {
+    margin: var(--s-3) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+</style>

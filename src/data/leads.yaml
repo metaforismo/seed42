@@ -1,9 +1,13 @@
 # Leads: public claims not yet tied to a specific paper.
-# Never name authors here. Promote a lead to a case once the DOI is known and the claim is checkable.
+# Never name authors here. When the DOI is known and the claim is checkable, set status: promoted
+# and list the case ids. A lead that does not hold up gets status: dropped with a reason. Leads are
+# never deleted, so the record shows what was claimed and what became of it.
 - id: L-0001
   claim: Duplicated plots reported in a 2009 melanoma paper with more than 800 citations.
   signals: [duplicated-data]
   seen: 2026-12-18
+  status: promoted
+  cases: [s42-0007]
   sources:
     - label: Thread by @1337isnot1337 on X
       url: https://x.com/1337isnot1337/status/2133768509872337221
@@ -11,6 +15,8 @@
   claim: Identical values reported for male and female mouse groups in a 2019 Nature paper on an HIV drug and Alzheimer's disease.
   signals: [duplicated-data]
   seen: 2026-12-17
+  status: promoted
+  cases: [s42-0006]
   sources:
     - label: Summary thread by @IterIntellectus on X
       url: https://x.com/IterIntellectus/status/2133578026130571572
@@ -18,6 +24,8 @@
   claim: Four further cases of image reuse reported by a second independent screener for about $1 in compute.
   signals: [image-reuse]
   seen: 2026-12-17
+  status: promoted
+  cases: [s42-0008, s42-0009, s42-0010, s42-0011]
   sources:
     - label: Summary thread by @IterIntellectus on X
       url: https://x.com/IterIntellectus/status/2133578026130571572

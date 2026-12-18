@@ -1,4 +1,4 @@
-import { API_VERSION, casesJson, json, leadsJson, projectsJson, submit, sweepsJson, taxonomyJson } from '../../lib/registry';
+import { API_VERSION, ENDPOINTS, casesJson, countsJson, json, leadsJson, projectsJson, submit, sweepsJson, taxonomyJson } from '../../lib/registry';
 import { SITE } from '../../lib/taxonomy';
 
 export async function GET() {
@@ -8,14 +8,8 @@ export async function GET() {
     api_version: API_VERSION,
     generated: new Date().toISOString(),
     licence: { content: 'CC BY 4.0', code: 'MIT' },
-    endpoints: {
-      registry: `${SITE.url}/api/registry.json`,
-      cases: `${SITE.url}/api/cases.json`,
-      sweeps: `${SITE.url}/api/sweeps.json`,
-      leads: `${SITE.url}/api/leads.json`,
-      submission_schema: `${SITE.url}/api/submission.schema.json`,
-      llms_txt: `${SITE.url}/llms.txt`,
-    },
+    endpoints: ENDPOINTS,
+    counts: await countsJson(),
     taxonomy: taxonomyJson(),
     submit,
     cases: await casesJson(),

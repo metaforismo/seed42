@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+/**
+ * Checks a submission issue before a person looks at it. Reads the issue title and body from the
+ * environment (ISSUE_TITLE, ISSUE_BODY), never from the command line, because both are untrusted.
+ * Needs a built site in dist/ for the schema, the DOI index and the case list.
+ *
+ * Prints one JSON object: { ok, kind, labels, problems, notes }. Never executes anything from the
+ * issue: the body is parsed as JSON and nothing else.
+ *
+ *   ISSUE_TITLE='[Lead] ...' ISSUE_BODY="$(cat body.md)" node scripts/check-submission.mjs
+ */
+import { readFileSync } from 'node:fs';
+import Ajv2020 from 'ajv/dist/2020.js';
+
+const title = process.env.ISSUE_TITLE ?? '';
+const body = process.env.ISSUE_BODY ?? '';
+const load = (p) => JSON.parse(readFileSync(`dist/${p}`, 'utf8'));
+
+const problems = [];
+const notes = [];
+const labels = new Set();
+const out = (ok, kind = null) => {
+  console.log(JSON.stringify({ ok, kind, labels: [...labels], problems, notes }, null, 2));
+  process.exit(0);
+};
+
+const PREFIX = /^\[(Case|Lead|Sweep|Update(?: (S42-\d{4}))?)\]\s*\S/;
+const t = title.match(PREFIX);
+if (!t) {
+  // Not a structured submission (for example a question or a human-filled form). Leave it alone.
+  notes.push('No submission prefix in the title; not checked.');
+  out(true);
+}
+const titleKind = t[1].split(' ')[0].toLowerCase();
+const titleCase = t[2] ?? null;
+labels.add(titleKind === 'case' ? 'case' : titleKind);
+labels.add('agent-submission');
+
+// Human-filled issue forms produce Markdown sections, not JSON. Those are fine.
+const blocks = [...body.matchAll(/```json\s*\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+if (blocks.length === 0) {
+  if (/^### /m.test(body)) {
+    labels.delete('agent-submission');
+    notes.push('Submitted through the web form; checked by an editor.');
+    out(true, titleKind);
+  }
+  problems.push('No ```json block found. Put exactly one JSON object in a ```json fenced block. See https://seed42.vercel.app/agent-guide.md');
+  labels.add('invalid-submission');
+  out(false, titleKind);
+}
+if (blocks.length > 1) problems.push(`Found ${blocks.length} JSON blocks; only the first was checked. One submission per issue.`);
+
+let sub;
+try {
+  sub = JSON.parse(blocks[0]);
+} catch (e) {
+  problems.push(`The JSON block does not parse: ${e.message}`);
+  labels.add('invalid-submission');
+  out(false, titleKind);
+}
+
+const ajv = new Ajv2020({ strict: false, validateFormats: false, allErrors: true });
+const validate = ajv.compile(load('api/submission.schema.json'));
+if (!validate(sub)) {
+  // oneOf reports errors from every branch; keep the ones from the branch matching `kind`.
+  const branch = `#/$defs/${sub?.kind}`;
+  const relevant = validate.errors.filter((e) => e.schemaPath.startsWith(branch));
+  for (const e of (relevant.length ? relevant : validate.errors).slice(0, 15))
+    problems.push(`${e.instancePath || '(root)'} ${e.message}${e.params?.allowedValues ? `: ${e.params.allowedValues.join(', ')}` : ''}${e.params?.additionalProperty ? `: ${e.params.additionalProperty}` : ''}`);
+}
+
+if (sub?.kind && sub.kind !== titleKind) problems.push(`Title says [${t[1]}] but the JSON says kind "${sub.kind}".`);
+
+const index = load('api/doi-index.json');
+const caseIds = new Set(load('api/cases.json').map((c) => c.id));
+const norm = (d) => String(d).trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:/i, '').toLowerCase();
+
+if (sub?.kind === 'case' && sub.doi) {
+  const hit = index[norm(sub.doi)];
+  if (hit) {
+    problems.push(`This DOI is already in the registry as ${hit.case} (${hit.url}). File an [Update ${hit.case}] instead.`);
+    labels.add('duplicate');
+  }
+}
+if (sub?.kind === 'update') {
+  if (sub.case && !caseIds.has(sub.case)) problems.push(`${sub.case} is not a case in the registry.`);
+  if (titleCase && sub.case && titleCase !== sub.case) problems.push(`Title names ${titleCase} but the JSON names ${sub.case}.`);
+}
+if (sub?.kind === 'case') labels.add('needs-reproduction');
+if (sub?.kind === 'update') labels.add('needs-review');
+
+const ok = problems.length === 0;
+if (!ok) {
+  labels.add('invalid-submission');
+  labels.delete('needs-reproduction');
+  labels.delete('needs-review');
+}
+else notes.push('Structure checks passed. An editor will now try to reproduce it.');
+out(ok, sub?.kind ?? titleKind);

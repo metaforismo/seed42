@@ -1,0 +1,45 @@
+name: Update a case
+description: News about a paper already in the registry, or an error in its entry.
+title: "[Update S42-] "
+labels: ["update", "needs-review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this for a retraction, a correction, an expression of concern, a public response, new evidence,
+        a mistake in the Seed42 entry, or a check that no longer holds. Authors replying to their own case should use the
+        [right-of-reply form](https://github.com/metaforismo/seed42/issues/new?template=right-of-reply.yml) instead.
+        Please put the case id in the title, for example `[Update S42-0003] Correction published`.
+  - type: input
+    id: case
+    attributes:
+      label: Case id
+      placeholder: S42-0003
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: What changed
+      options:
+        - The journal retracted, corrected or flagged the paper
+        - The authors or the journal responded publicly
+        - New evidence
+        - The Seed42 entry contains an error
+        - The anomaly no longer holds (withdrawal)
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: Details
+      description: Quote statements word for word and link them, or say clearly that you are summarising.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Links to the notice, statement or file. A DOI link for journal notices.
+    validations:
+      required: true

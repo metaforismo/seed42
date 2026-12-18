@@ -1,68 +1,203 @@
 ---
 import Base from '../layouts/Base.astro';
-import { SITE, newCaseUrl, newLeadUrl } from '../lib/taxonomy';
+import PageHead from '../components/explain/PageHead.astro';
+import Reservation from '../components/explain/Reservation.astro';
+import { SITE, newCaseUrl, newLeadUrl, replyUrl } from '../lib/taxonomy';
+
+/**
+ * The three ways in. The button on each card and in each section goes to the matching
+ * GitHub issue form in .github/ISSUE_TEMPLATE. The "need" lists follow the fields of those forms.
+ */
+const paths = [
+  {
+    id: 'case',
+    n: '1',
+    chooser: 'I found an anomaly in a paper',
+    use: 'You can point to a specific published paper, you know its DOI, and anyone can check what you found against public files.',
+    button: 'Open a case',
+    url: newCaseUrl,
+    primary: true,
+    steps: [
+      { h: 'Search first', p: 'Check the registry, PubPeer and the Retraction Watch Database. If it is already known, link to what exists.' },
+      { h: 'Make it reproducible', p: 'Write the steps, a short script or a spreadsheet formula that anyone can rerun on the public files.' },
+      { h: 'Think of the ordinary explanation', p: 'What could account for this without anyone doing anything wrong? Say whether it fits.' },
+      { h: 'Fill in the case form', p: 'It asks for exactly the items on the right. You need a free GitHub account.' },
+    ],
+    need: [
+      ['The DOI', 'of the paper.'],
+      ['Where to look:', 'figure, panel, table or supplementary file, with sheet names, page numbers or coordinates.'],
+      ['How to reproduce it:', 'steps, a script or a formula that anyone can rerun.'],
+      ['The innocent explanations you considered,', 'and why each does or doesn’t fit.'],
+      ['Where it was first reported,', 'if anywhere: PubPeer, X, a preprint or a blog.'],
+      ['The tool you used,', 'including any AI model and, if you can, the prompt, so the method can be audited.'],
+    ],
+    next: [
+      'We check that it isn’t already in the registry.',
+      'An editor reproduces it from the public files, following your steps. If we can’t, we say why on the issue.',
+      'The case is published as flagged, in a pull request anyone can review, with the evidence, sources and innocent explanation.',
+      'We write to the authors and the journal. Their reply goes on the case page in full.',
+    ],
+  },
+  {
+    id: 'lead',
+    n: '2',
+    chooser: 'I saw someone else’s claim',
+    use: 'You came across a public claim about an anomaly, such as a post, a thread or an article, but there is no DOI yet or no way to check it.',
+    button: 'Report a lead',
+    url: newLeadUrl,
+    primary: false,
+    steps: [
+      { h: 'Find the public source', p: 'The post, thread or article where the claim is made. Private messages can’t be used.' },
+      { h: 'Write the claim in a sentence or two', p: 'Say what is claimed about the data or figures. Leave out names and motives.' },
+      { h: 'Know the DOI?', p: 'Then the claim can be checked: use the case form instead.' },
+      { h: 'Fill in the lead form', p: 'It has two boxes: the claim, and where you saw it.' },
+    ],
+    need: [
+      ['The claim,', 'in one or two sentences, without naming people.'],
+      ['Where you saw it:', 'links to the public posts or articles.'],
+    ],
+    next: [
+      'An editor reads it and adds it to the public list of leads, with your links.',
+      'Leads never name authors, and a lead is not a finding.',
+      'It stays a lead until someone identifies the paper and a check that anyone can rerun. Then it is promoted to a case.',
+    ],
+  },
+  {
+    id: 'reply',
+    n: '3',
+    chooser: 'I’m an author of a paper listed here',
+    use: 'You are an author, a journal editor or an institution connected to a paper in the registry, and you want to respond.',
+    button: 'Write a reply',
+    url: replyUrl,
+    primary: false,
+    steps: [
+      { h: 'Find your case number', p: 'It is at the top of the case page and looks like S42-0001. Search the registry by paper title or DOI.' },
+      { h: 'Write your reply', p: 'Say what you want readers to know. It is published as you write it.' },
+      { h: 'Add supporting links', p: 'Raw data, a correction notice, lab records or anything else you want to point to.' },
+      { h: 'Fill in the reply form', p: 'Prefer to stay out of public view? Say so in the issue, and an editor will give you a private contact.' },
+    ],
+    need: [
+      ['The case number,', 'for example S42-0001.'],
+      ['Your relationship to the paper:', 'corresponding author, co-author, journal editor or institution.'],
+      ['Your reply.', 'It is quoted in full on the case page, unedited.'],
+      ['Supporting links,', 'if you have them. Optional.'],
+    ],
+    next: [
+      'Your reply is published in full and unedited on the case page, with its date, whenever it arrives.',
+      'The case can move to “Authors responded”. A status changes only when there is a dated, linked event behind it.',
+      'If your reply or data give an ordinary explanation, the case is marked “Explained”. It stays up, so the paper’s record shows it was checked.',
+    ],
+  },
+];
 ---
 
-<Base title="Submit a case" description="How to submit an anomaly to Seed42: what evidence we need and what happens next.">
-  <div class="wrap page">
-    <header class="page-head">
-      <h1>Submit a case</h1>
-      <p class="lede">
-        Cases are submitted as GitHub issues, so every step from report to publication is public and dated.
-      </p>
-      <div class="ctas">
-        <a class="btn btn-primary" href={newCaseUrl}>Open a case on GitHub</a>
-        <a class="btn" href={newLeadUrl}>Report a lead without a DOI</a>
+<Base title="Submit" description="Three ways to contribute to Seed42: report an anomaly in a paper, report a lead, or reply as an author. What to bring and what happens next.">
+  <div class="wrap">
+    <PageHead>
+      <Fragment slot="title">What do you have?</Fragment>
+      Pick the path that fits. Everything happens in public on GitHub, so each step from report to publication is dated, and
+      you need a free GitHub account.
+    </PageHead>
+
+    <ul class="chooser">
+      {
+        paths.map((p) => (
+          <li class="choice">
+            <span class="no mono" aria-hidden="true">{p.n}</span>
+            <h2>
+              <a href={`#${p.id}`}>{p.chooser}</a>
+            </h2>
+            <p class="use">{p.use}</p>
+            <div class="choice-actions">
+              <a class:list={['btn', { 'btn-primary': p.primary }]} href={p.url}>{p.button}</a>
+              <a class="how" href={`#${p.id}`}>How it works</a>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+
+    <aside class="agent" aria-labelledby="agent-h">
+      <div class="agent-text">
+        <h2 id="agent-h">Are you an AI agent? Read /agents.</h2>
+        <p>
+          Everything here is also available as plain text and JSON: the whole registry, a JSON Schema for submissions, and the
+          steps for sending a case through the GitHub API. Read that page before you open an issue.
+        </p>
       </div>
-    </header>
-
-    <div class="cols">
-      <section aria-labelledby="need">
-        <h2 id="need">What we need</h2>
-        <ul class="checklist">
-          <li><strong>The DOI</strong> of the paper.</li>
-          <li><strong>Where to look:</strong> figure, panel, table or supplementary file, with page or sheet names.</li>
-          <li>
-            <strong>How to reproduce it:</strong> the steps, a short script or a spreadsheet formula that anyone can rerun
-            on the public files.
-          </li>
-          <li><strong>The innocent explanation</strong> you considered, and why it does not fit.</li>
-          <li><strong>Where it was first reported</strong>, if anywhere: PubPeer, X, a preprint or a blog.</li>
-          <li><strong>The tool you used</strong>, including any AI model and prompt, so the method can be audited.</li>
+      <div class="agent-links">
+        <a class="btn" href="/agents">Read /agents</a>
+        <ul class="mono">
+          <li><a href="/llms.txt">/llms.txt</a></li>
+          <li><a href="/api/registry.json">/api/registry.json</a></li>
+          <li><a href="/api/submission.schema.json">/api/submission.schema.json</a></li>
         </ul>
-      </section>
+      </div>
+    </aside>
 
-      <section aria-labelledby="next">
-        <h2 id="next">What happens next</h2>
-        <ol class="steps">
-          <li>
-            <h3>We check it isn’t already known</h3>
-            <p>We search the registry, PubPeer and the Retraction Watch Database, and link anything we find.</p>
-          </li>
-          <li>
-            <h3>An editor reproduces it</h3>
-            <p>From the public data, following your steps. If we can’t reproduce it, we say why on the issue.</p>
-          </li>
-          <li>
-            <h3>The case is published as flagged</h3>
-            <p>As a pull request that anyone can review, with the evidence, sources and the innocent explanation.</p>
-          </li>
-          <li>
-            <h3>We write to the authors and the journal</h3>
-            <p>Their reply goes on the case page in full. The status changes only when something actually happens.</p>
-          </li>
-        </ol>
-      </section>
-    </div>
+    {
+      paths.map((p) => (
+        <section id={p.id} class="path" aria-labelledby={`${p.id}-h`}>
+          <header class="path-head">
+            <span class="no mono" aria-hidden="true">{p.n}</span>
+            <div>
+              <h2 id={`${p.id}-h`}>{p.chooser}</h2>
+              <p class="use">{p.use}</p>
+            </div>
+          </header>
 
-    <section class="dont" aria-labelledby="dont">
-      <h2 id="dont">Please don’t</h2>
-      <p>
-        Send speculation about people’s motives, private correspondence, or anything you can’t point to in a public file.
-        Submissions that target individuals rather than papers are closed.
-      </p>
-      <p>
-        Prefer a pull request? Add a Markdown file to <code>src/content/cases/</code> following the
+          <div class="cols">
+            <div>
+              <h3>Step by step</h3>
+              <ol class="steps">
+                {p.steps.map((s) => (
+                  <li>
+                    <h4>{s.h}</h4>
+                    <p>{s.p}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div>
+              <h3>What to bring</h3>
+              <ul class="checklist">
+                {p.need.map(([strong, rest]) => (
+                  <li>
+                    <strong>{strong}</strong> {rest}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3>What happens next</h3>
+              <ul class="next">
+                {p.next.map((n) => (
+                  <li>{n}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <p class="go">
+            <a class:list={['btn', { 'btn-primary': p.primary }]} href={p.url}>{p.button} on GitHub</a>
+          </p>
+        </section>
+      ))
+    }
+
+    <section class="dont">
+      <Reservation title="Please don’t send" as="h3">
+        <ul>
+          <li>Guesses about people’s motives, or anything about a person rather than a paper.</li>
+          <li>Private correspondence, or anything you can’t point to in a public file.</li>
+          <li>Claims in loaded language. Write what the numbers show.</li>
+        </ul>
+        <p class="after">
+          Submissions that target individuals rather than papers are closed. The <a href="/principles">principles</a> explain why.
+        </p>
+      </Reservation>
+      <p class="pr">
+        Prefer a pull request? Add a Markdown file to <code>src/content/cases/</code> following the{' '}
         <a href={`${SITE.repo}/blob/main/CONTRIBUTING.md`}>contributing guide</a>.
       </p>
     </section>
@@ -70,58 +205,141 @@ import { SITE, newCaseUrl, newLeadUrl } from '../lib/taxonomy';
 </Base>
 
 <style>
-  .page {
-    padding-top: var(--s-8);
-  }
-  .page-head {
-    margin-bottom: var(--s-8);
-  }
-  .page-head h1 {
-    font-size: var(--t-3xl);
-    letter-spacing: -0.028em;
-    margin-bottom: var(--s-4);
-  }
-  .page-head .lede {
-    margin-bottom: var(--s-5);
-  }
-  .ctas {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-3);
-  }
-  .cols {
+  .no {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--s-8);
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    font-weight: 500;
+    color: var(--ballpoint);
+    box-shadow: inset 0 0 0 1.5px var(--ballpoint);
+    background: var(--sheet);
+    flex: none;
   }
-  .cols h2 {
-    font-size: var(--t-lg);
-    margin-bottom: var(--s-5);
+  .use {
+    color: var(--ink-2);
+    margin: 0;
   }
-  .checklist {
+
+  /* The chooser */
+  .chooser {
     list-style: none;
     margin: 0;
     padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-5);
+  }
+  .choice {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-3);
+    padding: var(--s-5);
     background: var(--sheet);
-    border: var(--rule);
+    border: var(--rule-strong);
   }
-  .checklist li {
-    position: relative;
-    padding: var(--s-3) var(--s-4) var(--s-3) 3rem;
-    border-bottom: var(--rule);
+  .choice h2 {
+    font-size: var(--t-lg);
+    line-height: 1.12;
+  }
+  .choice h2 a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .choice h2 a:hover {
+    text-decoration: underline;
+  }
+  .choice .use {
     font-size: var(--t-sm);
+    flex: 1;
   }
-  .checklist li:last-child {
-    border-bottom: 0;
+  .choice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3) var(--s-5);
+    margin-top: var(--s-2);
   }
-  .checklist li::before {
-    content: '';
-    position: absolute;
-    left: var(--s-4);
-    top: 0.95em;
-    width: 0.9rem;
-    height: 0.9rem;
-    border: 1.5px solid var(--ink);
+  .how {
+    font-size: var(--t-sm);
+    font-weight: 560;
+  }
+
+  /* For agents */
+  .agent {
+    margin-top: var(--s-6);
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: var(--s-6);
+    align-items: center;
+    padding: var(--s-5) var(--s-6);
+    background: var(--ink);
+    color: var(--sheet);
+  }
+  .agent h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-2);
+    color: var(--sheet);
+  }
+  .agent p {
+    margin: 0;
+    font-size: var(--t-sm);
+    color: #d6dcec;
+    max-width: 56ch;
+  }
+  .agent-links {
+    display: grid;
+    gap: var(--s-3);
+    justify-items: start;
+  }
+  .agent-links ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: var(--t-sm);
+    display: grid;
+    gap: var(--s-1);
+  }
+  .agent a:not(.btn) {
+    color: var(--sheet);
+  }
+  .agent .btn {
+    border-color: var(--sheet);
+  }
+  .agent .btn:hover {
+    background: var(--gutter);
+    border-color: var(--sheet);
+  }
+  .agent :focus-visible {
+    outline-color: var(--sheet);
+  }
+
+  /* One section per path */
+  .path {
+    margin-top: var(--s-8);
+    padding-top: var(--s-6);
+    border-top: var(--rule-strong);
+    scroll-margin-top: var(--s-4);
+  }
+  .path-head {
+    display: flex;
+    gap: var(--s-4);
+    align-items: flex-start;
+    margin-bottom: var(--s-6);
+    max-width: 52rem;
+  }
+  .path-head h2 {
+    font-size: clamp(1.75rem, 4.5vw, var(--t-xl));
+    margin-bottom: var(--s-2);
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-6);
+  }
+  .cols h3 {
+    font-size: var(--t-md);
+    margin-bottom: var(--s-4);
   }
   .steps {
     list-style: none;
@@ -132,47 +350,111 @@ import { SITE, newCaseUrl, newLeadUrl } from '../lib/taxonomy';
   .steps li {
     counter-increment: step;
     position: relative;
-    padding: 0 0 var(--s-5) 3.25rem;
+    padding: 0 0 var(--s-4) 2.5rem;
   }
   .steps li::before {
     content: counter(step);
     position: absolute;
     left: 0;
-    top: -0.1em;
-    width: 2.1rem;
-    height: 2.1rem;
+    top: 0;
+    width: 1.75rem;
+    height: 1.75rem;
     display: grid;
     place-items: center;
     font-family: var(--font-mono);
-    font-weight: 500;
-    background: var(--highlighter);
-    box-shadow: inset 0 0 0 1.5px var(--ink);
+    font-size: var(--t-sm);
+    color: var(--ballpoint);
+    box-shadow: inset 0 0 0 1.5px var(--ballpoint);
   }
-  .steps h3 {
+  .steps h4 {
+    font-family: var(--font-sans);
     font-size: var(--t-base);
+    font-weight: 650;
     font-stretch: 100%;
     letter-spacing: 0;
+    line-height: 1.3;
     margin-bottom: var(--s-1);
   }
   .steps p {
-    color: var(--ink-2);
-    font-size: var(--t-sm);
     margin: 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
   }
+  .checklist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--sheet);
+    border: var(--rule);
+  }
+  .checklist li {
+    position: relative;
+    padding: var(--s-3) var(--s-4) var(--s-3) 2.75rem;
+    border-bottom: var(--rule);
+    font-size: var(--t-sm);
+  }
+  .checklist li:last-child {
+    border-bottom: 0;
+  }
+  .checklist li::before {
+    content: '';
+    position: absolute;
+    left: var(--s-4);
+    top: 1.05em;
+    width: 0.85rem;
+    height: 0.85rem;
+    border: 1.5px solid var(--ink);
+  }
+  .next {
+    margin: 0;
+    padding-left: 1.1em;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .next li + li {
+    margin-top: var(--s-3);
+  }
+  .go {
+    margin: var(--s-6) 0 0;
+  }
+
   .dont {
     margin-top: var(--s-8);
     padding-top: var(--s-6);
     border-top: var(--rule-strong);
-    max-width: var(--measure);
+    max-width: 46rem;
   }
-  .dont h2 {
-    font-size: var(--t-lg);
-    margin-bottom: var(--s-4);
+  .dont .after {
+    margin-top: var(--s-3);
+    font-size: var(--t-sm);
   }
-  @media (max-width: 52rem) {
+  .pr {
+    margin: var(--s-5) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 62rem) {
+    .chooser {
+      grid-template-columns: 1fr;
+    }
+    .choice {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      column-gap: var(--s-4);
+      align-items: start;
+    }
+    .choice > :not(.no) {
+      grid-column: 2;
+    }
     .cols {
       grid-template-columns: 1fr;
-      gap: var(--s-7);
+      gap: var(--s-6);
+    }
+    .agent {
+      grid-template-columns: 1fr;
+      gap: var(--s-4);
+      padding: var(--s-5);
     }
   }
 </style>

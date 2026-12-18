@@ -1,0 +1,48 @@
+name: Report a sweep
+description: A large scan that flags many papers at once.
+title: "[Sweep] "
+labels: ["sweep"]
+body:
+  - type: markdown
+    attributes:
+      value: Please don't open one issue per flagged paper. Report the sweep here; editors promote papers to cases after checking them.
+  - type: input
+    id: name
+    attributes:
+      label: Name of the scan
+    validations:
+      required: true
+  - type: input
+    id: by
+    attributes:
+      label: Who ran it
+      description: Team, project or tool. A person only if they published under their name.
+    validations:
+      required: true
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Scanned and flagged
+      description: How many papers were scanned and how many were flagged, with the date of the counts.
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: Method
+    validations:
+      required: true
+  - type: textarea
+    id: caveat
+    attributes:
+      label: Caveats
+      description: What the scan cannot see, and its likely false-positive rate.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources and results list
+      description: Links to the write-up and, if possible, a CSV of flagged DOIs.
+    validations:
+      required: true

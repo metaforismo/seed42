@@ -1,0 +1,147 @@
+---
+/**
+ * History as a dated list of events, oldest first, each marked with the pen mark of its status.
+ * `url` is optional on every event.
+ */
+import type { CollectionEntry } from 'astro:content';
+import Status from '../Status.astro';
+import { fmtDate } from '../../lib/taxonomy';
+
+interface Props {
+  history: CollectionEntry<'cases'>['data']['history'];
+}
+const { history } = Astro.props;
+const events = [...history].sort((a, b) => a.date.valueOf() - b.date.valueOf());
+---
+
+<ol class="timeline">
+  {
+    events.map((h, i) => (
+      <li class:list={[`ev-${h.status}`]}>
+        <div class="when">
+          <time class="mono" datetime={h.date.toISOString().slice(0, 10)}>
+            {fmtDate(h.date)}
+          </time>
+        </div>
+        <div class="what">
+          <p class="mark">
+            <Status id={h.status} tooltip={false} />
+            {i === events.length - 1 && events.length > 1 && <span class="now">Latest</span>}
+          </p>
+          <p class="note">{h.note}</p>
+          {h.url && (
+            <p class="src">
+              <a href={h.url}>Read the source</a>
+            </p>
+          )}
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    column-gap: var(--s-6);
+    padding-bottom: var(--s-5);
+  }
+  li:last-child {
+    padding-bottom: 0;
+  }
+  /* the rail */
+  li::before {
+    content: '';
+    position: absolute;
+    left: calc(8.5rem + var(--s-6) / 2 - 1px);
+    top: 0.5rem;
+    bottom: -0.5rem;
+    width: 2px;
+    background: var(--grid-2);
+  }
+  li:last-child::before {
+    display: none;
+  }
+  /* the node: a small cell, coloured like the pen that made the mark */
+  li::after {
+    content: '';
+    position: absolute;
+    left: calc(8.5rem + var(--s-6) / 2 - 6px);
+    top: 0.45rem;
+    width: 12px;
+    height: 12px;
+    background: var(--sheet);
+    outline: 1.5px solid var(--ink);
+  }
+  .ev-flagged::after,
+  .ev-reproduced::after {
+    background: var(--highlighter);
+  }
+  .ev-responded::after,
+  .ev-corrected::after {
+    background: var(--ballpoint-wash);
+    outline-color: var(--ballpoint);
+  }
+  .ev-concern::after,
+  .ev-retracted::after {
+    background: var(--sheet);
+    outline-color: var(--redpen);
+  }
+  .ev-explained::after,
+  .ev-withdrawn::after {
+    background: var(--gutter);
+    outline: 1.5px dashed var(--pencil);
+  }
+  .when {
+    text-align: right;
+    padding-top: 0.2rem;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .what p {
+    margin: 0;
+  }
+  .mark {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    margin-bottom: var(--s-1) !important;
+  }
+  .now {
+    font-size: var(--t-xs);
+    font-weight: 600;
+    font-stretch: 85%;
+    color: var(--ink-2);
+  }
+  .note {
+    max-width: 62ch;
+  }
+  .src {
+    margin-top: var(--s-1) !important;
+    font-size: var(--t-sm);
+  }
+
+  @media (max-width: 40rem) {
+    li {
+      grid-template-columns: 1fr;
+      padding-left: var(--s-5);
+      row-gap: var(--s-1);
+    }
+    li::before {
+      left: 5px;
+    }
+    li::after {
+      left: 0;
+    }
+    .when {
+      text-align: left;
+    }
+  }
+</style>

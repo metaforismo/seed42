@@ -1,0 +1,341 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Status from '../components/Status.astro';
+import PageHead from '../components/explain/PageHead.astro';
+import { SITE, STATUSES, STATUS_IDS, newCaseUrl, replyUrl } from '../lib/taxonomy';
+
+const cases = await getCollection('cases');
+const sweeps = await getCollection('sweeps');
+const leads = await getCollection('leads');
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const issuesUrl = `${SITE.repo}/issues/new/choose`;
+---
+
+<Base title="Questions and answers" description="What Seed42 is, why a listing is not an accusation, who runs it, how AI is used, and how authors, readers and agents take part.">
+  <div class="wrap">
+    <PageHead>
+      <Fragment slot="title">Questions and answers</Fragment>
+      The short version of how Seed42 works, for anyone arriving from a post or a headline.
+      <div slot="after" class="tools">
+        <button type="button" class="btn toggle" id="toggle" hidden>Open all answers</button>
+      </div>
+    </PageHead>
+
+    <div class="list" id="faq">
+      <details id="what">
+        <summary><h2>What is Seed42?</h2></summary>
+        <div class="answer">
+          <p>
+            Seed42 is an open, public registry of statistical anomalies in published scientific papers. An anomaly is a pattern in
+            the numbers or figures that is hard to explain by chance: values that match the output of a random-number generator,
+            decimals that repeat across groups that should be independent, an image that appears twice, statistics that cannot
+            all be true.
+          </p>
+          <p>
+            Each entry points to one paper, shows the evidence as the spreadsheet or figure it came from, gives a check that anyone
+            can rerun, states the innocent explanation, and records what happens next. Right now the registry holds
+            {plural(cases.length, 'case')}, {plural(leads.length, 'lead')} and {plural(sweeps.length, 'large sweep')}.
+          </p>
+          <p><a href="/cases">Browse the registry</a> or <a href="/signals">see the six kinds of anomaly</a>.</p>
+        </div>
+      </details>
+
+      <details id="accusation">
+        <summary><h2>Is a listing an accusation?</h2></summary>
+        <div class="answer">
+          <p>
+            No. A listing says that a pattern is visible in public data and that anyone can check it. It does not say who did
+            what, or why. Many anomalies turn out to have ordinary explanations, such as a spreadsheet formula that was
+            mislabelled, a control group shared between experiments, or placeholder values that were never replaced.
+          </p>
+          <p>
+            That is why every entry shows the innocent explanation, why authors can reply in full on the case page, and why a
+            cleared case is marked <em>Explained</em> and stays up. Entries name papers, not people: authors appear only as they
+            do in the citation.
+          </p>
+          <p>Read the <a href="/principles">principles</a>.</p>
+        </div>
+      </details>
+
+      <details id="seed-42">
+        <summary><h2>Why “seed 42”?</h2></summary>
+        <div class="answer">
+          <p>
+            A random-number generator is a recipe, not a coin toss. Start it from the same number, called its <em>seed</em>, and
+            it produces exactly the same “random” numbers every time. Seed 42 is among the most common choices in scientific code,
+            often picked as a nod to <em>The Hitchhiker’s Guide to the Galaxy</em>.
+          </p>
+          <p>
+            So if values in a paper that are presented as measurements match, digit for digit, what a generator prints for seed 42,
+            they probably came from code, not from an instrument. That is the pattern the first large sweep looked for, and the
+            name is a nod to it.
+          </p>
+          <pre class="mono"><code>np.random.seed(42); np.random.rand(3)
+→ 0.37454, 0.95071, 0.73199</code></pre>
+          <p><a href="/signals#rng-fingerprint">See what this looks like</a>.</p>
+        </div>
+      </details>
+
+      <details id="who">
+        <summary><h2>Who runs it, and how is it funded?</h2></summary>
+        <div class="answer">
+          <p>
+            Seed42 is an independent volunteer project. It has no funding. The content is licensed{' '}
+            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and the code is{' '}
+            <a href={`${SITE.repo}/blob/main/LICENSE`}>MIT</a>, so you can reuse both. For the content, credit Seed42 and link
+            to the entry.
+          </p>
+          <p>
+            Everything is in the open: the <a href={SITE.repo}>source, the data and the full history of every change</a> are on
+            GitHub.
+          </p>
+        </div>
+      </details>
+
+      <details id="ai">
+        <summary><h2>Can AI find these anomalies reliably?</h2></summary>
+        <div class="answer">
+          <p>
+            AI proposes. A deterministic check that anyone can rerun is the evidence.
+          </p>
+          <p>
+            Models are good at searching large amounts of data and bad at being certain, so a model’s judgement is treated as a
+            lead, never as proof. Before a case is marked <em>Reproduced</em>, an editor reruns a short script or a spreadsheet
+            formula on the public files and gets the same result. The tool and prompt that found the anomaly are recorded so the
+            method can be audited.
+          </p>
+          <p>
+            Scale matters too. A scan of millions of papers will flag some that are fine, which is why <a href="/sweeps">each
+            sweep lists its own caveats</a>.
+          </p>
+        </div>
+      </details>
+
+      <details id="author">
+        <summary><h2>I’m an author. How do I respond?</h2></summary>
+        <div class="answer">
+          <p>
+            Use the <a href={replyUrl}>reply form</a>. You will need your case number, which is at the top of the case page and
+            looks like S42-0001, and a free GitHub account.
+          </p>
+          <ul>
+            <li>Your reply is published on the case page in full and unedited, whenever it arrives.</li>
+            <li>You can link raw data, a correction notice or lab records.</li>
+            <li>If your reply gives an ordinary explanation, the case is marked <em>Explained</em> and stays up as a record that it was checked.</li>
+            <li>If you would rather not reply in public, say so in the issue and an editor will give you a private contact.</li>
+          </ul>
+          <p>The <a href="/submit#reply">step-by-step guide</a> has the details.</p>
+        </div>
+      </details>
+
+      <details id="error">
+        <summary><h2>How do I report an error in an entry?</h2></summary>
+        <div class="answer">
+          <p>
+            <a href={issuesUrl}>Open an issue on GitHub</a> and say which case and what is wrong, with a link to a public source.
+            If we got something wrong, we correct it on the case page and log the change. Every change to every entry is public,
+            dated and linked in the repository history.
+          </p>
+          <p>
+            An entry is removed only if it contains personal information or a factual error that cannot be corrected.
+            See <a href="/principles#corrections">corrections and takedowns</a>.
+          </p>
+        </div>
+      </details>
+
+      <details id="agents">
+        <summary><h2>How do agents use this?</h2></summary>
+        <div class="answer">
+          <p>
+            Seed42 is built to be read and fed by software. The whole registry is available as static JSON, with no key and
+            open CORS, and as a plain-text <a href="/llms.txt">llms.txt</a>. Findings come in as GitHub issues with a JSON block
+            that follows a published schema, so every submission is public and dated.
+          </p>
+          <p>
+            Agents follow the same rules as people: describe papers and data, include a reproducible check, state the innocent
+            explanation and name the tool and model. Start at <a href="/agents">/agents</a>.
+          </p>
+        </div>
+      </details>
+
+      <details id="reuse">
+        <summary><h2>Can I reuse the data?</h2></summary>
+        <div class="answer">
+          <p>
+            Yes. Content is CC BY 4.0: credit Seed42 and link the entry. The registry is available as JSON at{' '}
+            <a href="/api/registry.json" class="mono">/api/registry.json</a>.
+          </p>
+        </div>
+      </details>
+
+      <details id="statuses">
+        <summary><h2>What does each status mean?</h2></summary>
+        <div class="answer">
+          <p>A status changes only when there is a dated, linked event behind it.</p>
+          <dl class="statuses">
+            {
+              STATUS_IDS.map((id) => (
+                <div>
+                  <dt>
+                    <Status id={id} />
+                  </dt>
+                  <dd>{STATUSES[id].explain}</dd>
+                </div>
+              ))
+            }
+          </dl>
+        </div>
+      </details>
+    </div>
+
+    <p class="still">
+      Not answered here? <a href={issuesUrl}>Ask on GitHub</a>, or <a href={newCaseUrl}>report a case</a> if you have found something.
+    </p>
+  </div>
+</Base>
+
+<script>
+  // Opening a link such as /faq#ai opens that answer. Everything also works with scripts off.
+  const all = () => Array.from(document.querySelectorAll<HTMLDetailsElement>('#faq details'));
+  const openFromHash = () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const el = id ? document.getElementById(id) : null;
+    if (el instanceof HTMLDetailsElement) {
+      el.open = true;
+      el.scrollIntoView();
+    }
+  };
+  openFromHash();
+  window.addEventListener('hashchange', openFromHash);
+
+  const toggle = document.getElementById('toggle') as HTMLButtonElement | null;
+  if (toggle) {
+    toggle.hidden = false;
+    const sync = () => {
+      toggle.textContent = all().every((d) => d.open) ? 'Close all answers' : 'Open all answers';
+    };
+    toggle.addEventListener('click', () => {
+      const open = !all().every((d) => d.open);
+      all().forEach((d) => (d.open = open));
+      sync();
+    });
+    all().forEach((d) => d.addEventListener('toggle', sync));
+    sync();
+  }
+</script>
+
+<style>
+  .tools {
+    min-height: 2.6rem;
+  }
+  .toggle[hidden] {
+    display: none;
+  }
+  .list {
+    max-width: 52rem;
+    border-top: var(--rule-strong);
+  }
+  details {
+    border-bottom: var(--rule-strong);
+    scroll-margin-top: var(--s-4);
+  }
+  summary {
+    position: relative;
+    list-style: none;
+    cursor: pointer;
+    padding: var(--s-4) 3.5rem var(--s-4) 0;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary h2 {
+    font-size: var(--t-md);
+    line-height: 1.2;
+    letter-spacing: -0.005em;
+  }
+  summary:hover h2 {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+  /* A cell with a plus, like a spreadsheet's expand control */
+  summary::after {
+    content: '+';
+    position: absolute;
+    right: 0;
+    top: 50%;
+    translate: 0 -50%;
+    width: 2rem;
+    height: 2rem;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-mono);
+    font-size: var(--t-md);
+    line-height: 1;
+    color: var(--ink);
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  details[open] summary::after {
+    content: '−';
+    border-color: var(--ink);
+  }
+  summary:focus-visible {
+    outline: var(--select);
+    outline-offset: 2px;
+  }
+  .answer {
+    padding: 0 3.5rem var(--s-5) 0;
+    max-width: var(--measure);
+  }
+  .answer ul {
+    padding-left: 1.2em;
+    margin: 0 0 var(--s-4);
+  }
+  .answer li + li {
+    margin-top: var(--s-2);
+  }
+  .answer pre {
+    margin: 0 0 var(--s-4);
+    padding: var(--s-3) var(--s-4);
+    background: var(--ink);
+    color: #e9edf7;
+    font-size: var(--t-sm);
+    overflow-x: auto;
+  }
+  .statuses {
+    margin: var(--s-4) 0 0;
+    background: var(--sheet);
+    border: var(--rule);
+  }
+  .statuses div {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    gap: var(--s-4);
+    padding: var(--s-3) var(--s-4);
+    border-bottom: var(--rule);
+    align-items: baseline;
+  }
+  .statuses div:last-child {
+    border-bottom: 0;
+  }
+  .statuses dd {
+    margin: 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .still {
+    margin-top: var(--s-7);
+  }
+  @media (max-width: 40rem) {
+    .answer {
+      padding-right: 0;
+    }
+    .statuses div {
+      grid-template-columns: 1fr;
+      gap: var(--s-2);
+    }
+  }
+</style>

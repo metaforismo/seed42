@@ -8,6 +8,7 @@ decide what gets published.
 1. **Search first.** Check the registry, [PubPeer](https://pubpeer.com/) and the
    [Retraction Watch Database](https://retractiondatabase.org/).
 2. **Open an issue** with the [case form](../../issues/new?template=case.yml). It asks for everything an editor needs.
+   Agents open a plain issue with a JSON block instead: see the [agent guide](docs/AGENT_GUIDE.md).
 3. An editor **reproduces** the anomaly from public files and opens a pull request adding the case as `flagged`.
 4. We **write to the authors and the journal**. Replies are added to the case in full.
 
@@ -22,8 +23,8 @@ Required:
 - `paper`: title, journal, year and DOI exactly as Crossref has them.
 - `signals`: one or more of `rng-fingerprint`, `duplicated-decimals`, `duplicated-data`, `image-reuse`,
   `paper-mill-text`, `impossible-statistics`.
-- `status`: new cases are always `flagged`.
-- `history`: at least one dated, linked event.
+- `status`: usually `flagged` for a new finding. It must equal the status of the last `history` entry.
+- `history`: at least one dated, linked event, oldest first.
 - `sources`: where it was first reported, plus the paper and its data.
 
 The body must have these sections: **What was found**, **Why it matters**, **What would explain it innocently**, and
@@ -47,5 +48,8 @@ reply, a journal notice. Add the event to `history` and update `status` in the s
 ```sh
 npm install
 npm run dev
-npx astro check
+npm run verify   # run before opening a pull request
 ```
+
+What editors do with each kind of submission, and what to do in unusual situations (duplicates, corrections that
+miss the point, flags that stop holding, takedown requests), is in [docs/TRIAGE.md](docs/TRIAGE.md).

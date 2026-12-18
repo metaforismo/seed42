@@ -5,90 +5,97 @@ import HeroDesk from '../components/HeroDesk.astro';
 import Ledger from '../components/Ledger.astro';
 import SignalTag from '../components/SignalTag.astro';
 import SignalSpecimen from '../components/SignalSpecimen.astro';
-import { SIGNALS, SIGNAL_IDS, fmtDate, newCaseUrl } from '../lib/taxonomy';
+import HowToRead from '../components/home/HowToRead.astro';
+import CaseFlow from '../components/home/CaseFlow.astro';
+import RegistryBar from '../components/home/RegistryBar.astro';
+import { SIGNALS, SIGNAL_IDS, SITE, fmtDate, newCaseUrl } from '../lib/taxonomy';
 
 const cases = await getCollection('cases');
 const sweeps = (await getCollection('sweeps')).sort((a, b) => b.data.published.valueOf() - a.data.published.valueOf());
 const leads = await getCollection('leads');
 const projects = await getCollection('projects');
 const featured = await getEntry('cases', 's42-0001');
-const lastUpdate = new Date(
-  Math.max(...cases.flatMap((c) => c.data.history.map((h) => h.date.valueOf())), ...leads.map((l) => l.data.seen.valueOf())),
-);
+
+/** The home page shows only the newest cases; the full table lives at /cases. */
+const LATEST = 8;
+const latest = [...cases]
+  .sort((a, b) => b.data.reported.valueOf() - a.data.reported.valueOf() || b.id.localeCompare(a.id))
+  .slice(0, LATEST);
 ---
 
 <Base>
-  <section class="hero wrap">
+  <section class="hero wrap" aria-labelledby="hero-h">
     <div class="hero-copy">
-      <h1 class="display">Same decimals, different mice.</h1>
+      <p class="kicker hero-kicker">{SITE.tagline}</p>
+      <h1 id="hero-h" class="display">Same decimals, different mice.</h1>
       <p class="lede">
-        AI tools and human sleuths are finding numbers in published papers that cannot be real. Seed42 keeps one open,
-        citable record of each one: the evidence, the sources, and what happened next.
+        Seed42 is a public record of numbers in published papers that don’t add up. Each entry is a <strong>case</strong>: one
+        paper, one anomaly that anyone can check, the sources, and what the journal and authors did next.
       </p>
       <div class="ctas">
-        <a class="btn btn-primary" href="/cases">Browse the registry</a>
-        <a class="btn" href="/submit">Submit a case</a>
+        <a class="btn btn-primary btn-lg" href="/cases">Browse all {cases.length} cases</a>
+        {featured && <a class="btn btn-lg" href={`/cases/${featured.id}`}>Read one case</a>}
       </div>
-      {
-        featured && (
-          <a class="hero-case" href={`/cases/${featured.id}`}>
-            <span class="hero-case-id mono">{featured.id.toUpperCase()}</span>
-            <span class="hero-case-text">
-              The numbers here come from two experiments in a 2020 <cite>Nature Communications</cite> paper, taken from the
-              paper’s own source data. <span class="hero-case-link">Read the case</span>
-            </span>
-          </a>
-        )
-      }
+      <p class="hero-submit">
+        Found something in a paper? <a href="/submit">Submit a finding</a>
+      </p>
+      <p class="hero-safe">
+        <strong>An anomaly is not an accusation.</strong> A match shows what the numbers do, not why. Every case lists a
+        possible innocent explanation, and the authors can reply.
+      </p>
     </div>
     <div class="hero-desk">
-      <HeroDesk />
+      <HeroDesk caseId={featured?.id} status={featured?.data.status} />
     </div>
   </section>
 
-  <div class="wrap">
-    <dl class="registry-bar" aria-label="Registry at a glance">
-      <div><dt>Cases</dt><dd>{cases.length}</dd></div>
-      <div><dt>Retracted</dt><dd>{cases.filter((c) => c.data.status === 'retracted').length}</dd></div>
-      <div><dt>Sweeps</dt><dd>{sweeps.length}</dd></div>
-      <div><dt>Leads</dt><dd>{leads.length}</dd></div>
-      <div><dt>Last updated</dt><dd>{fmtDate(lastUpdate)}</dd></div>
-      <div class="rb-agents"><dt>For agents</dt><dd><a href="/agents">JSON, llms.txt and how to submit</a></dd></div>
-    </dl>
-  </div>
+  <HowToRead featured={featured} />
+
+  <RegistryBar cases={cases} sweeps={sweeps} leads={leads} />
+
+  <CaseFlow cases={cases} />
 
   <section class="section wrap" aria-labelledby="registry">
     <div class="section-head">
-      <h2 id="registry">The registry</h2>
+      <h2 id="registry">Latest cases</h2>
       <p>
-        One paper, one checkable anomaly, one page. Every case starts as flagged and moves only when there is evidence:
-        reproduced by an editor, answered by the authors, corrected, retracted, or explained.
+        The {latest.length} most recently reported of {cases.length}. Each is one paper with one checkable anomaly, and its
+        page has the evidence, the steps to reproduce it, the sources and the status history.
       </p>
     </div>
-    <Ledger cases={cases} />
-    <div class="leads">
-      <h3>Leads waiting for a paper</h3>
-      <p>Public claims we have seen but cannot yet tie to a specific DOI. If you know the paper, tell us.</p>
-      <ul>
-        {
-          leads.map((l) => (
-            <li>
-              <span class="mono lead-id">{l.id}</span>
-              <span>{l.data.claim}</span>
-              <a href={l.data.sources[0].url}>Source</a>
-            </li>
-          ))
-        }
-      </ul>
+    <Ledger cases={latest} />
+    <p class="see-all">
+      <a class="btn btn-primary" href="/cases">See all {cases.length} cases</a>
+      <span>Filter by signal, status or journal.</span>
+    </p>
+  </section>
+
+  <section class="section wrap" aria-labelledby="signals">
+    <div class="section-head">
+      <h2 id="signals">Six kinds of anomaly</h2>
+      <p>These six cover almost everything reported so far. Each one also has an innocent explanation, and we always say what it is.</p>
     </div>
+    <ul class="signals">
+      {
+        SIGNAL_IDS.map((id) => (
+          <li>
+            <SignalSpecimen id={id} />
+            <h3>
+              <a href={`/signals#${id}`}>{SIGNALS[id].label}</a>
+            </h3>
+            <p>{SIGNALS[id].explain}</p>
+          </li>
+        ))
+      }
+    </ul>
   </section>
 
   <section class="section wrap" aria-labelledby="sweeps">
     <div class="section-head">
-      <h2 id="sweeps">Sweeps</h2>
+      <h2 id="sweeps">Sweeps and leads</h2>
       <p>
-        Large automated scans that flag hundreds or thousands of papers at once. We record what each one checked, what it
-        found and where it can go wrong, so its flags can become individual cases.
+        Sweeps are large automated scans that flag hundreds or thousands of papers at once. We record what each one checked,
+        what it found and where it can go wrong, so its flags can become individual cases.
       </p>
     </div>
     <ol class="sweeps">
@@ -115,26 +122,21 @@ const lastUpdate = new Date(
         ))
       }
     </ol>
-  </section>
-
-  <section class="section wrap" aria-labelledby="signals">
-    <div class="section-head">
-      <h2 id="signals">What gives a paper away</h2>
-      <p>Six kinds of anomaly cover almost everything reported so far. Each one also has an innocent explanation, and we always say what it is.</p>
+    <div class="leads" id="leads">
+      <h3>Leads waiting for a paper</h3>
+      <p>Public claims we have seen but cannot yet tie to a specific DOI. If you know the paper, tell us.</p>
+      <ul>
+        {
+          leads.map((l) => (
+            <li>
+              <span class="mono lead-id">{l.id}</span>
+              <span>{l.data.claim}</span>
+              <a href={l.data.sources[0].url}>Source</a>
+            </li>
+          ))
+        }
+      </ul>
     </div>
-    <ul class="signals">
-      {
-        SIGNAL_IDS.map((id) => (
-          <li>
-            <SignalSpecimen id={id} />
-            <h3>
-              <a href={`/signals#${id}`}>{SIGNALS[id].label}</a>
-            </h3>
-            <p>{SIGNALS[id].explain}</p>
-          </li>
-        ))
-      }
-    </ul>
   </section>
 
   <section class="section wrap principles" aria-labelledby="principles">
@@ -169,105 +171,131 @@ const lastUpdate = new Date(
         ))
       }
     </ul>
-    <p class="submit-line">
-      Found something? <a href={newCaseUrl}>Open a case on GitHub</a> with the DOI, the figure or table, and how to reproduce
-      it.
-    </p>
+  </section>
+
+  <section class="join" aria-labelledby="join-h">
+    <div class="wrap join-in">
+      <div>
+        <h2 id="join-h">Found something? Add it to the record.</h2>
+        <p>
+          Open a case with the DOI, the figure or table, and the steps to reproduce it. An editor checks it before it is
+          marked as reproduced.
+        </p>
+        <div class="ctas">
+          <a class="btn btn-light" href="/submit">How to submit a finding</a>
+          <a class="join-link" href={newCaseUrl}>Open a case on GitHub</a>
+        </div>
+      </div>
+      <div class="join-agents">
+        <h3>Building an agent?</h3>
+        <p>
+          The registry is open JSON. Read it, check your own findings against it, and submit new ones in the same format.
+        </p>
+        <ul>
+          <li><a href="/api/registry.json"><span class="mono">/api/registry.json</span></a></li>
+          <li><a href="/llms.txt"><span class="mono">/llms.txt</span></a></li>
+          <li><a href="/agents">Agent guide</a></li>
+        </ul>
+      </div>
+    </div>
   </section>
 </Base>
 
 <style>
+  /* Hero: a sheet of grid paper behind the evidence desk */
   .hero {
+    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     gap: var(--s-8);
     align-items: start;
-    padding-block: var(--s-8) var(--s-6);
+    padding-block: var(--s-7) var(--s-6);
   }
-  .display {
-    font-size: var(--t-display);
-    font-weight: 400;
-    line-height: 0.9;
-    letter-spacing: -0.035em;
-    margin: 0 0 var(--s-6);
+  .hero::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 var(--pad) 0;
+    background-image:
+      linear-gradient(to right, rgb(211 220 231 / 0.55) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(211 220 231 / 0.55) 1px, transparent 1px);
+    background-size: 3rem 3rem;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 92%);
+    mask-image: linear-gradient(to bottom, #000 0%, transparent 92%);
+    pointer-events: none;
   }
   .hero > * {
     min-width: 0;
   }
   .hero-copy {
-    padding-top: var(--s-5);
+    padding-top: var(--s-4);
+  }
+  .hero-desk {
+    padding-top: 2rem; /* room for the pen note above the slips */
+  }
+  .hero-kicker {
+    display: inline-block;
+    margin-bottom: var(--s-5);
+    padding: 0.25em 0.7em;
+    background: var(--sheet);
+    border: var(--rule-strong);
+    color: var(--ink-2);
+  }
+  .display {
+    font-size: clamp(3.25rem, 6.4vw, 6rem);
+    font-weight: 400;
+    line-height: 0.92;
+    letter-spacing: -0.035em;
+    margin: 0 0 var(--s-5);
   }
   .hero-copy .lede {
-    margin-bottom: var(--s-6);
+    max-width: 31rem;
+    margin-bottom: var(--s-5);
+    font-size: 1.3125rem;
+    color: var(--ink-2);
+  }
+  .hero-copy .lede strong {
+    color: var(--ink);
+    font-weight: 650;
   }
   .ctas {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--s-3);
+    align-items: center;
+    gap: var(--s-3) var(--s-4);
   }
-  .hero-case {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: var(--s-3);
-    align-items: baseline;
-    margin-top: var(--s-7);
-    padding-top: var(--s-4);
-    border-top: var(--rule-strong);
-    max-width: 30rem;
-    color: var(--ink-2);
+  .hero-submit {
+    margin: var(--s-3) 0 var(--s-5);
+    font-size: var(--t-base);
+  }
+  .hero-submit a {
+    font-weight: 650;
+  }
+  .hero-safe {
+    max-width: 31rem;
+    margin: 0;
+    padding: var(--s-3) var(--s-4);
+    border-left: 3px solid var(--ballpoint);
+    background: var(--sheet);
     font-size: var(--t-sm);
-    text-decoration: none;
+    color: var(--ink-2);
   }
-  .hero-case-id {
+  .hero-safe strong {
     color: var(--ink);
-    font-weight: 500;
-    background: var(--highlighter);
-    padding: 0.05em 0.35em;
-  }
-  .hero-case-link {
-    color: var(--ballpoint);
-    text-decoration: underline;
-    text-underline-offset: 0.18em;
-  }
-  .hero-case:hover .hero-case-link {
-    text-decoration-thickness: 2px;
   }
 
-  .registry-bar {
+  .see-all {
     display: flex;
     flex-wrap: wrap;
-    margin: 0 0 var(--s-6);
-    border: var(--rule-strong);
-    background: var(--gutter);
-    font-size: var(--t-sm);
-  }
-  .registry-bar div {
-    display: flex;
-    gap: var(--s-2);
-    align-items: baseline;
-    padding: var(--s-2) var(--s-4);
-    border-right: var(--rule);
-  }
-  .registry-bar dt {
+    align-items: center;
+    gap: var(--s-3) var(--s-4);
+    margin: var(--s-5) 0 0;
     color: var(--ink-2);
-    font-stretch: 85%;
-  }
-  .registry-bar dd {
-    margin: 0;
-    font-family: var(--font-mono);
-    font-weight: 500;
-  }
-  .registry-bar .rb-agents {
-    margin-left: auto;
-    border-right: 0;
-  }
-  .registry-bar .rb-agents dd {
-    font-family: var(--font-sans);
-    font-weight: 500;
+    font-size: var(--t-sm);
   }
 
   .leads {
-    margin-top: var(--s-6);
+    margin-top: var(--s-7);
     max-width: 52rem;
   }
   .leads h3 {
@@ -291,7 +319,7 @@ const lastUpdate = new Date(
     font-size: var(--t-sm);
   }
   .lead-id {
-    color: var(--ink-3);
+    color: var(--ink-2);
   }
 
   .sweeps {
@@ -415,9 +443,73 @@ const lastUpdate = new Date(
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
-  .submit-line {
+
+  /* Closing band: the two ways to contribute, on ink */
+  .join {
     margin-top: var(--s-6);
+    margin-bottom: calc(-1 * var(--s-8)); /* sits flush on the footer */
+    background: var(--ink);
+    color: var(--sheet);
+  }
+  .join-in {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: var(--s-7);
+    padding-block: var(--s-8);
+    align-items: start;
+  }
+  .join h2 {
+    font-size: var(--t-xl);
+    font-weight: 400;
+    margin-bottom: var(--s-3);
+  }
+  .join h3 {
     font-size: var(--t-md);
+    font-weight: 500;
+    margin-bottom: var(--s-2);
+  }
+  .join p {
+    color: #d5dcec;
+    max-width: 46ch;
+  }
+  .join a {
+    color: var(--sheet);
+  }
+  .join a.btn-light {
+    color: var(--ink);
+  }
+  .join :focus-visible {
+    outline-color: var(--sheet);
+  }
+  .btn-light {
+    background: var(--sheet);
+    color: var(--ink);
+    border-color: var(--sheet);
+  }
+  .btn-light:hover {
+    background: var(--paper);
+    border-color: var(--paper);
+  }
+  .join .ctas {
+    margin-top: var(--s-4);
+  }
+  .join-link {
+    font-weight: 650;
+  }
+  .join-agents {
+    padding-left: var(--s-6);
+    border-left: 1px solid rgb(255 255 255 / 0.25);
+  }
+  .join-agents ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s-1);
+  }
+  .join-agents li a {
+    display: inline-block;
+    padding-block: 0.2rem;
   }
 
   @media (max-width: 64rem) {
@@ -428,8 +520,12 @@ const lastUpdate = new Date(
     .hero {
       gap: var(--s-6);
     }
-    .registry-bar .rb-agents {
-      margin-left: 0;
+    .display {
+      font-size: clamp(3rem, 11vw, 5.5rem);
+    }
+    .hero-copy .lede,
+    .hero-safe {
+      max-width: 40rem;
     }
     .signals {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -444,8 +540,28 @@ const lastUpdate = new Date(
     .big-statement {
       font-size: var(--t-2xl);
     }
+    .join-in {
+      grid-template-columns: 1fr;
+      gap: var(--s-6);
+    }
+    .join-agents {
+      padding-left: 0;
+      padding-top: var(--s-5);
+      border-left: 0;
+      border-top: 1px solid rgb(255 255 255 / 0.25);
+    }
   }
   @media (max-width: 40rem) {
+    .hero {
+      padding-top: var(--s-5);
+    }
+    .hero-copy .lede {
+      font-size: var(--t-base);
+    }
+    .ctas .btn {
+      flex: 1 1 100%;
+      justify-content: center;
+    }
     .signals,
     .projects {
       grid-template-columns: 1fr;
@@ -455,6 +571,12 @@ const lastUpdate = new Date(
     }
     .lead-id {
       grid-column: 1 / -1;
+    }
+    .big-statement {
+      font-size: 2.5rem;
+    }
+    .join-in {
+      padding-block: var(--s-7);
     }
   }
 </style>

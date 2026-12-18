@@ -14,15 +14,15 @@ const leads = await getCollection('leads');
     <header class="page-head">
       <h1>Registry</h1>
       <p class="lede">
-        {cases.length === 1 ? 'One case' : `${cases.length} cases`} so far. Filter by signal or status, or search for a title,
-        journal or DOI.
+        {cases.length === 1 ? 'One paper' : `${cases.length} papers`}, each with one checkable anomaly, its evidence and its
+        sources. Search by title, journal or DOI, or filter by status, signal and field.
       </p>
     </header>
 
-    <Ledger cases={cases} filterable />
+    <Ledger cases={cases} filterable label="All cases in the registry" />
 
     <details class="legend">
-      <summary>What the status marks mean</summary>
+      <summary>What the pen marks mean</summary>
       <dl>
         {
           STATUS_IDS.map((id) => (
@@ -71,9 +71,12 @@ const leads = await getCollection('leads');
     margin-bottom: var(--s-6);
   }
   .page-head h1 {
-    font-size: var(--t-3xl);
+    font-size: clamp(2.75rem, 7vw, var(--t-3xl));
     letter-spacing: -0.028em;
     margin-bottom: var(--s-4);
+  }
+  .page-head .lede {
+    max-width: 52ch;
   }
   .legend {
     margin-top: var(--s-5);
@@ -83,6 +86,7 @@ const leads = await getCollection('leads');
     cursor: pointer;
     font-weight: 600;
     color: var(--ballpoint);
+    padding: var(--s-2) 0;
   }
   .legend dl {
     margin: var(--s-4) 0 0;

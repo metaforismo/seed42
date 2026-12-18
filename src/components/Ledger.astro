@@ -1,155 +1,390 @@
 ---
+/**
+ * The registry as a ledger.
+ *
+ * - Without JavaScript it is a complete, sorted static table (newest report first).
+ * - With `filterable`, JavaScript adds search, status / signal / field filters and sorting.
+ *   The state lives in the URL (?q=&status=&signal=&field=&sort=) so a filtered view can be shared.
+ * - On narrow screens each row becomes a card.
+ *
+ * Props stay backward compatible: `cases` is the only required prop. The home page passes a
+ * pre-sliced array and leaves `filterable` off.
+ */
 import type { CollectionEntry } from 'astro:content';
 import Status from './Status.astro';
 import SignalTag from './SignalTag.astro';
-import { fmtDate, SIGNALS, STATUSES } from '../lib/taxonomy';
+import { fmtDate, SIGNALS, STATUSES, STATUS_IDS } from '../lib/taxonomy';
 
 interface Props {
   cases: CollectionEntry<'cases'>[];
   filterable?: boolean;
+  /** Accessible name for the table. */
+  label?: string;
 }
-const { cases, filterable = false } = Astro.props;
-const sorted = [...cases].sort((a, b) => b.data.reported.valueOf() - a.data.reported.valueOf());
+const { cases, filterable = false, label = 'Cases in the registry' } = Astro.props;
+
+const byReported = (a: CollectionEntry<'cases'>, b: CollectionEntry<'cases'>) =>
+  b.data.reported.valueOf() - a.data.reported.valueOf() || b.id.localeCompare(a.id);
+const sorted = [...cases].sort(byReported);
+
+const norm = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/* Facets for the filter controls (counts are for the whole registry). */
+const statusCount = new Map<string, number>();
+const signalCount = new Map<string, number>();
+const fieldCount = new Map<string, number>();
+for (const c of cases) {
+  statusCount.set(c.data.status, (statusCount.get(c.data.status) ?? 0) + 1);
+  for (const s of c.data.signals) signalCount.set(s, (signalCount.get(s) ?? 0) + 1);
+  fieldCount.set(c.data.field, (fieldCount.get(c.data.field) ?? 0) + 1);
+}
+const fields = [...fieldCount.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+const usedStatuses = STATUS_IDS.filter((s) => statusCount.has(s));
+const total = cases.length;
+
+const SORTS = [
+  { id: 'reported-desc', label: 'Newest report first' },
+  { id: 'reported-asc', label: 'Oldest report first' },
+  { id: 'year-desc', label: 'Paper year, newest first' },
+  { id: 'year-asc', label: 'Paper year, oldest first' },
+  { id: 'cites-desc', label: 'Most cited first' },
+];
 ---
 
-{
-  filterable && (
-    <form class="filters" role="search" data-filters onsubmit="return false">
-      <label>
-        <span>Search</span>
-        <input type="search" name="q" placeholder="Title, journal, DOI or case number" autocomplete="off" />
-      </label>
-      <label>
-        <span>Signal</span>
-        <select name="signal">
-          <option value="">Any signal</option>
-          {Object.entries(SIGNALS).map(([id, s]) => (
-            <option value={id}>{s.label}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        <span>Status</span>
-        <select name="status">
-          <option value="">Any status</option>
-          {Object.entries(STATUSES).map(([id, s]) => (
-            <option value={id}>{s.label}</option>
-          ))}
-        </select>
-      </label>
-    </form>
-  )
-}
+<div class="ledger-root" data-ledger-root>
+  {
+    filterable && (
+      <>
+        <form class="filters" role="search" aria-label="Filter the registry" data-filters>
+          <label class="f-search">
+            <span>Search</span>
+            <input
+              type="search"
+              name="q"
+              placeholder="Title, journal, DOI, field or case number"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </label>
 
-<div class="ledger" data-ledger>
-  <table>
-    <thead>
-      <tr>
-        <th scope="col" class="c-id">Case</th>
-        <th scope="col">What doesn’t add up</th>
-        <th scope="col" class="c-sig">Signal</th>
-        <th scope="col" class="c-status">Status</th>
-        <th scope="col" class="c-date">Reported</th>
-      </tr>
-    </thead>
-    <tbody>
-      {
-        sorted.map((c) => {
-          const p = c.data.paper;
-          const haystack = [c.id, c.data.headline, p.title, p.journal, p.doi, c.data.field].join(' ').toLowerCase();
-          return (
-            <tr data-q={haystack} data-signals={c.data.signals.join(' ')} data-status={c.data.status}>
-              <td class="c-id">
-                <a href={`/cases/${c.id}`} class="mono">
-                  {c.id.toUpperCase()}
-                </a>
-              </td>
-              <td class="c-main">
-                <a href={`/cases/${c.id}`} class="headline">
-                  {c.data.headline}
-                </a>
-                <span class="paper">
-                  <cite>{p.journal}</cite>, {p.year}. {p.title}
-                </span>
-              </td>
-              <td class="c-sig">
-                <span class="tags">
-                  {c.data.signals.map((s) => (
-                    <SignalTag id={s} />
+          <div class="f-status">
+            <span class="f-label" id="f-status-label">
+              Status
+            </span>
+            <div class="chips" role="group" aria-labelledby="f-status-label">
+              <button type="button" class="chip" data-status-chip="" aria-pressed="true">
+                <span class="chip-all">All</span>
+                <span class="chip-n mono">{total}</span>
+              </button>
+              {usedStatuses.map((id) => (
+                <button type="button" class="chip" data-status-chip={id} aria-pressed="false" aria-label={`${STATUSES[id].label}, ${statusCount.get(id)} cases`}>
+                  <Status id={id} tooltip={false} />
+                  <span class="chip-n mono">{statusCount.get(id)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="f-selects">
+            <label>
+              <span>Signal</span>
+              <select name="signal">
+                <option value="">Any signal</option>
+                {Object.entries(SIGNALS)
+                  .filter(([id]) => signalCount.has(id))
+                  .map(([id, s]) => (
+                    <option value={id}>
+                      {s.label} ({signalCount.get(id)})
+                    </option>
                   ))}
-                </span>
-              </td>
-              <td class="c-status">
-                <Status id={c.data.status} />
-              </td>
-              <td class="c-date mono">{fmtDate(c.data.reported)}</td>
-            </tr>
-          );
-        })
-      }
-    </tbody>
-  </table>
-  <p class="empty" data-empty hidden>
-    No case matches these filters. Clear the search, or <a href="/submit">submit the case you are looking for</a>.
-  </p>
+              </select>
+            </label>
+            <label>
+              <span>Field</span>
+              <select name="field">
+                <option value="">Any field</option>
+                {fields.map(([f, n]) => (
+                  <option value={f}>
+                    {f} ({n})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Sort by</span>
+              <select name="sort">
+                {SORTS.map((s) => (
+                  <option value={s.id}>{s.label}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </form>
+
+        <div class="result-bar" data-result-bar>
+          <p class="result-count" role="status" aria-live="polite" data-count>
+            {total === 1 ? '1 case' : `${total} cases`}
+          </p>
+          <button type="button" class="clear" data-clear hidden>
+            Clear filters
+          </button>
+        </div>
+        <script is:inline>
+          // Reveal the filters before first paint; without JavaScript they stay hidden and the full list is shown.
+          document.documentElement.classList.add('ledger-js');
+        </script>
+      </>
+    )
+  }
+
+  <div class="ledger" data-ledger>
+    <table aria-label={label}>
+      <thead>
+        <tr>
+          <th scope="col" class="c-id">Case</th>
+          <th scope="col">What doesn’t add up</th>
+          <th scope="col" class="c-sig">Signal</th>
+          <th scope="col" class="c-status">Status</th>
+          <th scope="col" class="c-date">Reported</th>
+        </tr>
+      </thead>
+      <tbody data-rows>
+        {
+          sorted.map((c, i) => {
+            const p = c.data.paper;
+            const haystack = norm(
+              [
+                c.id,
+                c.data.headline,
+                p.title,
+                p.journal,
+                p.doi,
+                c.data.field,
+                ...c.data.signals.map((s) => SIGNALS[s].label),
+                STATUSES[c.data.status].label,
+              ].join(' '),
+            );
+            return (
+              <tr
+                data-q={haystack}
+                data-signals={c.data.signals.join(' ')}
+                data-status={c.data.status}
+                data-field={c.data.field}
+                data-reported={c.data.reported.valueOf()}
+                data-year={p.year}
+                data-cites={p.citations?.count ?? -1}
+                data-order={i}
+              >
+                <td class="c-id">
+                  <span class="mono">{c.id.toUpperCase()}</span>
+                </td>
+                <td class="c-main">
+                  <a href={`/cases/${c.id}`} class="headline">
+                    {c.data.headline}
+                  </a>
+                  <span class="paper">
+                    <cite>{p.journal}</cite>, {p.year}. {p.title}
+                  </span>
+                </td>
+                <td class="c-sig">
+                  <span class="tags">
+                    {c.data.signals.map((s) => (
+                      <SignalTag id={s} />
+                    ))}
+                  </span>
+                </td>
+                <td class="c-status">
+                  <Status id={c.data.status} />
+                </td>
+                <td class="c-date">
+                  <time class="mono" datetime={c.data.reported.toISOString().slice(0, 10)}>
+                    {fmtDate(c.data.reported)}
+                  </time>
+                  {p.citations && (
+                    <span class="cites">{p.citations.count.toLocaleString('en-GB')} citations</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })
+        }
+      </tbody>
+    </table>
+    {
+      filterable && (
+        <div class="empty" data-empty hidden>
+          <p class="empty-title">No case matches these filters.</p>
+          <p>
+            Try fewer words, a DOI, or a different status. If the paper you are looking for is not here yet, you can{' '}
+            <a href="/submit">submit it</a>.
+          </p>
+          <button type="button" class="btn" data-clear>
+            Clear filters
+          </button>
+        </div>
+      )
+    }
+  </div>
 </div>
 
 {
   filterable && (
     <script>
-      const form = document.querySelector<HTMLFormElement>('[data-filters]');
-      const ledger = document.querySelector<HTMLElement>('[data-ledger]');
-      if (form && ledger) {
-        const rows = [...ledger.querySelectorAll<HTMLTableRowElement>('tbody tr')];
-        const empty = ledger.querySelector<HTMLElement>('[data-empty]');
+      const norm = (s: string) =>
+        s
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase();
+      const cleanQuery = (s: string) => norm(s).replace(/https?:\/\/(dx\.)?doi\.org\//g, '').trim();
+      const KEYS = ['q', 'status', 'signal', 'field', 'sort'] as const;
+      const DEFAULT_SORT = 'reported-desc';
+
+      document.querySelectorAll<HTMLElement>('[data-ledger-root]').forEach((root) => {
+        const form = root.querySelector<HTMLFormElement>('[data-filters]');
+        const tbody = root.querySelector<HTMLElement>('[data-rows]');
+        if (!form || !tbody) return;
+        const table = tbody.closest('table') as HTMLElement;
+        const rows = [...tbody.querySelectorAll<HTMLTableRowElement>('tr')];
+        const empty = root.querySelector<HTMLElement>('[data-empty]');
+        const count = root.querySelector<HTMLElement>('[data-count]');
+        const clearBtns = root.querySelectorAll<HTMLElement>('[data-clear]');
+        const chips = [...root.querySelectorAll<HTMLButtonElement>('[data-status-chip]')];
+        const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement;
+        const total = rows.length;
+
+        /* Read state from the URL, ignoring values that are not offered. */
+        const state: Record<(typeof KEYS)[number], string> = { q: '', status: '', signal: '', field: '', sort: DEFAULT_SORT };
         const params = new URLSearchParams(location.search);
-        for (const key of ['q', 'signal', 'status']) {
-          const el = form.elements.namedItem(key) as HTMLInputElement | null;
-          if (el && params.get(key)) el.value = params.get(key)!;
+        for (const k of KEYS) {
+          const v = params.get(k) ?? '';
+          if (!v) continue;
+          if (k === 'q') state.q = v;
+          else if (k === 'status') {
+            if (chips.some((c) => c.dataset.statusChip === v)) state.status = v;
+          } else {
+            const el = field(k) as HTMLSelectElement;
+            if ([...el.options].some((o) => o.value === v)) state[k] = v;
+          }
         }
+        field('q').value = state.q;
+        field('signal').value = state.signal;
+        field('field').value = state.field;
+        field('sort').value = state.sort;
+
+        const cmp: Record<string, (a: HTMLElement, b: HTMLElement) => number> = {
+          'reported-desc': (a, b) => +b.dataset.reported! - +a.dataset.reported! || +a.dataset.order! - +b.dataset.order!,
+          'reported-asc': (a, b) => +a.dataset.reported! - +b.dataset.reported! || +b.dataset.order! - +a.dataset.order!,
+          'year-desc': (a, b) => +b.dataset.year! - +a.dataset.year! || +a.dataset.order! - +b.dataset.order!,
+          'year-asc': (a, b) => +a.dataset.year! - +b.dataset.year! || +a.dataset.order! - +b.dataset.order!,
+          'cites-desc': (a, b) => +b.dataset.cites! - +a.dataset.cites! || +a.dataset.order! - +b.dataset.order!,
+        };
+        let lastSort = DEFAULT_SORT;
+
         const apply = () => {
-          const data = new FormData(form);
-          const q = String(data.get('q') ?? '').trim().toLowerCase();
-          const signal = String(data.get('signal') ?? '');
-          const status = String(data.get('status') ?? '');
+          const q = cleanQuery(state.q);
+          const words = q.split(/\s+/).filter(Boolean);
           let shown = 0;
           for (const row of rows) {
+            const hay = row.dataset.q ?? '';
             const ok =
-              (!q || (row.dataset.q ?? '').includes(q)) &&
-              (!signal || (row.dataset.signals ?? '').split(' ').includes(signal)) &&
-              (!status || row.dataset.status === status);
+              words.every((w) => hay.includes(w)) &&
+              (!state.signal || (row.dataset.signals ?? '').split(' ').includes(state.signal)) &&
+              (!state.status || row.dataset.status === state.status) &&
+              (!state.field || row.dataset.field === state.field);
             row.hidden = !ok;
             if (ok) shown++;
           }
+
+          if (state.sort !== lastSort) {
+            const frag = document.createDocumentFragment();
+            [...rows].sort(cmp[state.sort] ?? cmp[DEFAULT_SORT]).forEach((r) => frag.appendChild(r));
+            tbody.appendChild(frag);
+            lastSort = state.sort;
+          }
+
+          const filtered = !!(q || state.signal || state.status || state.field);
+          if (count) {
+            const noun = (n: number) => (n === 1 ? '1 case' : `${n} cases`);
+            count.textContent = filtered ? `Showing ${shown} of ${noun(total)}` : noun(total);
+          }
+          clearBtns.forEach((b) => {
+            if (b.closest('[data-empty]')) return;
+            b.hidden = !filtered;
+          });
+          if (table) table.hidden = shown === 0;
           if (empty) empty.hidden = shown > 0;
+          chips.forEach((c) => c.setAttribute('aria-pressed', String((c.dataset.statusChip ?? '') === state.status)));
+
           const next = new URLSearchParams();
-          if (q) next.set('q', q);
-          if (signal) next.set('signal', signal);
-          if (status) next.set('status', status);
+          if (state.q.trim()) next.set('q', state.q.trim());
+          if (state.status) next.set('status', state.status);
+          if (state.signal) next.set('signal', state.signal);
+          if (state.field) next.set('field', state.field);
+          if (state.sort !== DEFAULT_SORT) next.set('sort', state.sort);
           const qs = next.toString();
           history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
         };
-        form.addEventListener('input', apply);
+
+        form.addEventListener('submit', (e) => e.preventDefault());
+        form.addEventListener('input', () => {
+          state.q = (field('q') as HTMLInputElement).value;
+          state.signal = field('signal').value;
+          state.field = field('field').value;
+          state.sort = field('sort').value;
+          apply();
+        });
+        chips.forEach((c) =>
+          c.addEventListener('click', () => {
+            state.status = c.dataset.statusChip ?? '';
+            apply();
+          }),
+        );
+        clearBtns.forEach((b) =>
+          b.addEventListener('click', () => {
+            state.q = state.signal = state.status = state.field = '';
+            (field('q') as HTMLInputElement).value = '';
+            field('signal').value = '';
+            field('field').value = '';
+            apply();
+            if (b.closest('[data-empty]')) (field('q') as HTMLInputElement).focus();
+          }),
+        );
         apply();
-      }
+      });
     </script>
   )
 }
 
 <style>
+  /* ---------- Filters ---------- */
   .filters {
-    display: grid;
-    grid-template-columns: 2fr 1fr 1fr;
-    gap: var(--s-3);
+    display: none; /* shown only when JavaScript is available */
+    gap: var(--s-4);
     margin-bottom: var(--s-4);
   }
-  .filters label {
+  :global(html.ledger-js) .filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .filters > * {
+    min-width: 0;
+  }
+  .filters label,
+  .f-label {
     display: grid;
     gap: var(--s-1);
     font-size: var(--t-sm);
     font-weight: 600;
     font-stretch: 85%;
     color: var(--ink-2);
+  }
+  .f-label {
+    display: block;
+    margin-bottom: var(--s-1);
   }
   .filters input,
   .filters select {
@@ -161,15 +396,97 @@ const sorted = [...cases].sort((a, b) => b.data.reported.valueOf() - a.data.repo
     background: var(--sheet);
     border: var(--rule-strong);
     border-radius: var(--radius);
-    padding: 0.55em 0.7em;
+    padding: 0.6em 0.75em;
     min-width: 0;
+    width: 100%;
+    height: 2.75rem;
+    line-height: 1.2;
   }
-  .filters input:focus,
-  .filters select:focus {
+  .filters input::placeholder {
+    color: var(--ink-3);
+  }
+  .filters input:focus-visible,
+  .filters select:focus-visible {
     outline: var(--select);
     outline-offset: -1px;
   }
+  .f-selects {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-3);
+  }
 
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    font: inherit;
+    font-size: var(--t-sm);
+    color: var(--ink);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-radius: var(--radius);
+    padding: 0.35em 0.6em;
+    min-height: 2.25rem;
+    cursor: pointer;
+  }
+  .chip:hover {
+    border-color: var(--ink);
+  }
+  .chip[aria-pressed='true'] {
+    border-color: var(--ink);
+    box-shadow:
+      inset 0 0 0 1px var(--ink),
+      3px 3px 0 var(--grid-2);
+  }
+  .chip :global(.status) {
+    pointer-events: none;
+  }
+  .chip-all {
+    font-weight: 650;
+    font-stretch: 90%;
+  }
+  .chip-n {
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+  }
+
+  .result-bar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s-4);
+    min-height: 2rem;
+    margin-bottom: var(--s-2);
+  }
+  .result-count {
+    margin: 0;
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+    color: var(--ink-2);
+  }
+  .clear {
+    font: inherit;
+    font-size: var(--t-sm);
+    color: var(--ballpoint);
+    background: none;
+    border: 0;
+    padding: 0.25em 0;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    cursor: pointer;
+  }
+  .clear:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  /* ---------- Ledger ---------- */
   .ledger {
     background: var(--sheet);
     border: var(--rule-strong);
@@ -197,40 +514,64 @@ const sorted = [...cases].sort((a, b) => b.data.reported.valueOf() - a.data.repo
     color: var(--ink-2);
     padding-block: var(--s-2);
   }
+  tbody tr {
+    position: relative;
+  }
   tbody tr:last-child td {
     border-bottom: 0;
   }
   tbody tr:hover td {
-    background: #fafbfd;
+    background: #f7f9fc;
+  }
+  tbody tr:focus-within td {
+    background: var(--ballpoint-wash);
   }
   .c-id {
-    width: 8rem;
+    width: 7.5rem;
     white-space: nowrap;
-  }
-  .c-id a {
-    font-weight: 500;
-    color: var(--ink);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
   }
   .c-main {
     min-width: 18rem;
   }
+  /* The whole row is one click target; the signal tags stay separate links above it. */
   .headline {
     display: block;
-    font-weight: 650;
-    font-size: var(--t-base);
-    line-height: 1.35;
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    font-weight: 500;
+    font-size: 1.1875rem;
+    line-height: 1.28;
+    letter-spacing: -0.008em;
     color: var(--ink);
     text-decoration: none;
-    margin-bottom: var(--s-1);
+    margin-bottom: var(--s-2);
+    text-wrap: pretty;
+  }
+  .headline::after {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
   .headline:hover {
     text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+  .headline:focus-visible {
+    outline: none;
+  }
+  tbody tr:has(.headline:focus-visible) {
+    outline: var(--select);
+    outline-offset: -2px;
   }
   .paper {
     display: block;
     font-size: var(--t-sm);
     color: var(--ink-2);
     line-height: 1.45;
+    max-width: 62ch;
   }
   cite {
     font-style: italic;
@@ -241,29 +582,99 @@ const sorted = [...cases].sort((a, b) => b.data.reported.valueOf() - a.data.repo
     gap: var(--s-1);
   }
   .c-sig {
-    width: 13rem;
+    width: 12.5rem;
   }
   .c-status {
-    width: 10rem;
+    width: 10.5rem;
   }
   .c-date {
-    width: 8.5rem;
+    width: 9rem;
     white-space: nowrap;
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
-  .empty {
-    padding: var(--s-5) var(--s-4);
-    margin: 0;
+  .cites {
+    display: block;
+    margin-top: var(--s-1);
+    font-size: var(--t-xs);
     color: var(--ink-2);
   }
 
+  .empty {
+    padding: var(--s-7) var(--s-5);
+    max-width: 40rem;
+  }
+  .empty[hidden] {
+    display: none;
+  }
+  .empty p {
+    color: var(--ink-2);
+  }
+  .empty-title {
+    font-family: var(--font-serif);
+    font-size: var(--t-lg);
+    line-height: 1.2;
+    color: var(--ink) !important;
+    margin-bottom: var(--s-2);
+  }
+  table[hidden] {
+    display: none;
+  }
+
+  /* ---------- Wide filters: search and the three selects share a row, status chips sit below ---------- */
+  @media (min-width: 64.01rem) {
+    :global(html.ledger-js) .filters {
+      grid-template-columns: minmax(0, 1fr) repeat(3, 12rem);
+      grid-template-areas:
+        'search signal field sort'
+        'status status status status';
+      align-items: end;
+      gap: var(--s-4) var(--s-3);
+    }
+    .f-search {
+      grid-area: search;
+    }
+    .f-status {
+      grid-area: status;
+    }
+    .f-selects {
+      display: contents;
+    }
+    .f-selects label:nth-child(1) {
+      grid-area: signal;
+    }
+    .f-selects label:nth-child(2) {
+      grid-area: field;
+    }
+    .f-selects label:nth-child(3) {
+      grid-area: sort;
+    }
+  }
+
+  /* ---------- Cards on narrow screens ---------- */
   @media (max-width: 52rem) {
-    .filters {
+    .f-selects {
       grid-template-columns: 1fr 1fr;
     }
-    .filters label:first-child {
+    .f-selects label:last-child {
       grid-column: 1 / -1;
+    }
+    /* Status chips scroll sideways instead of stacking into a tall block. */
+    .chips {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding: 0 0 var(--s-2);
+      margin-inline: calc(-1 * var(--pad));
+      padding-inline: var(--pad);
+      scrollbar-width: thin;
+    }
+    .chip {
+      flex: none;
+    }
+
+    .ledger {
+      background: transparent;
+      border: 0;
     }
     thead {
       display: none;
@@ -275,12 +686,17 @@ const sorted = [...cases].sort((a, b) => b.data.reported.valueOf() - a.data.repo
       display: block;
       width: auto;
     }
+    tbody {
+      display: grid;
+      gap: var(--s-3);
+    }
     tr {
       display: grid;
       grid-template-columns: 1fr auto;
       gap: var(--s-2) var(--s-3);
       padding: var(--s-4);
-      border-bottom: var(--rule);
+      background: var(--sheet);
+      border: var(--rule-strong);
     }
     tr[hidden] {
       display: none;
@@ -288,19 +704,55 @@ const sorted = [...cases].sort((a, b) => b.data.reported.valueOf() - a.data.repo
     td {
       border: 0 !important;
       padding: 0;
+      background: none !important;
     }
-    .c-main,
-    .c-sig {
-      grid-column: 1 / -1;
-      min-width: 0;
+    tbody tr:hover,
+    tbody tr:focus-within {
+      border-color: var(--ink);
+    }
+    .c-id {
+      grid-row: 1;
+      grid-column: 1;
+      width: auto;
+      align-self: center;
     }
     .c-status {
       grid-row: 1;
       grid-column: 2;
+      width: auto;
       text-align: right;
     }
-    .c-date {
+    .c-main {
+      grid-row: 2;
       grid-column: 1 / -1;
+      min-width: 0;
+    }
+    .c-sig {
+      grid-row: 3;
+      grid-column: 1 / -1;
+      width: auto;
+    }
+    .c-date {
+      grid-row: 4;
+      grid-column: 1 / -1;
+      width: auto;
+      display: flex;
+      gap: var(--s-3);
+      align-items: baseline;
+    }
+    .cites {
+      margin: 0;
+    }
+    .headline {
+      font-size: 1.125rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .chip {
+      transition:
+        border-color 120ms ease,
+        box-shadow 120ms ease;
     }
   }
 </style>

@@ -1,13 +1,17 @@
 ---
 name: Independent random-number scan of Europe PMC
 by: Dan Elton, Metascience Observatory
-published: 2026-12-15
+published: 2026-12-10
 signals: [rng-fingerprint]
 scanned: Millions of papers on Europe PMC
-flagged: 389 papers, about 150 of them also on Blacklight's list
+flagged: About 380 papers, 147 of them also on Blacklight's list
 method: The same seed-matching idea as Blacklight's scan, run separately on a different corpus.
-caveat: Counts differ between reports (389 and 419 are both quoted). The overlap with Blacklight is a useful cross-check, but each match still needs a human to look at it.
+caveat: Counts differ between reports and change as matches are reviewed. The overlap with Blacklight is a useful cross-check, but each match still needs a human to look at it. The detection code is open source.
 sources:
+  - label: Dan Elton's write-up, 10 December 2026
+    url: https://moreisdifferent.blog/p/detecting-random-number-generator
+  - label: Metascience Observatory
+    url: https://metascienceobservatory.org/
   - label: Science news report, 15 December 2026
     url: https://www.science.org/content/article/ai-sniffs-out-hundreds-papers-data-cooked-random-number-generators
 ---

@@ -1,0 +1,36 @@
+---
+/**
+ * The header shared by the explanatory pages: a serif headline, a plain lede and
+ * (optionally) one pen note. Slots: `title` (the h1 content), default (the lede),
+ * `after` (anything under the lede, such as buttons).
+ */
+---
+
+<header class="page-head">
+  <h1><slot name="title" /></h1>
+  <p class="lede"><slot /></p>
+  <slot name="after" />
+</header>
+
+<style>
+  .page-head {
+    padding-top: var(--s-8);
+    margin-bottom: var(--s-7);
+    max-width: 56rem;
+  }
+  h1 {
+    font-size: clamp(2.6rem, 8vw, var(--t-3xl));
+    line-height: 0.98;
+    letter-spacing: -0.028em;
+    margin-bottom: var(--s-4);
+  }
+  .lede {
+    max-width: 44ch;
+    margin-bottom: var(--s-5);
+  }
+  @media (max-width: 40rem) {
+    .page-head {
+      padding-top: var(--s-7);
+    }
+  }
+</style>

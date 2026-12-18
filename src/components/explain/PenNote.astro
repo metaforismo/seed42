@@ -1,0 +1,26 @@
+---
+/**
+ * A handwritten note in ballpoint blue. At most two per screen, and never for
+ * information that isn't also in the text, so it is hidden from screen readers.
+ */
+interface Props {
+  rotate?: number;
+}
+const { rotate = -2 } = Astro.props;
+---
+
+<span class="pen" aria-hidden="true" style={`--r:${rotate}deg`}><slot /></span>
+
+<style>
+  .pen {
+    display: inline-block;
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 1.55rem;
+    line-height: 1;
+    letter-spacing: 0;
+    color: var(--ballpoint);
+    transform: rotate(var(--r));
+    transform-origin: left center;
+  }
+</style>

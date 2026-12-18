@@ -5,9 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,5 +19,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Types and the content schema (history order, status consistency, quote sources).
       - run: npx astro check
-      - run: npm run build
+      - run: npx astro build
+      # Rules that span entries: unique DOIs and ids, lead links, banned words, https, future dates.
+      - run: node scripts/validate.mjs
+      # The examples in the agent guide must validate against the published schema.
+      - run: node scripts/test-guide-examples.mjs

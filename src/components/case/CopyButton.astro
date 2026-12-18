@@ -1,0 +1,85 @@
+---
+/**
+ * Copies a string to the clipboard. The button is hidden until JavaScript runs,
+ * so there is never a dead control; the text it copies is always visible next to it.
+ */
+interface Props {
+  text: string;
+  /** Visible label, e.g. "Copy citation". */
+  label: string;
+  /** Label after a successful copy. */
+  done?: string;
+}
+const { text, label, done = 'Copied' } = Astro.props;
+---
+
+<button type="button" class="copy" data-copy={text} data-label={label} data-done={done} hidden>
+  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+    <rect x="4.5" y="4.5" width="8" height="8" stroke="currentColor" stroke-width="1.4" />
+    <path d="M9.5 4.5V1.5h-8v8h3" stroke="currentColor" stroke-width="1.4" />
+  </svg>
+  <span data-copy-label aria-live="polite">{label}</span>
+</button>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+    btn.hidden = false;
+    const label = btn.querySelector<HTMLElement>('[data-copy-label]')!;
+    let timer: number | undefined;
+    btn.addEventListener('click', async () => {
+      const text = btn.dataset.copy ?? '';
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        // Fallback for insecure contexts and older browsers.
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      label.textContent = btn.dataset.done ?? 'Copied';
+      btn.classList.add('is-done');
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        label.textContent = btn.dataset.label ?? '';
+        btn.classList.remove('is-done');
+      }, 2200);
+    });
+  });
+</script>
+
+<style>
+  .copy {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    font: inherit;
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+    line-height: 1;
+    color: var(--ink);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-radius: var(--radius);
+    padding: 0.55em 0.8em;
+    min-height: 2.25rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .copy[hidden] {
+    display: none;
+  }
+  .copy:hover {
+    border-color: var(--ink);
+  }
+  .copy.is-done {
+    color: var(--ballpoint);
+    border-color: var(--ballpoint);
+  }
+</style>

@@ -2,46 +2,49 @@
 /**
  * The home page's evidence desk for case S42-0001.
  * Two figure legends (the published claim) sit behind the spreadsheet (the data).
- * All numbers come from the paper's own Source Data file: src/data/s42-0001-weights.json.
+ * All numbers come from the paper's own Source Data file: src/data/s42-0001-weights.json,
+ * through src/components/home/evidence.ts. The numbered pen circles match the steps in "How to read this".
  */
-import data from '../data/s42-0001-weights.json';
+import Status from './Status.astro';
+import type { StatusId } from '../lib/taxonomy';
+import { data, pairs, dec, intPart, fmtGap, total, same, identical, offset, day10, day10Match } from './home/evidence';
 
-const dec = (v: string) => (v.includes('.') ? v.split('.')[1] : '');
-const intPart = (v: string) => (v.includes('.') ? v.split('.')[0] + '.' : v);
-const pairs = data.days.flatMap((d) =>
-  d.fig7a.map((a, i) => {
-    const b = d.supp14a[i];
-    const match = dec(a) === dec(b);
-    return { day: d.day, mouse: data.mice[i], a, b, match, identical: a === b, gap: +(+a - +b).toFixed(5) };
-  }),
-);
-const total = pairs.length;
-const same = pairs.filter((p) => p.match).length;
-const identical = pairs.filter((p) => p.identical).length;
-const day10 = pairs.filter((p) => p.day === 10);
-const fmtGap = (g: number) => (Number.isInteger(g) ? String(g) : g.toFixed(5));
+interface Props {
+  caseId?: string;
+  status?: StatusId;
+}
+const { caseId = 's42-0001', status = 'reproduced' } = Astro.props;
 let markIndex = 0;
 ---
 
 <div class="desk" data-desk>
   <figure class="slip slip--a" aria-label="Legend of figure 7, as published">
-    <span class="slip-tag">Experiment A</span>
+    <span class="slip-tag"
+      ><span class="pin pin--tag" aria-hidden="true">1</span>Experiment A <em>infection, WT mice</em></span
+    >
     <p class="slip-title"><b>Fig. 7</b> | Butyrate protects the intestines from <i>Citrobacter rodentium</i> infection.</p>
     <p>
-      <span class="pen">WT mice (<i>n</i> = 4 mice/group) were orally infected with <i>Citrobacter rodentium</i></span> … and
-      treated with or without butyrate (200 mM) in drinking water for 10 days. Mice were weighed daily (a), and killed on day
-      10.
+      <span class="pen">WT mice (<i>n</i> = 4 mice/group) were orally infected with <i>Citrobacter rodentium</i></span>{' '}
+      <span class="slip-more"
+        >… and treated with or without butyrate (200 mM) in drinking water for 10 days. Mice were weighed daily (a), and
+        killed on day 10.</span
+      >
     </p>
   </figure>
 
   <figure class="slip slip--b" aria-label="Legend of supplementary figure 14, as published">
-    <span class="slip-tag">Experiment B</span>
+    <span class="slip-tag"
+      ><span class="pin pin--tag" aria-hidden="true">1</span>Experiment B <em>colitis, <i>Il22</i><sup>−/−</sup> mice</em></span
+    >
     <p class="slip-title">
       <b>Supplementary Fig. 14</b> | Butyrate ameliorates DSS-induced colitis through promoting IL-22 production.
     </p>
     <p>
-      <span class="pen">WT and <i>Il22</i><sup>−/−</sup> mice were administrated with DSS</span> in the presence or absence of
-      butyrate (200 mM) in drinking water for 7 days … (<i>n</i> = 4 mice/group). Mice were weighed daily (a) …
+      <span class="pen">WT and <i>Il22</i><sup>−/−</sup> mice were administrated with DSS</span>{' '}
+      <span class="slip-more"
+        >in the presence or absence of butyrate (200 mM) in drinking water for 7 days … (<i>n</i> = 4 mice/group). Mice were
+        weighed daily (a) …</span
+      >
     </p>
   </figure>
 
@@ -66,7 +69,7 @@ let markIndex = 0;
             <th scope="col" class="xl-h-left">Mouse</th>
             <th scope="col">Fig. 7a <span>infection, WT</span></th>
             <th scope="col">Supp. 14a <span>colitis, <i>Il22</i><sup>−/−</sup></span></th>
-            <th scope="col">Gap</th>
+            <th scope="col">Gap <span>B minus C</span></th>
           </tr>
         </thead>
         <tbody>
@@ -79,6 +82,7 @@ let markIndex = 0;
                   <td class="xl-n" aria-hidden="true">{n}</td>
                   <td class="xl-mouse">{p.mouse}</td>
                   <td class="num">
+                    {i === 0 && <span class="pin pin--cell" aria-hidden="true">2</span>}
                     {intPart(p.a)}
                     {p.match ? <mark style={style}>{dec(p.a)}</mark> : dec(p.a)}
                   </td>
@@ -86,19 +90,26 @@ let markIndex = 0;
                     {intPart(p.b)}
                     {p.match ? <mark style={style}>{dec(p.b)}</mark> : dec(p.b)}
                   </td>
-                  <td class:list={['num', 'gap', { odd: !p.match }]}>{fmtGap(p.gap)}</td>
+                  <td class:list={['num', 'gap', { odd: !p.match }]}>
+                    {i === 0 && <span class="pin pin--cell" aria-hidden="true">3</span>}
+                    {fmtGap(p.gap)}
+                  </td>
                 </tr>
               );
             })
           }
         </tbody>
       </table>
+      <p class="xl-key">
+        <span><i class="k k--hit"></i>Same digits after the decimal point</span>
+        <span><i class="k k--odd">≠</i>Gap is not a whole number</span>
+      </p>
     </div>
 
     <div class="xl-panel" id="panel-all" role="tabpanel" aria-labelledby="tab-all" data-panel="all" hidden>
       <table class="xl-grid">
         <caption class="visually-hidden">
-          All 80 daily weights compared. Each cell shows the decimal digits shared by both experiments for one mouse on one day.
+          All {total} daily weights compared. Each cell shows the decimal digits shared by both experiments for one mouse on one day.
         </caption>
         <thead>
           <tr>
@@ -130,27 +141,33 @@ let markIndex = 0;
       </p>
     </div>
 
-    <div class="xl-status" aria-label="Summary">
+    <div class="xl-status" role="group" aria-label="Summary">
       <span>Count <b>{total}</b></span>
       <span>Same decimals <b>{same}</b></span>
       <span>Identical <b>{identical}</b></span>
-      <span>Off by a whole number <b>{same - identical}</b></span>
+      <span>Off by a whole number <b>{offset}</b></span>
     </div>
     <div class="xl-tabs" role="tablist" aria-label="Views">
       <button role="tab" id="tab-day10" aria-controls="panel-day10" aria-selected="true" data-tab="day10">Day 10</button>
-      <button role="tab" id="tab-all" aria-controls="panel-all" aria-selected="false" data-tab="all" tabindex="-1">All 80 values</button>
+      <button role="tab" id="tab-all" aria-controls="panel-all" aria-selected="false" data-tab="all" tabindex="-1">All {total} values</button>
     </div>
   </div>
 
+  <p class="desk-foot">
+    <span class="mono desk-id">{caseId.toUpperCase()}</span>
+    <Status id={status} />
+    <a href={`/cases/${caseId}`}>Open the case</a>
+  </p>
+
   <p class="note note--gap" aria-hidden="true">
-    <span>7 of 8 gaps are whole numbers</span>
-    <svg viewBox="0 0 120 70" class="note-arrow"><path d="M8 8 C 40 10, 80 22, 100 58 M86 50 L101 60 L104 43" /></svg>
+    <span><span class="pin pin--note">3</span>{day10Match} of {day10.length} gaps here are whole numbers</span>
+    <svg viewBox="0 0 120 70" class="note-arrow"><path d="M8 8 C 40 10, 80 22, 100 58 M86 50 L101 60 L104 43"></path></svg>
   </p>
   <p class="note note--exp" aria-hidden="true">
-    <span>two different experiments</span>
+    <span><span class="pin pin--note">1</span>two different experiments</span>
     <svg viewBox="0 0 220 46" class="note-arrow note-arrow--split">
-      <path d="M92 6 C 60 8, 34 18, 22 40 M14 30 L21 41 L33 35" />
-      <path d="M128 6 C 160 8, 186 18, 198 40 M187 35 L199 41 L206 30" />
+      <path d="M92 6 C 60 8, 34 18, 22 40 M14 30 L21 41 L33 35"></path>
+      <path d="M128 6 C 160 8, 186 18, 198 40 M187 35 L199 41 L206 30"></path>
     </svg>
   </p>
 </div>
@@ -200,26 +217,37 @@ let markIndex = 0;
 <style>
   .desk {
     position: relative;
-    padding-top: 13rem;
+    padding-top: 15rem;
     padding-bottom: 4.5rem;
   }
 
-  /* The published claim: journal legend slips */
+  /* The published claim: journal legend slips, taped down */
   .slip {
     position: absolute;
     top: 0;
     margin: 0;
     width: 53%;
     min-height: 18rem;
-    padding: 1.1rem 1.25rem;
+    padding: 1.35rem 1.25rem 1.1rem;
     background: var(--sheet);
     border: 1px solid var(--grid);
-    box-shadow: 0 18px 30px -24px rgb(24 38 74 / 0.45);
+    box-shadow: var(--shadow-slip);
     font-family: var(--font-serif);
     font-size: 0.95rem;
     line-height: 1.42;
     color: var(--ink);
     animation: settle 700ms var(--ease-out) both;
+  }
+  .slip::before {
+    content: '';
+    position: absolute;
+    top: -0.55rem;
+    left: 50%;
+    width: 4.5rem;
+    height: 1.2rem;
+    transform: translateX(-50%) rotate(-2deg);
+    background: rgb(179 193 210 / 0.5);
+    border-inline: 1px dashed rgb(139 147 164 / 0.5);
   }
   .slip p {
     margin: 0 0 0.5rem;
@@ -244,16 +272,33 @@ let markIndex = 0;
     animation-delay: 120ms;
   }
   .slip-tag {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
     margin-bottom: 0.55rem;
     font-family: var(--font-sans);
     font-size: var(--t-xs);
-    font-weight: 650;
-    font-stretch: 82%;
+    font-weight: 700;
+    font-stretch: 85%;
     color: var(--ballpoint);
     border: 1.2px solid var(--ballpoint);
     border-radius: 50% 46% 52% 48% / 62% 54% 46% 50%;
-    padding: 0.1em 0.75em;
+    padding: 0.18em 0.85em;
+  }
+  .slip-tag em {
+    font-style: normal;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  .slip-tag em i {
+    font-style: italic;
+  }
+  /* The numbered pen circle sits in the tag only when the arrows are hidden (small screens) */
+  .pin--tag {
+    display: none;
+    --pin: 1.35rem;
+    font-size: 0.75rem;
+    border-width: 1.5px;
   }
   .pen {
     text-decoration: underline;
@@ -279,9 +324,7 @@ let markIndex = 0;
     z-index: 2;
     background: var(--sheet);
     border: 1px solid var(--grid-2);
-    box-shadow:
-      0 1px 0 var(--grid-2),
-      0 40px 70px -40px rgb(24 38 74 / 0.55);
+    box-shadow: var(--shadow-sheet);
   }
   .xl-bar {
     display: grid;
@@ -372,6 +415,18 @@ let markIndex = 0;
   tbody tr {
     outline: none;
   }
+  .xl-table td.num {
+    position: relative;
+  }
+  .pin--cell {
+    --pin: 1.45rem;
+    position: absolute;
+    left: 0.45rem;
+    top: 50%;
+    margin-top: -0.725rem;
+    font-size: 0.8rem;
+    border-width: 1.5px;
+  }
   .gap {
     position: relative;
     color: var(--ink-2);
@@ -401,6 +456,9 @@ let markIndex = 0;
   tr:focus-visible .xl-n {
     background: var(--ballpoint);
     color: var(--sheet);
+  }
+  tr:focus-visible .gap {
+    outline-width: 3px;
   }
   mark {
     color: inherit;
@@ -481,8 +539,11 @@ let markIndex = 0;
     background: transparent;
     border: 1px solid transparent;
     border-top: 0;
-    padding: 0.4em 1em 0.5em;
+    padding: 0.55em 1em 0.6em;
     cursor: pointer;
+  }
+  .xl-tabs button:hover {
+    color: var(--ink);
   }
   .xl-tabs button[aria-selected='true'] {
     background: var(--sheet);
@@ -495,73 +556,10 @@ let markIndex = 0;
     outline-offset: -2px;
   }
 
-  /* The reader's pen: two notes at most */
-  .note {
-    position: absolute;
-    z-index: 3;
-    margin: 0;
-    display: flex;
-    align-items: flex-start;
-    font-family: var(--font-hand);
-    font-weight: 600;
-    font-size: 1.55rem;
-    line-height: 1;
-    color: var(--ballpoint);
-    pointer-events: none;
-    animation: ink-in 500ms ease-out both;
-  }
-  .note-arrow {
-    width: 4.5rem;
-    height: auto;
-    flex: none;
-    fill: none;
-    stroke: var(--ballpoint);
-    stroke-width: 2.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .note-arrow path {
-    stroke-dasharray: 260;
-    stroke-dashoffset: 260;
-    animation: draw 700ms ease-out forwards;
-    animation-delay: inherit;
-  }
-  .note--gap {
-    right: 1.5rem;
-    bottom: 0.25rem;
-    flex-direction: row;
-    animation-delay: 2.3s;
-  }
-  .note--gap span {
-    transform: rotate(-3deg);
-    margin-top: 1.6rem;
-  }
-  .note--gap .note-arrow {
-    transform: scaleX(-1) rotate(180deg);
-    margin-top: -2.2rem;
-  }
-  .note--exp {
-    left: 50%;
-    top: -3.4rem;
-    transform: translateX(-50%);
-    flex-direction: column;
-    align-items: center;
-    animation-delay: 2.7s;
-  }
-  .note--exp span {
-    transform: rotate(-2deg);
-  }
-  .note-arrow--split {
-    width: 13.5rem;
-    margin-top: -0.1rem;
-  }
-  .desk[data-view='all'] .note--gap {
-    visibility: hidden;
-  }
   .xl-key {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--s-2) var(--s-4);
+    gap: var(--s-1) var(--s-4);
     margin: 0;
     padding: var(--s-2) var(--s-3);
     font-size: var(--t-xs);
@@ -588,9 +586,101 @@ let markIndex = 0;
   .k--same {
     background: color-mix(in srgb, var(--highlighter) 45%, var(--sheet));
   }
-  .k--miss {
+  .k--miss,
+  .k--odd {
     color: var(--redpen);
     background: var(--sheet);
+  }
+
+  /* Case label under the sheet */
+  .desk-foot {
+    position: absolute;
+    left: 0;
+    bottom: 0.9rem;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    margin: 0;
+    font-size: var(--t-sm);
+  }
+  .desk-id {
+    font-weight: 500;
+    background: var(--highlighter);
+    padding: 0.1em 0.4em;
+  }
+
+  /* The reader's pen: two notes at most */
+  .note {
+    position: absolute;
+    z-index: 3;
+    margin: 0;
+    display: flex;
+    align-items: flex-start;
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 1.55rem;
+    line-height: 1;
+    color: var(--ballpoint);
+    pointer-events: none;
+    animation: ink-in 500ms ease-out both;
+  }
+  .note > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .pin--note {
+    --pin: 1.6rem;
+    font-size: 0.9rem;
+  }
+  .note-arrow {
+    width: 4.5rem;
+    height: auto;
+    flex: none;
+    fill: none;
+    stroke: var(--ballpoint);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .note-arrow path {
+    stroke-dasharray: 260;
+    stroke-dashoffset: 260;
+    animation: draw 700ms ease-out forwards;
+    animation-delay: inherit;
+  }
+  .note--gap {
+    right: 1.5rem;
+    bottom: 0.25rem;
+    flex-direction: row;
+    animation-delay: 2.3s;
+  }
+  .note--gap > span {
+    transform: rotate(-3deg);
+    margin-top: 1.6rem;
+  }
+  .note--gap .note-arrow {
+    transform: scaleX(-1) rotate(180deg);
+    margin-top: -2.2rem;
+  }
+  .note--exp {
+    left: 50%;
+    top: -3.6rem;
+    transform: translateX(-50%);
+    flex-direction: column;
+    align-items: center;
+    animation-delay: 2.7s;
+  }
+  .note--exp > span {
+    transform: rotate(-2deg);
+  }
+  .note-arrow--split {
+    width: 13.5rem;
+    margin-top: -0.1rem;
+  }
+  .desk[data-view='all'] .note--gap {
+    visibility: hidden;
   }
   @keyframes draw {
     to {
@@ -606,6 +696,7 @@ let markIndex = 0;
     }
   }
 
+  /* One column: slips stack above the sheet, arrows give way to numbered tags */
   @media (max-width: 64rem) {
     .desk {
       padding-top: 0;
@@ -623,11 +714,32 @@ let markIndex = 0;
       margin-bottom: var(--s-3);
       font-size: var(--t-sm);
     }
+    .slip::before {
+      display: none;
+    }
     .xl {
       margin-top: var(--s-4);
     }
     .note {
       display: none;
+    }
+    .pin--tag {
+      display: inline-grid;
+    }
+    .desk-foot {
+      position: static;
+      margin-top: var(--s-4);
+    }
+  }
+  @media (max-width: 40rem) {
+    .slip {
+      padding: var(--s-3) var(--s-4);
+    }
+    .slip-more {
+      display: none;
+    }
+    .slip-title {
+      font-size: 1rem;
     }
   }
   @media (max-width: 30rem) {
@@ -643,9 +755,24 @@ let markIndex = 0;
     .xl-letters td:nth-child(2) {
       display: none;
     }
+    .pin--cell {
+      display: none;
+    }
+    .xl-status span {
+      padding-inline: 0.6em;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
+    .slip,
+    .note {
+      animation: none;
+    }
+    .note-arrow path {
+      animation: none;
+      stroke-dashoffset: 0;
+    }
     mark {
+      animation: none;
       background-size: 100% 84%;
     }
   }

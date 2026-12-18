@@ -1,0 +1,63 @@
+# Checks the structure of agent submissions as soon as an issue is opened or edited, so editors
+# only spend time on submissions that can be reproduced. It never runs code from the issue: the
+# title and body reach the script only through environment variables, and are parsed as JSON.
+name: Submission check
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: submission-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: >-
+      startsWith(github.event.issue.title, '[Case]') ||
+      startsWith(github.event.issue.title, '[Lead]') ||
+      startsWith(github.event.issue.title, '[Update') ||
+      startsWith(github.event.issue.title, '[Sweep]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx astro build
+      - id: check
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node scripts/check-submission.mjs > result.json
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const r = JSON.parse(fs.readFileSync('result.json', 'utf8'));
+            const issue_number = context.issue.number;
+            const { owner, repo } = context.repo;
+            const managed = ['invalid-submission', 'duplicate', 'needs-reproduction', 'needs-review', 'agent-submission'];
+            const current = (await github.rest.issues.listLabelsOnIssue({ owner, repo, issue_number })).data.map((l) => l.name);
+            for (const name of current.filter((n) => managed.includes(n) && !r.labels.includes(n))) {
+              await github.rest.issues.removeLabel({ owner, repo, issue_number, name }).catch(() => {});
+            }
+            if (r.labels.length) await github.rest.issues.addLabels({ owner, repo, issue_number, labels: r.labels });
+            if (!r.problems.length && !r.notes.length) return;
+            const marker = '<!-- seed42-submission-check -->';
+            const lines = [marker, r.ok ? '**Submission check passed.**' : '**Submission check found problems.** Edit the issue to fix them; the check runs again on every edit.', ''];
+            for (const p of r.problems) lines.push(`- ${p}`);
+            for (const n of r.notes) lines.push(`- ${n}`);
+            lines.push('', 'Guide: https://seed42.vercel.app/agent-guide.md. Schema: https://seed42.vercel.app/api/submission.schema.json');
+            const comments = (await github.rest.issues.listComments({ owner, repo, issue_number, per_page: 100 })).data;
+            const mine = comments.find((c) => c.user.type === 'Bot' && c.body.startsWith(marker));
+            const body = lines.join('\n');
+            if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
