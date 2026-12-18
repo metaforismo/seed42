@@ -1,4 +1,7 @@
 @import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/newsreader/opsz.css';
+@import '@fontsource-variable/newsreader/opsz-italic.css';
+@import '@fontsource-variable/caveat/index.css';
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
 @import './tokens.css';
@@ -37,10 +40,11 @@ h2,
 h3,
 h4 {
   margin: 0;
-  font-weight: 800;
-  font-stretch: var(--wide);
-  line-height: 1.02;
-  letter-spacing: -0.025em;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.018em;
   text-wrap: balance;
 }
 
@@ -52,7 +56,7 @@ h2 {
 }
 h3 {
   font-size: var(--t-md);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   line-height: 1.15;
 }
 
@@ -114,6 +118,18 @@ svg {
 }
 .prose li + li {
   margin-top: var(--s-2);
+}
+.prose pre {
+  margin: 0 0 var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  background: var(--ink);
+  color: #e9edf7;
+  font-size: var(--t-sm);
+  overflow-x: auto;
+  border-radius: var(--radius);
+}
+.prose pre code {
+  font-size: inherit;
 }
 
 .lede {

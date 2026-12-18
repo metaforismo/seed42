@@ -16,6 +16,7 @@ const nav = [
   { href: '/sweeps', label: 'Sweeps' },
   { href: '/signals', label: 'Signals' },
   { href: '/principles', label: 'Principles' },
+  { href: '/agents', label: 'Agents' },
 ];
 const canonical = new URL(path, Astro.site ?? SITE.url);
 const og = new URL('/og.png', Astro.site ?? SITE.url);
@@ -30,6 +31,8 @@ const og = new URL('/og.png', Astro.site ?? SITE.url);
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="application/json" title="Seed42 registry" href="/api/registry.json" />
+    <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />
     <meta name="theme-color" content="#f2f4f3" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE.name} />
@@ -79,6 +82,7 @@ const og = new URL('/og.png', Astro.site ?? SITE.url);
           <li><a href="/sweeps">Sweeps</a></li>
           <li><a href="/signals">Signals</a></li>
           <li><a href="/principles">Principles and corrections</a></li>
+          <li><a href="/agents">For agents: API and llms.txt</a></li>
           <li><a href="/brand">Design system</a></li>
         </ul>
         <ul class="foot-links">

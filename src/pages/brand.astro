@@ -17,12 +17,13 @@ const colors = [
   { name: 'Pencil', token: '--pencil', hex: '#8B93A4', use: 'Explained cases and quiet annotations.' },
 ];
 const scale = [
-  { name: 'Display', size: '48–96', css: 'font-size: var(--t-display); font-stretch: 125%; font-weight: 850' },
-  { name: '3xl', size: '72', css: 'font-size: var(--t-3xl); font-stretch: 125%; font-weight: 800' },
-  { name: 'xl', size: '36', css: 'font-size: var(--t-xl); font-stretch: 125%; font-weight: 800' },
-  { name: 'md', size: '21', css: 'font-size: var(--t-md); font-stretch: 125%; font-weight: 800' },
+  { name: 'Display', size: '52–112', css: 'font-family: var(--font-serif); font-size: var(--t-display); font-weight: 400' },
+  { name: '3xl', size: '72', css: 'font-family: var(--font-serif); font-size: var(--t-3xl); font-weight: 500' },
+  { name: 'xl', size: '36', css: 'font-family: var(--font-serif); font-size: var(--t-xl); font-weight: 500' },
+  { name: 'md', size: '21', css: 'font-family: var(--font-serif); font-size: var(--t-md); font-weight: 500' },
   { name: 'Base', size: '17', css: 'font-size: var(--t-base); font-weight: 400' },
   { name: 'Label', size: '14', css: 'font-size: var(--t-sm); font-stretch: 80%; font-weight: 650' },
+  { name: 'Pen note', size: '25', css: 'font-family: var(--font-hand); font-size: 1.55rem; font-weight: 600; color: var(--ballpoint); letter-spacing: 0' },
 ];
 ---
 
@@ -77,9 +78,11 @@ const scale = [
     <section class="block" aria-labelledby="type">
       <h2 id="type">Type</h2>
       <p class="note">
-        Two families, each with one job. <strong>Archivo</strong> carries everything written, and its width axis carries the
-        hierarchy: expanded for headlines, condensed for labels. <strong>IBM Plex Mono</strong> is for numbers that are
-        evidence, with tabular figures and a slashed zero so digits line up and can be compared.
+        Three voices. <strong>Newsreader</strong> is the published claim: headlines and quoted figure legends, in the
+        register of a journal page. <strong>IBM Plex Mono</strong> is the data, with tabular figures and a slashed zero.
+        <strong>Archivo</strong> is our voice and the interface, with its width axis condensing labels. A fourth,
+        <span style="font-family: var(--font-hand); font-size: 1.35em; color: var(--ballpoint)">Caveat</span>, is the
+        reader’s pen: at most two notes per screen.
       </p>
       <div class="scale">
         {
@@ -167,7 +170,7 @@ const scale = [
   }
   .page-head h1 {
     font-size: var(--t-3xl);
-    letter-spacing: -0.04em;
+    letter-spacing: -0.028em;
     margin-bottom: var(--s-4);
   }
   .block {

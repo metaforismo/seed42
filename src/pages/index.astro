@@ -1,7 +1,7 @@
 ---
 import { getCollection, getEntry } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import Sheet from '../components/Sheet.astro';
+import HeroDesk from '../components/HeroDesk.astro';
 import Ledger from '../components/Ledger.astro';
 import SignalTag from '../components/SignalTag.astro';
 import SignalSpecimen from '../components/SignalSpecimen.astro';
@@ -12,7 +12,9 @@ const sweeps = (await getCollection('sweeps')).sort((a, b) => b.data.published.v
 const leads = await getCollection('leads');
 const projects = await getCollection('projects');
 const featured = await getEntry('cases', 's42-0001');
-const ev = featured?.data.evidence;
+const lastUpdate = new Date(
+  Math.max(...cases.flatMap((c) => c.data.history.map((h) => h.date.valueOf())), ...leads.map((l) => l.data.seen.valueOf())),
+);
 ---
 
 <Base>
@@ -27,20 +29,33 @@ const ev = featured?.data.evidence;
         <a class="btn btn-primary" href="/cases">Browse the registry</a>
         <a class="btn" href="/submit">Submit a case</a>
       </div>
+      {
+        featured && (
+          <a class="hero-case" href={`/cases/${featured.id}`}>
+            <span class="hero-case-id mono">{featured.id.toUpperCase()}</span>
+            <span class="hero-case-text">
+              The numbers here come from two experiments in a 2020 <cite>Nature Communications</cite> paper, taken from the
+              paper’s own source data. <span class="hero-case-link">Read the case</span>
+            </span>
+          </a>
+        )
+      }
     </div>
-    {
-      featured && ev && (
-        <div class="hero-sheet">
-          <Sheet columns={ev.columns} rows={ev.rows} animate />
-          <p class="hero-caption">
-            Day-10 body weights from two experiments in a 2020 <cite>Nature Communications</cite> paper. When two numbers
-            share their decimals, the gap between them is a whole number.{' '}
-            <a href={`/cases/${featured.id}`}>Read case {featured.id.toUpperCase()}</a>
-          </p>
-        </div>
-      )
-    }
+    <div class="hero-desk">
+      <HeroDesk />
+    </div>
   </section>
+
+  <div class="wrap">
+    <dl class="registry-bar" aria-label="Registry at a glance">
+      <div><dt>Cases</dt><dd>{cases.length}</dd></div>
+      <div><dt>Retracted</dt><dd>{cases.filter((c) => c.data.status === 'retracted').length}</dd></div>
+      <div><dt>Sweeps</dt><dd>{sweeps.length}</dd></div>
+      <div><dt>Leads</dt><dd>{leads.length}</dd></div>
+      <div><dt>Last updated</dt><dd>{fmtDate(lastUpdate)}</dd></div>
+      <div class="rb-agents"><dt>For agents</dt><dd><a href="/agents">JSON, llms.txt and how to submit</a></dd></div>
+    </dl>
+  </div>
 
   <section class="section wrap" aria-labelledby="registry">
     <div class="section-head">
@@ -164,18 +179,23 @@ const ev = featured?.data.evidence;
 <style>
   .hero {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--s-7);
-    align-items: center;
-    padding-block: var(--s-8) var(--s-7);
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    gap: var(--s-8);
+    align-items: start;
+    padding-block: var(--s-8) var(--s-6);
   }
   .display {
     font-size: var(--t-display);
-    font-weight: 850;
-    font-stretch: 125%;
+    font-weight: 400;
     line-height: 0.9;
-    letter-spacing: -0.045em;
-    margin-bottom: var(--s-6);
+    letter-spacing: -0.035em;
+    margin: 0 0 var(--s-6);
+  }
+  .hero > * {
+    min-width: 0;
+  }
+  .hero-copy {
+    padding-top: var(--s-5);
   }
   .hero-copy .lede {
     margin-bottom: var(--s-6);
@@ -185,14 +205,65 @@ const ev = featured?.data.evidence;
     flex-wrap: wrap;
     gap: var(--s-3);
   }
-  .hero-caption {
-    margin-top: var(--s-4);
-    font-size: var(--t-sm);
+  .hero-case {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--s-3);
+    align-items: baseline;
+    margin-top: var(--s-7);
+    padding-top: var(--s-4);
+    border-top: var(--rule-strong);
+    max-width: 30rem;
     color: var(--ink-2);
-    max-width: 52ch;
+    font-size: var(--t-sm);
+    text-decoration: none;
   }
-  .hero-caption a {
-    white-space: nowrap;
+  .hero-case-id {
+    color: var(--ink);
+    font-weight: 500;
+    background: var(--highlighter);
+    padding: 0.05em 0.35em;
+  }
+  .hero-case-link {
+    color: var(--ballpoint);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+  .hero-case:hover .hero-case-link {
+    text-decoration-thickness: 2px;
+  }
+
+  .registry-bar {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 0 var(--s-6);
+    border: var(--rule-strong);
+    background: var(--gutter);
+    font-size: var(--t-sm);
+  }
+  .registry-bar div {
+    display: flex;
+    gap: var(--s-2);
+    align-items: baseline;
+    padding: var(--s-2) var(--s-4);
+    border-right: var(--rule);
+  }
+  .registry-bar dt {
+    color: var(--ink-2);
+    font-stretch: 85%;
+  }
+  .registry-bar dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-weight: 500;
+  }
+  .registry-bar .rb-agents {
+    margin-left: auto;
+    border-right: 0;
+  }
+  .registry-bar .rb-agents dd {
+    font-family: var(--font-sans);
+    font-weight: 500;
   }
 
   .leads {
@@ -243,10 +314,10 @@ const ev = featured?.data.evidence;
   }
   .sw-name {
     display: block;
-    font-weight: 750;
-    font-stretch: 110%;
-    font-size: var(--t-md);
-    line-height: 1.2;
+    font-family: var(--font-serif);
+    font-weight: 500;
+    font-size: var(--t-lg);
+    line-height: 1.15;
     color: var(--ink);
     text-decoration: none;
     letter-spacing: -0.01em;
@@ -309,9 +380,9 @@ const ev = featured?.data.evidence;
   }
   .big-statement {
     font-size: var(--t-3xl);
-    font-weight: 850;
+    font-weight: 400;
     line-height: 0.95;
-    letter-spacing: -0.04em;
+    letter-spacing: -0.028em;
   }
   .principle-list p {
     margin: 0;
@@ -353,6 +424,12 @@ const ev = featured?.data.evidence;
     .hero,
     .principles {
       grid-template-columns: 1fr;
+    }
+    .hero {
+      gap: var(--s-6);
+    }
+    .registry-bar .rb-agents {
+      margin-left: 0;
     }
     .signals {
       grid-template-columns: repeat(2, minmax(0, 1fr));

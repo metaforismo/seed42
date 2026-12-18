@@ -68,8 +68,9 @@ import { STATUSES, STATUS_IDS, SITE, replyUrl } from '../lib/taxonomy';
 
       <h2>About AI</h2>
       <p>
-        Many anomalies are first found by AI models. A model’s output is a lead, never evidence. Every case must be reproduced
-        by a person from the public files, and the tool and prompt that found it are recorded so the method can be audited.
+        Many anomalies are first found by AI models. A model’s judgement is a lead, never evidence. Evidence is a deterministic
+        check that anyone can rerun on the public files, such as a short script or a spreadsheet formula, and it is published
+        with the case. The tool and prompt that found the anomaly are recorded so the method can be audited.
       </p>
     </div>
   </div>
@@ -86,7 +87,7 @@ import { STATUSES, STATUS_IDS, SITE, replyUrl } from '../lib/taxonomy';
   .page-head h1 {
     font-size: var(--t-3xl);
     line-height: 0.95;
-    letter-spacing: -0.04em;
+    letter-spacing: -0.028em;
     margin-bottom: var(--s-5);
   }
   .statuses {

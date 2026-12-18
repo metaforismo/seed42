@@ -14,7 +14,7 @@ The name says that the anomalies are often hiding in plain sight, in the numbers
 
 ## Wordmark
 
-`seed` is set in Archivo at full width (125%), weight 850, tracked tight. `42` sits in a **selected spreadsheet cell**:
+`seed` is set in Newsreader, weight 600, tracked tight. `42` sits in a **selected spreadsheet cell**:
 highlighter fill, ink outline, and the **fill handle** at its bottom-right corner, the small square you drag to copy a
 value down a column. The fill handle is the signature, and it shows up again on primary buttons and selected cells.
 
@@ -39,15 +39,19 @@ The highlighter is the brand's one loud element. If it appears on something that
 
 ## Type
 
-- **Archivo** (variable, width 62 to 125%) for all prose and UI. The width axis carries hierarchy: expanded for
-  headlines, normal for body, condensed (78 to 85%) for labels and table headers.
-- **IBM Plex Mono** for numbers that are evidence, with tabular figures and a slashed zero so digits line up and can be
-  compared.
+Three voices, each with one job:
 
-The scale is Bringhurst's classic: 12, 14, 17 (body), 21, 24, 36, 48, 72, and a fluid display size from 48 to 96px.
-Body text runs 66ch wide at most with 1.55 line height.
+- **Newsreader** (variable, optical sizes 6 to 72): **the published claim.** Headlines and quoted figure legends, in
+  the register of a journal page. Weight 400 to 500 for display; never bold headlines.
+- **IBM Plex Mono**: **the data.** Numbers that are evidence, with tabular figures and a slashed zero so digits line up
+  and can be compared.
+- **Archivo** (variable, width 62 to 125%): **our voice and the interface.** Body text, navigation, labels. Condensed
+  widths (78 to 85%) for table headers and labels.
+- **Caveat**: **the reader's pen.** Handwritten notes on the evidence, in ballpoint blue. At most two per screen,
+  never for information that isn't also in the text.
 
-No all-caps labels. Sentence case everywhere.
+The scale is Bringhurst's classic: 12, 14, 17 (body), 21, 24, 36, 48, 72, and a fluid display size from 52 to 112px.
+Body text runs 66ch wide at most with 1.55 line height. No all-caps labels. Sentence case everywhere.
 
 ## Status marks
 
@@ -64,6 +68,9 @@ Statuses are pen marks, so the registry can be scanned without reading.
 
 ## Components
 
+- **Evidence desk** (`HeroDesk.astro`): the home page's centrepiece. The two figure legends sit behind the
+  spreadsheet as slips of paper, underlined in pen; the spreadsheet has tabs (one day, all values), a live formula bar
+  and an Excel-style status bar with real counts from the source data.
 - **Evidence sheet** (`Sheet.astro`): evidence shown as the spreadsheet it came from, with row and column headers and a
   formula bar that follows the hovered or focused row. Matching digits get the highlighter. On the home page the
   highlighter swipes in once, row by row: the site's only unprompted animation.
@@ -81,5 +88,6 @@ source. Nothing about people's motives.
 
 ## Motion
 
-One orchestrated moment: the highlighter swipe in the hero. Everything else moves only in response to the reader.
+One orchestrated moment on the home page: the legend slips settle, the highlighter swipes the matching decimals row
+by row, then the two pen notes draw in. Everything else moves only in response to the reader.
 `prefers-reduced-motion` turns the swipe into an instant mark.

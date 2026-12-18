@@ -54,6 +54,15 @@ const cases = defineCollection({
     response: z
       .object({ date: z.coerce.date(), text: z.string(), url: z.url().optional() })
       .optional(),
+    /** A deterministic check anyone can rerun on the public files. */
+    reproduce: z
+      .object({
+        script: z.url(),
+        command: z.string(),
+        result: z.string(),
+        date: z.coerce.date(),
+      })
+      .optional(),
     sources: z.array(source).min(1),
   }),
 });

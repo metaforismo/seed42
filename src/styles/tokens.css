@@ -23,11 +23,13 @@
   --pencil: #8b93a4;         /* explained / cleared */
 
   /* Type */
-  --font-sans: 'Archivo Variable', 'Archivo', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --font-serif: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif; /* the published claim */
+  --font-sans: 'Archivo Variable', 'Archivo', ui-sans-serif, system-ui, sans-serif;     /* our voice and the interface */
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;       /* the data */
+  --font-hand: 'Caveat Variable', 'Caveat', 'Bradley Hand', cursive;                     /* the reader's pen, max two notes per screen */
 
-  /* Width axis of Archivo carries hierarchy: expanded shouts, condensed labels */
-  --wide: 125%;
+  /* Archivo width axis: normal for text, condensed for labels */
+  --wide: 112%;
   --normal: 100%;
   --narrow: 78%;
 
@@ -40,7 +42,7 @@
   --t-xl: 2.25rem;     /* 36 */
   --t-2xl: 3rem;       /* 48 */
   --t-3xl: 4.5rem;     /* 72 */
-  --t-display: clamp(3rem, 6.4vw, 6rem); /* 48 → 96 */
+  --t-display: clamp(3.25rem, 7.2vw, 7rem); /* 52 → 112 */
 
   /* Space: multiples of the 8px cell */
   --s-1: 0.25rem;

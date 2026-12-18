@@ -1,0 +1,652 @@
+---
+/**
+ * The home page's evidence desk for case S42-0001.
+ * Two figure legends (the published claim) sit behind the spreadsheet (the data).
+ * All numbers come from the paper's own Source Data file: src/data/s42-0001-weights.json.
+ */
+import data from '../data/s42-0001-weights.json';
+
+const dec = (v: string) => (v.includes('.') ? v.split('.')[1] : '');
+const intPart = (v: string) => (v.includes('.') ? v.split('.')[0] + '.' : v);
+const pairs = data.days.flatMap((d) =>
+  d.fig7a.map((a, i) => {
+    const b = d.supp14a[i];
+    const match = dec(a) === dec(b);
+    return { day: d.day, mouse: data.mice[i], a, b, match, identical: a === b, gap: +(+a - +b).toFixed(5) };
+  }),
+);
+const total = pairs.length;
+const same = pairs.filter((p) => p.match).length;
+const identical = pairs.filter((p) => p.identical).length;
+const day10 = pairs.filter((p) => p.day === 10);
+const fmtGap = (g: number) => (Number.isInteger(g) ? String(g) : g.toFixed(5));
+let markIndex = 0;
+---
+
+<div class="desk" data-desk>
+  <figure class="slip slip--a" aria-label="Legend of figure 7, as published">
+    <span class="slip-tag">Experiment A</span>
+    <p class="slip-title"><b>Fig. 7</b> | Butyrate protects the intestines from <i>Citrobacter rodentium</i> infection.</p>
+    <p>
+      <span class="pen">WT mice (<i>n</i> = 4 mice/group) were orally infected with <i>Citrobacter rodentium</i></span> … and
+      treated with or without butyrate (200 mM) in drinking water for 10 days. Mice were weighed daily (a), and killed on day
+      10.
+    </p>
+  </figure>
+
+  <figure class="slip slip--b" aria-label="Legend of supplementary figure 14, as published">
+    <span class="slip-tag">Experiment B</span>
+    <p class="slip-title">
+      <b>Supplementary Fig. 14</b> | Butyrate ameliorates DSS-induced colitis through promoting IL-22 production.
+    </p>
+    <p>
+      <span class="pen">WT and <i>Il22</i><sup>−/−</sup> mice were administrated with DSS</span> in the presence or absence of
+      butyrate (200 mM) in drinking water for 7 days … (<i>n</i> = 4 mice/group). Mice were weighed daily (a) …
+    </p>
+  </figure>
+
+  <div class="xl" data-xl>
+    <div class="xl-bar" aria-hidden="true">
+      <span class="xl-ref" data-ref>D2</span>
+      <span class="xl-fx">fx</span>
+      <span class="xl-formula"><span data-formula>=B2-C2</span><span class="xl-result" data-result>{fmtGap(day10[0].gap)}</span></span>
+    </div>
+
+    <div class="xl-panel" id="panel-day10" role="tabpanel" aria-labelledby="tab-day10" data-panel="day10">
+      <table class="xl-table">
+        <caption class="visually-hidden">
+          Day-10 body weights, as a percentage of starting weight, for the same eight positions in two experiments.
+        </caption>
+        <thead>
+          <tr class="xl-letters" aria-hidden="true">
+            <td class="xl-corner"></td><td>A</td><td>B</td><td>C</td><td>D</td>
+          </tr>
+          <tr>
+            <td class="xl-n" aria-hidden="true">1</td>
+            <th scope="col" class="xl-h-left">Mouse</th>
+            <th scope="col">Fig. 7a <span>infection, WT</span></th>
+            <th scope="col">Supp. 14a <span>colitis, <i>Il22</i><sup>−/−</sup></span></th>
+            <th scope="col">Gap</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            day10.map((p, i) => {
+              const n = i + 2;
+              const style = p.match ? `--i:${markIndex++}` : undefined;
+              return (
+                <tr tabindex="0" data-row={n} data-result={fmtGap(p.gap)} aria-label={`${p.mouse}: ${p.a} minus ${p.b} equals ${fmtGap(p.gap)}`}>
+                  <td class="xl-n" aria-hidden="true">{n}</td>
+                  <td class="xl-mouse">{p.mouse}</td>
+                  <td class="num">
+                    {intPart(p.a)}
+                    {p.match ? <mark style={style}>{dec(p.a)}</mark> : dec(p.a)}
+                  </td>
+                  <td class="num">
+                    {intPart(p.b)}
+                    {p.match ? <mark style={style}>{dec(p.b)}</mark> : dec(p.b)}
+                  </td>
+                  <td class:list={['num', 'gap', { odd: !p.match }]}>{fmtGap(p.gap)}</td>
+                </tr>
+              );
+            })
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="xl-panel" id="panel-all" role="tabpanel" aria-labelledby="tab-all" data-panel="all" hidden>
+      <table class="xl-grid">
+        <caption class="visually-hidden">
+          All 80 daily weights compared. Each cell shows the decimal digits shared by both experiments for one mouse on one day.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" class="xl-n">Day</th>
+            {data.mice.map((m) => <th scope="col">{m.replace('Ctrl ', 'C').replace('Butyrate ', 'B')}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            data.days.map((d) => (
+              <tr>
+                <th scope="row" class="xl-n">{d.day}</th>
+                {pairs
+                  .filter((p) => p.day === d.day)
+                  .map((p) => (
+                    <td class:list={{ hit: p.match, miss: !p.match, same: p.identical }} title={`${p.mouse}, day ${p.day}: ${p.a} vs ${p.b}`}>
+                      {p.match ? dec(p.a) || '0' : '≠'}
+                    </td>
+                  ))}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+      <p class="xl-key">
+        <span><i class="k k--same"></i>Identical value</span>
+        <span><i class="k k--hit"></i>Same decimals, off by a whole number</span>
+        <span><i class="k k--miss">≠</i>Different decimals</span>
+      </p>
+    </div>
+
+    <div class="xl-status" aria-label="Summary">
+      <span>Count <b>{total}</b></span>
+      <span>Same decimals <b>{same}</b></span>
+      <span>Identical <b>{identical}</b></span>
+      <span>Off by a whole number <b>{same - identical}</b></span>
+    </div>
+    <div class="xl-tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-day10" aria-controls="panel-day10" aria-selected="true" data-tab="day10">Day 10</button>
+      <button role="tab" id="tab-all" aria-controls="panel-all" aria-selected="false" data-tab="all" tabindex="-1">All 80 values</button>
+    </div>
+  </div>
+
+  <p class="note note--gap" aria-hidden="true">
+    <span>7 of 8 gaps are whole numbers</span>
+    <svg viewBox="0 0 120 70" class="note-arrow"><path d="M8 8 C 40 10, 80 22, 100 58 M86 50 L101 60 L104 43" /></svg>
+  </p>
+  <p class="note note--exp" aria-hidden="true">
+    <span>two different experiments</span>
+    <svg viewBox="0 0 220 46" class="note-arrow note-arrow--split">
+      <path d="M92 6 C 60 8, 34 18, 22 40 M14 30 L21 41 L33 35" />
+      <path d="M128 6 C 160 8, 186 18, 198 40 M187 35 L199 41 L206 30" />
+    </svg>
+  </p>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-desk]').forEach((desk) => {
+    const ref = desk.querySelector('[data-ref]');
+    const formula = desk.querySelector('[data-formula]');
+    const result = desk.querySelector('[data-result]');
+    const rows = [...desk.querySelectorAll<HTMLElement>('[data-panel="day10"] tbody tr')];
+    const select = (tr: HTMLElement) => {
+      rows.forEach((r) => r.classList.toggle('is-selected', r === tr));
+      const n = tr.dataset.row;
+      if (ref) ref.textContent = `D${n}`;
+      if (formula) formula.textContent = `=B${n}-C${n}`;
+      if (result) result.textContent = tr.dataset.result ?? '';
+    };
+    rows.forEach((tr) => {
+      tr.addEventListener('mouseenter', () => select(tr));
+      tr.addEventListener('focus', () => select(tr));
+    });
+    if (rows[0]) select(rows[0]);
+
+    const tabs = [...desk.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+    const show = (tab: HTMLButtonElement) => {
+      tabs.forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = desk.querySelector<HTMLElement>(`[data-panel="${t.dataset.tab}"]`);
+        if (panel) panel.hidden = !on;
+      });
+      desk.dataset.view = tab.dataset.tab;
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => show(t));
+      t.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+        show(next);
+        next.focus();
+      });
+    });
+  });
+</script>
+
+<style>
+  .desk {
+    position: relative;
+    padding-top: 13rem;
+    padding-bottom: 4.5rem;
+  }
+
+  /* The published claim: journal legend slips */
+  .slip {
+    position: absolute;
+    top: 0;
+    margin: 0;
+    width: 53%;
+    min-height: 18rem;
+    padding: 1.1rem 1.25rem;
+    background: var(--sheet);
+    border: 1px solid var(--grid);
+    box-shadow: 0 18px 30px -24px rgb(24 38 74 / 0.45);
+    font-family: var(--font-serif);
+    font-size: 0.95rem;
+    line-height: 1.42;
+    color: var(--ink);
+    animation: settle 700ms var(--ease-out) both;
+  }
+  .slip p {
+    margin: 0 0 0.5rem;
+  }
+  .slip-title {
+    font-size: 1.05rem;
+    line-height: 1.3;
+  }
+  .slip-title b {
+    font-weight: 700;
+  }
+  .slip--a {
+    left: -1.5rem;
+    --r: -2.4deg;
+    transform: rotate(var(--r));
+  }
+  .slip--b {
+    right: -1rem;
+    top: 1.75rem;
+    --r: 1.8deg;
+    transform: rotate(var(--r));
+    animation-delay: 120ms;
+  }
+  .slip-tag {
+    display: inline-block;
+    margin-bottom: 0.55rem;
+    font-family: var(--font-sans);
+    font-size: var(--t-xs);
+    font-weight: 650;
+    font-stretch: 82%;
+    color: var(--ballpoint);
+    border: 1.2px solid var(--ballpoint);
+    border-radius: 50% 46% 52% 48% / 62% 54% 46% 50%;
+    padding: 0.1em 0.75em;
+  }
+  .pen {
+    text-decoration: underline;
+    text-decoration-color: var(--ballpoint);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.2em;
+    text-decoration-skip-ink: none;
+  }
+  @keyframes settle {
+    from {
+      opacity: 0;
+      transform: translateY(14px) rotate(0deg);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) rotate(var(--r));
+    }
+  }
+
+  /* The data: the spreadsheet */
+  .xl {
+    position: relative;
+    z-index: 2;
+    background: var(--sheet);
+    border: 1px solid var(--grid-2);
+    box-shadow:
+      0 1px 0 var(--grid-2),
+      0 40px 70px -40px rgb(24 38 74 / 0.55);
+  }
+  .xl-bar {
+    display: grid;
+    grid-template-columns: 4.25rem auto 1fr;
+    border-bottom: 1px solid var(--grid-2);
+    font-family: var(--font-mono);
+    font-size: var(--t-sm);
+  }
+  .xl-ref,
+  .xl-fx {
+    padding: 0.5em 0.75em;
+    border-right: var(--rule);
+    color: var(--ink-2);
+  }
+  .xl-fx {
+    font-style: italic;
+    color: var(--ink-3);
+  }
+  .xl-formula {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.5em 0.75em;
+  }
+  .xl-result {
+    color: var(--ink-2);
+  }
+  .xl-result::before {
+    content: '= ';
+    color: var(--ink-3);
+  }
+
+  .xl-panel {
+    overflow-x: auto;
+  }
+  .xl-table,
+  .xl-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+  .xl-table {
+    font-size: clamp(0.95rem, 1.35vw, 1.2rem);
+  }
+  .xl-table td,
+  .xl-table th {
+    border: var(--rule);
+    padding: 0.36em 0.75em;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .xl-letters td,
+  .xl-n,
+  .xl-corner {
+    background: var(--gutter);
+    color: var(--ink-3);
+    font-family: var(--font-sans);
+    font-stretch: 80%;
+    font-size: var(--t-xs);
+    font-weight: 500;
+    text-align: center !important;
+    padding: 0.25em 0.5em !important;
+    width: 2.4rem;
+  }
+  .xl-table thead th {
+    font-family: var(--font-sans);
+    font-stretch: 82%;
+    font-weight: 650;
+    font-size: var(--t-sm);
+    line-height: 1.15;
+    vertical-align: bottom;
+  }
+  .xl-table thead th span {
+    display: block;
+    font-weight: 450;
+    color: var(--ink-2);
+  }
+  .xl-table .xl-h-left,
+  .xl-mouse {
+    text-align: left !important;
+  }
+  .xl-mouse {
+    font-family: var(--font-sans);
+    font-stretch: 85%;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  tbody tr {
+    outline: none;
+  }
+  .gap {
+    position: relative;
+    color: var(--ink-2);
+  }
+  .gap.odd {
+    color: var(--redpen);
+  }
+  tr.is-selected .xl-n {
+    background: var(--ballpoint-wash);
+    color: var(--ballpoint);
+  }
+  tr.is-selected .gap {
+    outline: var(--select);
+    outline-offset: -2px;
+    color: var(--ink);
+  }
+  tr.is-selected .gap::after {
+    content: '';
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    width: 6px;
+    height: 6px;
+    background: var(--ballpoint);
+    box-shadow: 0 0 0 1px var(--sheet);
+  }
+  tr:focus-visible .xl-n {
+    background: var(--ballpoint);
+    color: var(--sheet);
+  }
+  mark {
+    color: inherit;
+    background-color: transparent;
+    background-image: linear-gradient(var(--highlighter), var(--highlighter));
+    background-repeat: no-repeat;
+    background-position: 0 55%;
+    background-size: 0% 84%;
+    animation: swipe var(--dur-mark) var(--ease-out) forwards;
+    animation-delay: calc(900ms + var(--i, 0) * 150ms);
+  }
+  @keyframes swipe {
+    to {
+      background-size: 100% 84%;
+    }
+  }
+
+  .xl-grid {
+    font-size: var(--t-xs);
+  }
+  .xl-grid th,
+  .xl-grid td {
+    border: var(--rule);
+    padding: 0.42em 0.3em;
+    text-align: center;
+  }
+  .xl-grid thead th {
+    background: var(--gutter);
+    font-family: var(--font-sans);
+    font-stretch: 80%;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .xl-grid td.hit {
+    background: var(--highlighter);
+  }
+  .xl-grid td.same {
+    background: color-mix(in srgb, var(--highlighter) 45%, var(--sheet));
+  }
+  .xl-grid td.miss {
+    color: var(--redpen);
+    font-weight: 500;
+  }
+
+  .xl-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    border-top: 1px solid var(--grid-2);
+    background: var(--gutter);
+    font-size: var(--t-xs);
+    font-stretch: 85%;
+    color: var(--ink-2);
+  }
+  .xl-status span {
+    padding: 0.4em 0.85em;
+    border-right: var(--rule);
+  }
+  .xl-status b {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    color: var(--ink);
+    margin-left: 0.35em;
+  }
+  .xl-tabs {
+    display: flex;
+    gap: 2px;
+    padding: 0 0.5rem;
+    border-top: var(--rule);
+    background: var(--paper);
+  }
+  .xl-tabs button {
+    font: inherit;
+    font-size: var(--t-xs);
+    font-weight: 600;
+    font-stretch: 85%;
+    color: var(--ink-2);
+    background: transparent;
+    border: 1px solid transparent;
+    border-top: 0;
+    padding: 0.4em 1em 0.5em;
+    cursor: pointer;
+  }
+  .xl-tabs button[aria-selected='true'] {
+    background: var(--sheet);
+    color: var(--ink);
+    border-color: var(--grid-2);
+    box-shadow: inset 0 2px 0 var(--ballpoint);
+  }
+  .xl-tabs button:focus-visible {
+    outline: var(--select);
+    outline-offset: -2px;
+  }
+
+  /* The reader's pen: two notes at most */
+  .note {
+    position: absolute;
+    z-index: 3;
+    margin: 0;
+    display: flex;
+    align-items: flex-start;
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 1.55rem;
+    line-height: 1;
+    color: var(--ballpoint);
+    pointer-events: none;
+    animation: ink-in 500ms ease-out both;
+  }
+  .note-arrow {
+    width: 4.5rem;
+    height: auto;
+    flex: none;
+    fill: none;
+    stroke: var(--ballpoint);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .note-arrow path {
+    stroke-dasharray: 260;
+    stroke-dashoffset: 260;
+    animation: draw 700ms ease-out forwards;
+    animation-delay: inherit;
+  }
+  .note--gap {
+    right: 1.5rem;
+    bottom: 0.25rem;
+    flex-direction: row;
+    animation-delay: 2.3s;
+  }
+  .note--gap span {
+    transform: rotate(-3deg);
+    margin-top: 1.6rem;
+  }
+  .note--gap .note-arrow {
+    transform: scaleX(-1) rotate(180deg);
+    margin-top: -2.2rem;
+  }
+  .note--exp {
+    left: 50%;
+    top: -3.4rem;
+    transform: translateX(-50%);
+    flex-direction: column;
+    align-items: center;
+    animation-delay: 2.7s;
+  }
+  .note--exp span {
+    transform: rotate(-2deg);
+  }
+  .note-arrow--split {
+    width: 13.5rem;
+    margin-top: -0.1rem;
+  }
+  .desk[data-view='all'] .note--gap {
+    visibility: hidden;
+  }
+  .xl-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-4);
+    margin: 0;
+    padding: var(--s-2) var(--s-3);
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+    border-top: var(--rule);
+  }
+  .xl-key span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-1);
+  }
+  .k {
+    display: inline-grid;
+    place-items: center;
+    width: 0.9rem;
+    height: 0.9rem;
+    border: var(--rule);
+    font-style: normal;
+    font-size: 0.65rem;
+  }
+  .k--hit {
+    background: var(--highlighter);
+  }
+  .k--same {
+    background: color-mix(in srgb, var(--highlighter) 45%, var(--sheet));
+  }
+  .k--miss {
+    color: var(--redpen);
+    background: var(--sheet);
+  }
+  @keyframes draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes ink-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @media (max-width: 64rem) {
+    .desk {
+      padding-top: 0;
+      padding-bottom: 0;
+    }
+    .slip {
+      position: relative;
+      width: auto;
+      min-height: 0;
+      left: 0;
+      right: 0;
+      top: 0;
+      transform: none;
+      animation: none;
+      margin-bottom: var(--s-3);
+      font-size: var(--t-sm);
+    }
+    .xl {
+      margin-top: var(--s-4);
+    }
+    .note {
+      display: none;
+    }
+  }
+  @media (max-width: 30rem) {
+    .xl-table {
+      font-size: 0.875rem;
+    }
+    .xl-table td,
+    .xl-table th {
+      padding: 0.36em 0.45em;
+    }
+    .xl-table .xl-h-left,
+    .xl-mouse,
+    .xl-letters td:nth-child(2) {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    mark {
+      background-size: 100% 84%;
+    }
+  }
+</style>

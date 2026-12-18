@@ -114,6 +114,20 @@ const citeText = `Seed42 (${d.reported.getUTCFullYear()}). Case ${caseId}: ${d.h
           <p class="muted small">Last updated {fmtDate(lastUpdate.date)}.</p>
         </section>
 
+        {
+          d.reproduce && (
+            <section class="box repro">
+              <h2>Reproduce it</h2>
+              <p>{d.reproduce.result}</p>
+              <pre class="mono">{d.reproduce.command}</pre>
+              <p class="small">
+                <a href={d.reproduce.script}>Read the script</a>
+                <span class="muted"> Checked {fmtDate(d.reproduce.date)}.</span>
+              </p>
+            </section>
+          )
+        }
+
         <section class="box reply">
           <h2>Authors’ response</h2>
           {
@@ -245,6 +259,9 @@ const citeText = `Seed42 (${d.reported.getUTCFullYear()}). Case ${caseId}: ${d.h
     gap: var(--s-7);
     align-items: start;
   }
+  .case-body > * {
+    min-width: 0;
+  }
   .evidence {
     margin-bottom: var(--s-7);
   }
@@ -311,6 +328,18 @@ const citeText = `Seed42 (${d.reported.getUTCFullYear()}). Case ${caseId}: ${d.h
   }
   .t-note {
     color: var(--ink-2);
+  }
+  .repro {
+    border-color: var(--ink);
+    box-shadow: inset 3px 0 0 var(--highlighter-edge);
+  }
+  .repro pre {
+    margin: 0 0 var(--s-3);
+    padding: var(--s-2) var(--s-3);
+    background: var(--ink);
+    color: #e9edf7;
+    font-size: var(--t-xs);
+    overflow-x: auto;
   }
   .reply {
     border-color: var(--ballpoint);
