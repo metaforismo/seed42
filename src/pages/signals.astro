@@ -1,0 +1,98 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import SignalSpecimen from '../components/SignalSpecimen.astro';
+import { SIGNALS, SIGNAL_IDS } from '../lib/taxonomy';
+
+const cases = await getCollection('cases');
+const sweeps = await getCollection('sweeps');
+const count = (id: string) => ({
+  cases: cases.filter((c) => (c.data.signals as string[]).includes(id)).length,
+  sweeps: sweeps.filter((s) => (s.data.signals as string[]).includes(id)).length,
+});
+---
+
+<Base title="Signals" description="The six kinds of anomaly Seed42 tracks, how each is detected, and the innocent explanation for each.">
+  <div class="wrap page">
+    <header class="page-head">
+      <h1>Signals</h1>
+      <p class="lede">The kinds of anomaly we track. For each one: what it looks like, how it is found, and the innocent explanation to rule out first.</p>
+    </header>
+
+    {
+      SIGNAL_IDS.map((id) => {
+        const s = SIGNALS[id];
+        const n = count(id);
+        return (
+          <section id={id} class="signal">
+            <div class="spec-col">
+              <SignalSpecimen id={id} />
+            </div>
+            <div class="text-col">
+              <h2>{s.label}</h2>
+              <p>{s.explain}</p>
+              <p class="innocent">
+                <strong>Rule out first:</strong> {s.innocent}
+              </p>
+              <p class="links">
+                <a href={`/cases?signal=${id}`}>
+                  {n.cases === 1 ? '1 case' : `${n.cases} cases`}
+                </a>
+                {n.sweeps > 0 && (
+                  <>
+                    {' and '}
+                    <a href="/sweeps">{n.sweeps === 1 ? '1 sweep' : `${n.sweeps} sweeps`}</a>
+                  </>
+                )}
+              </p>
+            </div>
+          </section>
+        );
+      })
+    }
+  </div>
+</Base>
+
+<style>
+  .page {
+    padding-top: var(--s-8);
+  }
+  .page-head {
+    margin-bottom: var(--s-7);
+  }
+  .page-head h1 {
+    font-size: var(--t-3xl);
+    letter-spacing: -0.04em;
+    margin-bottom: var(--s-4);
+  }
+  .signal {
+    display: grid;
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    gap: var(--s-7);
+    padding-block: var(--s-7);
+    border-top: var(--rule-strong);
+    scroll-margin-top: var(--s-4);
+  }
+  .signal h2 {
+    margin-bottom: var(--s-4);
+  }
+  .text-col {
+    max-width: var(--measure);
+  }
+  .innocent {
+    color: var(--ink-2);
+  }
+  .links {
+    font-size: var(--t-sm);
+  }
+  .signal:target .spec-col {
+    outline: var(--select);
+    outline-offset: 4px;
+  }
+  @media (max-width: 52rem) {
+    .signal {
+      grid-template-columns: 1fr;
+      gap: var(--s-5);
+    }
+  }
+</style>

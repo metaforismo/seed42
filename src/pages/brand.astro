@@ -1,0 +1,314 @@
+---
+import Base from '../layouts/Base.astro';
+import Wordmark from '../components/Wordmark.astro';
+import Status from '../components/Status.astro';
+import SignalTag from '../components/SignalTag.astro';
+import Sheet from '../components/Sheet.astro';
+import { STATUS_IDS, SIGNAL_IDS } from '../lib/taxonomy';
+
+const colors = [
+  { name: 'Paper', token: '--paper', hex: '#F2F4F3', use: 'Page background. Cool photocopy white, never cream.' },
+  { name: 'Sheet', token: '--sheet', hex: '#FFFFFF', use: 'Tables, evidence, boxes: anything that is "the data".' },
+  { name: 'Ink', token: '--ink', hex: '#18264A', use: 'Text and primary buttons. Ballpoint navy, not black.' },
+  { name: 'Grid', token: '--grid', hex: '#D3DCE7', use: 'Spreadsheet gridlines and every rule on the site.' },
+  { name: 'Highlighter', token: '--highlighter', hex: '#FFF03D', use: 'The anomaly. Only for evidence and the flagged status.' },
+  { name: 'Ballpoint', token: '--ballpoint', hex: '#2140B4', use: 'Links, focus, selection and authors’ responses.' },
+  { name: 'Red pen', token: '--redpen', hex: '#CF2B1F', use: 'Retractions and impossible values. Nothing else.' },
+  { name: 'Pencil', token: '--pencil', hex: '#8B93A4', use: 'Explained cases and quiet annotations.' },
+];
+const scale = [
+  { name: 'Display', size: '48–96', css: 'font-size: var(--t-display); font-stretch: 125%; font-weight: 850' },
+  { name: '3xl', size: '72', css: 'font-size: var(--t-3xl); font-stretch: 125%; font-weight: 800' },
+  { name: 'xl', size: '36', css: 'font-size: var(--t-xl); font-stretch: 125%; font-weight: 800' },
+  { name: 'md', size: '21', css: 'font-size: var(--t-md); font-stretch: 125%; font-weight: 800' },
+  { name: 'Base', size: '17', css: 'font-size: var(--t-base); font-weight: 400' },
+  { name: 'Label', size: '14', css: 'font-size: var(--t-sm); font-stretch: 80%; font-weight: 650' },
+];
+---
+
+<Base title="Design system" description="The Seed42 brand: wordmark, colour, type, marks and components.">
+  <div class="wrap page">
+    <header class="page-head">
+      <h1>Design system</h1>
+      <p class="lede">
+        A photocopied spreadsheet, marked up with a highlighter and two pens. Every colour on the site is one of those tools,
+        and each tool means one thing.
+      </p>
+    </header>
+
+    <section class="block" aria-labelledby="logo">
+      <h2 id="logo">Wordmark</h2>
+      <p class="note">
+        “seed” is set in Archivo at its widest. “42” sits in a selected spreadsheet cell, and the cell’s fill handle, the square
+        you drag to copy a value down a column, is the signature. The name points to <code>seed(42)</code>, the most common
+        random seed in scientific code and the fingerprint behind the first large sweep.
+      </p>
+      <div class="logos">
+        <div class="logo-tile"><Wordmark size="xl" /></div>
+        <div class="logo-tile logo-tile--ink"><Wordmark size="lg" tone="reverse" /></div>
+        <div class="logo-tile logo-tile--small">
+          <img src="/favicon.svg" width="64" height="64" alt="Seed42 app icon" />
+          <Wordmark size="sm" />
+        </div>
+      </div>
+      <ul class="rules">
+        <li>Keep the cell yellow and the outline ink. Don’t recolour the mark to match a background.</li>
+        <li>Clear space on every side: the height of the cell.</li>
+        <li>Write the name as Seed42 in text: one word, capital S, no space.</li>
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="colour">
+      <h2 id="colour">Colour</h2>
+      <ul class="swatches">
+        {
+          colors.map((c) => (
+            <li>
+              <span class="chip" style={`background: var(${c.token})`} />
+              <span class="sw-name">{c.name}</span>
+              <code>{c.hex}</code>
+              <span class="sw-use">{c.use}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="type">
+      <h2 id="type">Type</h2>
+      <p class="note">
+        Two families, each with one job. <strong>Archivo</strong> carries everything written, and its width axis carries the
+        hierarchy: expanded for headlines, condensed for labels. <strong>IBM Plex Mono</strong> is for numbers that are
+        evidence, with tabular figures and a slashed zero so digits line up and can be compared.
+      </p>
+      <div class="scale">
+        {
+          scale.map((t) => (
+            <div class="scale-row">
+              <span class="scale-meta">
+                {t.name} <span class="mono">{t.size}px</span>
+              </span>
+              <span style={t.css} class="scale-sample">
+                Same decimals, different mice
+              </span>
+            </div>
+          ))
+        }
+        <div class="scale-row">
+          <span class="scale-meta">Evidence <span class="mono">Plex Mono</span></span>
+          <span class="mono scale-sample" style="font-size: var(--t-md)">93.84337 85.84337 0.37454 0.95071</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="marks">
+      <h2 id="marks">Status marks</h2>
+      <p class="note">Statuses are pen marks, so the registry can be scanned without reading.</p>
+      <div class="row">{STATUS_IDS.map((id) => <Status id={id} />)}</div>
+      <h3 class="sub">Signal tags</h3>
+      <div class="row">{SIGNAL_IDS.map((id) => <SignalTag id={id} link={false} />)}</div>
+      <h3 class="sub">Buttons</h3>
+      <div class="row">
+        <a class="btn btn-primary" href="#marks">Primary action</a>
+        <a class="btn" href="#marks">Secondary action</a>
+      </div>
+      <p class="note">The primary button carries the fill handle. There is one primary action per screen.</p>
+    </section>
+
+    <section class="block" aria-labelledby="sheet">
+      <h2 id="sheet">Evidence sheet</h2>
+      <p class="note">
+        Evidence is shown as the spreadsheet it came from, with row and column headers and a live formula bar. Only the
+        matching digits get the highlighter.
+      </p>
+      <div class="sheet-demo">
+        <Sheet
+          columns={['Group A', 'Group B', 'Gap']}
+          rows={[
+            ['93.84337', '85.84337', '8'],
+            ['89.75346', '87.75346', '2'],
+            ['95.39', '85.17983', '10.21017'],
+          ]}
+          compact
+        />
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="voice">
+      <h2 id="voice">Voice</h2>
+      <div class="voice">
+        <div>
+          <h3 class="sub">We write</h3>
+          <ul>
+            <li>“Values in two experiments share the same decimals.”</li>
+            <li>“Flagged”, “reproduced”, “explained”.</li>
+            <li>Sentence case everywhere, plain verbs, numbers with their source.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="sub">We don’t write</h3>
+          <ul>
+            <li>“Fraud exposed”, “fake”, “caught”.</li>
+            <li>Anything about a person’s motives.</li>
+            <li>All-caps labels, exclamation marks, “shocking”.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .page {
+    padding-top: var(--s-8);
+  }
+  .page-head {
+    margin-bottom: var(--s-7);
+  }
+  .page-head h1 {
+    font-size: var(--t-3xl);
+    letter-spacing: -0.04em;
+    margin-bottom: var(--s-4);
+  }
+  .block {
+    padding-block: var(--s-7);
+    border-top: var(--rule-strong);
+  }
+  .block > h2 {
+    margin-bottom: var(--s-4);
+  }
+  .note {
+    color: var(--ink-2);
+    max-width: var(--measure);
+  }
+  .sub {
+    font-size: var(--t-base);
+    font-stretch: 100%;
+    letter-spacing: 0;
+    margin: var(--s-6) 0 var(--s-3);
+  }
+  .logos {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    grid-template-rows: auto auto;
+    gap: var(--s-4);
+    margin: var(--s-5) 0;
+  }
+  .logo-tile {
+    display: grid;
+    place-items: center;
+    min-height: 14rem;
+    background: var(--sheet);
+    border: var(--rule);
+    padding: var(--s-6);
+  }
+  .logo-tile:first-child {
+    grid-row: span 2;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 6.5rem 1.75rem;
+  }
+  .logo-tile--ink {
+    background: var(--ink);
+    border-color: var(--ink);
+    min-height: 0;
+  }
+  .logo-tile--small {
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    gap: var(--s-5);
+  }
+  .rules {
+    max-width: var(--measure);
+    padding-left: 1.1em;
+    color: var(--ink-2);
+    font-size: var(--t-sm);
+  }
+  .swatches {
+    list-style: none;
+    margin: var(--s-5) 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s-5) var(--s-4);
+  }
+  .swatches li {
+    display: grid;
+    gap: var(--s-1);
+    font-size: var(--t-sm);
+  }
+  .chip {
+    display: block;
+    height: 5.5rem;
+    border: var(--rule-strong);
+    margin-bottom: var(--s-2);
+  }
+  .sw-name {
+    font-weight: 650;
+  }
+  .sw-use {
+    color: var(--ink-2);
+  }
+  .scale {
+    margin-top: var(--s-5);
+    border-top: var(--rule);
+  }
+  .scale-row {
+    display: grid;
+    grid-template-columns: 9rem 1fr;
+    gap: var(--s-4);
+    align-items: baseline;
+    padding: var(--s-4) 0;
+    border-bottom: var(--rule);
+    overflow: hidden;
+  }
+  .scale-meta {
+    font-size: var(--t-sm);
+    color: var(--ink-3);
+  }
+  .scale-sample {
+    line-height: 1;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-3);
+    align-items: center;
+    margin-top: var(--s-4);
+  }
+  .sheet-demo {
+    max-width: 40rem;
+    margin-top: var(--s-5);
+  }
+  .voice {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-6);
+    max-width: 56rem;
+  }
+  .voice ul {
+    padding-left: 1.1em;
+    color: var(--ink-2);
+  }
+  @media (max-width: 52rem) {
+    .logos,
+    .voice {
+      grid-template-columns: 1fr;
+    }
+    .logo-tile:first-child {
+      grid-row: auto;
+    }
+    .swatches {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .scale-row {
+      grid-template-columns: 1fr;
+      gap: var(--s-2);
+    }
+  }
+</style>

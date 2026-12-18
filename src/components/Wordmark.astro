@@ -1,0 +1,68 @@
+---
+/**
+ * The Seed42 wordmark: "seed" set wide, "42" inside a selected spreadsheet cell
+ * whose fill handle (the square you drag to copy a value) is the brand's signature.
+ */
+interface Props {
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  tone?: 'ink' | 'reverse';
+}
+const { size = 'md', tone = 'ink' } = Astro.props;
+---
+
+<span class:list={['wordmark', `wordmark--${size}`, `wordmark--${tone}`]} aria-label="Seed42" role="img">
+  <span class="seed" aria-hidden="true">seed</span><span class="cell" aria-hidden="true">42</span>
+</span>
+
+<style>
+  .wordmark {
+    --wm: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.06em;
+    font-size: var(--wm);
+    line-height: 1;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .wordmark--sm { --wm: 1.125rem; }
+  .wordmark--lg { --wm: 3rem; }
+  .wordmark--xl { --wm: clamp(4rem, 12vw, 8rem); }
+  .wordmark--reverse { color: var(--sheet); }
+
+  .seed {
+    font-family: var(--font-sans);
+    font-weight: 850;
+    font-stretch: 125%;
+    letter-spacing: -0.045em;
+  }
+  .cell {
+    position: relative;
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 0.86em;
+    letter-spacing: -0.02em;
+    padding: 0.1em 0.2em 0.06em;
+    background: var(--highlighter);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 0.085em var(--ink);
+    margin-left: 0.08em;
+  }
+  .wordmark--reverse .cell {
+    box-shadow: inset 0 0 0 0.085em var(--sheet);
+  }
+  .cell::after {
+    content: '';
+    position: absolute;
+    right: -0.13em;
+    bottom: -0.13em;
+    width: 0.24em;
+    height: 0.24em;
+    background: var(--ink);
+    box-shadow: 0 0 0 0.05em var(--paper);
+  }
+  .wordmark--reverse .cell::after {
+    background: var(--sheet);
+    box-shadow: 0 0 0 0.05em var(--ink);
+  }
+</style>

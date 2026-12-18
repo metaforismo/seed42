@@ -1,0 +1,161 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import SignalTag from '../components/SignalTag.astro';
+import { fmtDate } from '../lib/taxonomy';
+
+const sweeps = (await getCollection('sweeps')).sort((a, b) => b.data.published.valueOf() - a.data.published.valueOf());
+const rendered = await Promise.all(sweeps.map(async (s) => ({ s, Content: (await render(s)).Content })));
+---
+
+<Base title="Sweeps" description="Large automated scans of the scientific literature: what each checked, what it flagged, and where it can go wrong.">
+  <div class="wrap page">
+    <header class="page-head">
+      <h1>Sweeps</h1>
+      <p class="lede">
+        Large automated scans that flag many papers at once. A sweep’s flags are leads, not cases, until someone checks
+        each paper.
+      </p>
+    </header>
+
+    {
+      rendered.map(({ s, Content }) => (
+        <article id={s.id} class="sweep">
+          <header>
+            <span class="mono date">{fmtDate(s.data.published)}</span>
+            <h2>{s.data.name}</h2>
+            <p class="by">{s.data.by}</p>
+          </header>
+          <div class="grid">
+            <dl class="facts">
+              <div>
+                <dt>Scanned</dt>
+                <dd>{s.data.scanned}</dd>
+              </div>
+              <div>
+                <dt>Flagged</dt>
+                <dd class="flagged">{s.data.flagged}</dd>
+              </div>
+              <div>
+                <dt>Method</dt>
+                <dd>{s.data.method}</dd>
+              </div>
+              <div>
+                <dt>Signals</dt>
+                <dd class="tags">
+                  {s.data.signals.map((id) => (
+                    <SignalTag id={id} />
+                  ))}
+                </dd>
+              </div>
+            </dl>
+            <div class="notes">
+              <div class="prose">
+                <Content />
+              </div>
+              <p class="caveat">
+                <strong>Where it can go wrong.</strong> {s.data.caveat}
+              </p>
+              <ul class="sources">
+                {s.data.sources.map((src) => (
+                  <li>
+                    <a href={src.url}>{src.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </article>
+      ))
+    }
+  </div>
+</Base>
+
+<style>
+  .page {
+    padding-top: var(--s-8);
+  }
+  .page-head {
+    margin-bottom: var(--s-7);
+  }
+  .page-head h1 {
+    font-size: var(--t-3xl);
+    letter-spacing: -0.04em;
+    margin-bottom: var(--s-4);
+  }
+  .sweep {
+    padding-block: var(--s-7);
+    border-top: var(--rule-strong);
+    scroll-margin-top: var(--s-4);
+  }
+  .sweep header {
+    margin-bottom: var(--s-5);
+  }
+  .date {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .sweep h2 {
+    margin: var(--s-2) 0 var(--s-2);
+    max-width: 24ch;
+  }
+  .by {
+    color: var(--ink-2);
+    margin: 0;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-7);
+  }
+  .facts {
+    margin: 0;
+    background: var(--sheet);
+    border: var(--rule);
+    align-self: start;
+  }
+  .facts div {
+    display: grid;
+    grid-template-columns: 6.5rem 1fr;
+    gap: var(--s-4);
+    padding: var(--s-3) var(--s-4);
+    border-bottom: var(--rule);
+  }
+  .facts div:last-child {
+    border-bottom: 0;
+  }
+  .facts dt {
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 80%;
+    color: var(--ink-3);
+  }
+  .facts dd {
+    margin: 0;
+    font-size: var(--t-sm);
+  }
+  .flagged {
+    font-weight: 650;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1);
+  }
+  .caveat {
+    font-size: var(--t-sm);
+    padding: var(--s-3) var(--s-4);
+    border-left: 3px solid var(--highlighter-edge);
+    background: color-mix(in srgb, var(--highlighter) 22%, var(--sheet));
+  }
+  .sources {
+    padding-left: 1.1em;
+    font-size: var(--t-sm);
+  }
+  @media (max-width: 52rem) {
+    .grid {
+      grid-template-columns: 1fr;
+      gap: var(--s-5);
+    }
+  }
+</style>

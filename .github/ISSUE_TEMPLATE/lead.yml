@@ -1,0 +1,22 @@
+name: Report a lead
+description: A public claim about an anomaly that isn't yet tied to a specific paper.
+title: "[Lead] "
+labels: ["lead"]
+body:
+  - type: markdown
+    attributes:
+      value: Leads never name authors. If you know the DOI, use the case form instead.
+  - type: textarea
+    id: claim
+    attributes:
+      label: The claim
+      description: What is being claimed, in one or two sentences, without naming people.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Where you saw it
+      description: Links to the public posts or articles.
+    validations:
+      required: true

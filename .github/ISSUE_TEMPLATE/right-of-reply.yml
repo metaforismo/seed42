@@ -1,0 +1,34 @@
+name: Right of reply
+description: For authors, journals and institutions responding to a case. Replies are published in full.
+title: "[Reply] "
+labels: ["right-of-reply"]
+body:
+  - type: input
+    id: case
+    attributes:
+      label: Case number
+      placeholder: S42-0001
+    validations:
+      required: true
+  - type: input
+    id: role
+    attributes:
+      label: Your relationship to the paper
+      description: For example corresponding author, co-author, journal editor or institution.
+    validations:
+      required: true
+  - type: textarea
+    id: reply
+    attributes:
+      label: Your reply
+      description: This text will be quoted in full on the case page, unedited.
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Supporting links
+      description: Raw data, a correction notice, lab records or anything else you want to point to.
+  - type: markdown
+    attributes:
+      value: If you'd rather not reply in public, say so in the issue and an editor will give you a private contact.

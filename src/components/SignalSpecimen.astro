@@ -1,0 +1,181 @@
+---
+/**
+ * A tiny, real example of each signal. Every specimen is factual:
+ * the RNG values are NumPy's np.random.seed(42); np.random.rand(3).
+ */
+import type { SignalId } from '../lib/taxonomy';
+interface Props {
+  id: SignalId;
+}
+const { id } = Astro.props;
+---
+
+<div class:list={['spec', `spec--${id}`]} aria-hidden="true">
+  {
+    id === 'rng-fingerprint' && (
+      <div class="spec-mono">
+        <span class="dim">seed(42) →</span>
+        <span>
+          <mark>0.37454</mark> <mark>0.95071</mark> <mark>0.73199</mark>
+        </span>
+        <span class="dim">“measured” →</span>
+        <span>
+          <mark>0.37454</mark> <mark>0.95071</mark> <mark>0.73199</mark>
+        </span>
+      </div>
+    )
+  }
+  {
+    id === 'duplicated-decimals' && (
+      <div class="spec-mono">
+        <span>
+          93.<mark>84337</mark>
+        </span>
+        <span>
+          85.<mark>84337</mark>
+        </span>
+        <span>
+          89.<mark>75346</mark>
+        </span>
+        <span>
+          87.<mark>75346</mark>
+        </span>
+      </div>
+    )
+  }
+  {
+    id === 'duplicated-data' && (
+      <div class="spec-bars">
+        <div class="bars">
+          <i style="--h:40%" />
+          <i style="--h:72%" />
+          <i style="--h:55%" />
+          <i style="--h:90%" />
+          <i style="--h:63%" />
+        </div>
+        <div class="bars bars--copy">
+          <i style="--h:40%" />
+          <i style="--h:72%" />
+          <i style="--h:55%" />
+          <i style="--h:90%" />
+          <i style="--h:63%" />
+        </div>
+      </div>
+    )
+  }
+  {
+    id === 'image-reuse' && (
+      <svg viewBox="0 0 200 72" class="spec-img">
+        <defs>
+          <g id="blot">
+            <rect width="80" height="64" fill="#1f2b44" />
+            <ellipse cx="22" cy="20" rx="14" ry="5" fill="#cfd7e4" opacity=".85" />
+            <ellipse cx="54" cy="22" rx="12" ry="4" fill="#cfd7e4" opacity=".6" />
+            <ellipse cx="30" cy="44" rx="16" ry="5" fill="#cfd7e4" opacity=".95" />
+            <ellipse cx="60" cy="46" rx="9" ry="4" fill="#cfd7e4" opacity=".4" />
+          </g>
+        </defs>
+        <use href="#blot" x="4" y="4" />
+        <use href="#blot" transform="translate(196 4) scale(-1 1)" />
+        <rect x="12" y="34" width="38" height="22" fill="none" stroke="#fff03d" stroke-width="2.5" />
+        <rect x="150" y="34" width="38" height="22" fill="none" stroke="#fff03d" stroke-width="2.5" />
+      </svg>
+    )
+  }
+  {
+    id === 'paper-mill-text' && (
+      <div class="spec-text">
+        <p>
+          …applications of <mark>counterfeit consciousness</mark> in tumour imaging…
+        </p>
+        <p class="note">for “artificial intelligence”</p>
+      </div>
+    )
+  }
+  {
+    id === 'impossible-statistics' && (
+      <div class="spec-mono">
+        <span class="dim">n = 12, scores 1–7</span>
+        <span>mean = 3.47</span>
+        <span class="dim">3.47 × 12 =</span>
+        <span class="red">41.64, not a whole number</span>
+      </div>
+    )
+  }
+</div>
+
+<style>
+  .spec {
+    background: var(--sheet);
+    border: var(--rule);
+    padding: var(--s-4);
+    min-height: 7.5rem;
+    display: grid;
+    align-items: center;
+  }
+  mark {
+    color: inherit;
+    background: var(--highlighter);
+    padding: 0 0.05em;
+  }
+  .spec-mono {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--s-1) var(--s-3);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--t-sm);
+  }
+  .spec--duplicated-decimals .spec-mono {
+    grid-template-columns: auto auto;
+    justify-content: start;
+    font-size: var(--t-base);
+  }
+  .dim {
+    color: var(--ink-3);
+  }
+  .red {
+    color: var(--redpen);
+  }
+  .spec-bars {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-4);
+    height: 5.5rem;
+  }
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    border-bottom: 1.5px solid var(--ink);
+    padding-inline: 4px;
+  }
+  .bars i {
+    flex: 1;
+    height: var(--h);
+    background: var(--ink);
+  }
+  .bars--copy i {
+    background: var(--ballpoint);
+  }
+  .bars--copy i:nth-child(4) {
+    box-shadow: 0 0 0 2.5px var(--highlighter);
+  }
+  .bars i:nth-child(4) {
+    box-shadow: 0 0 0 2.5px var(--highlighter);
+  }
+  .spec-img {
+    width: 100%;
+    height: auto;
+  }
+  .spec-text p {
+    margin: 0;
+    font-size: var(--t-sm);
+    line-height: 1.5;
+  }
+  .spec-text .note {
+    margin-top: var(--s-2);
+    color: var(--ballpoint);
+    font-style: italic;
+  }
+</style>

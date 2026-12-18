@@ -1,0 +1,263 @@
+---
+/**
+ * Evidence rendered as the spreadsheet it came from.
+ * Decimal parts shared by the first two columns get the highlighter.
+ * Hovering or focusing a row puts that row's subtraction in the formula bar.
+ */
+interface Props {
+  columns: string[];
+  rows: string[][];
+  caption?: string;
+  animate?: boolean;
+  compact?: boolean;
+}
+const { columns, rows, caption, animate = false, compact = false } = Astro.props;
+
+const letters = 'ABCDEFGHIJ'.split('');
+const split = (v: string) => {
+  const i = v.indexOf('.');
+  return i === -1 ? { int: v, dec: '' } : { int: v.slice(0, i + 1), dec: v.slice(i + 1) };
+};
+const prepared = rows.map((r) => {
+  const a = split(r[0]);
+  const b = split(r[1]);
+  const match = a.dec !== '' && a.dec === b.dec;
+  return { cells: r, a, b, match };
+});
+const matches = prepared.filter((r) => r.match).length;
+let markIndex = 0;
+const first = prepared[0];
+---
+
+<figure class:list={['sheet', { 'sheet--compact': compact }]} data-animate={animate ? '' : undefined}>
+  <div class="sheet-frame">
+    <div class="sheet-bar" aria-hidden="true">
+      <span class="sheet-ref" data-ref>C2</span>
+      <span class="sheet-fx">fx</span>
+      <span class="sheet-formula"
+        ><span data-formula>=A2-B2</span><span class="sheet-result" data-result>{first.cells[2]}</span></span
+      >
+    </div>
+    <div class="sheet-scroll">
+      <table>
+        <caption class="visually-hidden">
+          {caption ?? 'Evidence table'}. {matches} of {rows.length} rows share the same decimal digits.
+        </caption>
+        <thead>
+          <tr class="sheet-letters" aria-hidden="true">
+            <td class="corner"></td>
+            {columns.map((_, i) => <td>{letters[i]}</td>)}
+          </tr>
+          <tr>
+            <td class="rownum" aria-hidden="true">1</td>
+            {columns.map((c) => <th scope="col">{c}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            prepared.map((r, ri) => {
+              const n = ri + 2;
+              const markStyle = r.match ? `--i:${markIndex++}` : undefined;
+              return (
+                <tr
+                  tabindex="0"
+                  data-row={n}
+                  data-result={r.cells[2]}
+                  class:list={{ nomatch: !r.match }}
+                  aria-label={`Row ${n}: ${r.cells[0]} minus ${r.cells[1]} equals ${r.cells[2]}${r.match ? ', decimals match' : ''}`}
+                >
+                  <td class="rownum" aria-hidden="true">{n}</td>
+                  <td class="num">
+                    {r.a.int}
+                    {r.match ? <mark style={markStyle}>{r.a.dec}</mark> : r.a.dec}
+                  </td>
+                  <td class="num">
+                    {r.b.int}
+                    {r.match ? <mark style={markStyle}>{r.b.dec}</mark> : r.b.dec}
+                  </td>
+                  <td class:list={['num', 'gap', { odd: !r.match }]}>{r.cells[2]}</td>
+                </tr>
+              );
+            })
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.sheet').forEach((sheet) => {
+    const ref = sheet.querySelector('[data-ref]');
+    const formula = sheet.querySelector('[data-formula]');
+    const result = sheet.querySelector('[data-result]');
+    const select = (tr: HTMLElement) => {
+      const n = tr.dataset.row;
+      sheet.querySelectorAll('tr.is-selected').forEach((el) => el.classList.remove('is-selected'));
+      tr.classList.add('is-selected');
+      if (ref) ref.textContent = `C${n}`;
+      if (formula) formula.textContent = `=A${n}-B${n}`;
+      if (result) result.textContent = tr.dataset.result ?? '';
+    };
+    sheet.querySelectorAll<HTMLElement>('tbody tr').forEach((tr) => {
+      tr.addEventListener('mouseenter', () => select(tr));
+      tr.addEventListener('focus', () => select(tr));
+    });
+    const firstRow = sheet.querySelector<HTMLElement>('tbody tr');
+    if (firstRow) select(firstRow);
+  });
+</script>
+
+<style>
+  .sheet {
+    margin: 0;
+  }
+  .sheet-frame {
+    background: var(--sheet);
+    border: var(--rule-strong);
+    box-shadow:
+      0 1px 0 var(--grid-2),
+      0 24px 48px -28px rgb(24 38 74 / 0.35);
+  }
+  .sheet-bar {
+    display: grid;
+    grid-template-columns: 4.5rem auto 1fr;
+    align-items: stretch;
+    border-bottom: var(--rule-strong);
+    font-family: var(--font-mono);
+    font-size: var(--t-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .sheet-ref {
+    padding: 0.5em 0.75em;
+    border-right: var(--rule);
+    color: var(--ink-2);
+  }
+  .sheet-fx {
+    padding: 0.5em 0.7em;
+    border-right: var(--rule);
+    font-style: italic;
+    color: var(--ink-3);
+  }
+  .sheet-formula {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s-4);
+    padding: 0.5em 0.75em;
+    color: var(--ink);
+  }
+  .sheet-result {
+    color: var(--ink-2);
+  }
+  .sheet-result::before {
+    content: '= ';
+    color: var(--ink-3);
+  }
+
+  .sheet-scroll {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-size: clamp(1rem, 1.7vw, 1.3125rem);
+  }
+  td,
+  th {
+    border: var(--rule);
+    padding: 0.42em 0.8em;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .sheet-letters td,
+  .rownum,
+  .corner {
+    background: var(--gutter);
+    color: var(--ink-3);
+    font-family: var(--font-sans);
+    font-stretch: 80%;
+    font-size: var(--t-xs);
+    font-weight: 500;
+    text-align: center;
+    padding: 0.3em 0.6em;
+  }
+  .rownum {
+    width: 2.6rem;
+  }
+  thead th {
+    font-family: var(--font-sans);
+    font-stretch: 80%;
+    font-weight: 650;
+    font-size: var(--t-sm);
+    color: var(--ink);
+    background: var(--sheet);
+  }
+  tbody tr {
+    outline: none;
+    cursor: default;
+  }
+  .gap {
+    color: var(--ink-2);
+    position: relative;
+  }
+  .gap.odd {
+    color: var(--redpen);
+  }
+  tbody tr.is-selected .rownum {
+    background: var(--ballpoint-wash);
+    color: var(--ballpoint);
+  }
+  tbody tr.is-selected .gap {
+    outline: var(--select);
+    outline-offset: -2px;
+    color: var(--ink);
+  }
+  tbody tr.is-selected .gap::after {
+    content: '';
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    width: 6px;
+    height: 6px;
+    background: var(--ballpoint);
+    box-shadow: 0 0 0 1px var(--sheet);
+  }
+  tbody tr:focus-visible .rownum {
+    background: var(--ballpoint);
+    color: var(--sheet);
+  }
+
+  mark {
+    color: inherit;
+    background-color: transparent;
+    background-image: linear-gradient(var(--highlighter), var(--highlighter));
+    background-repeat: no-repeat;
+    background-size: 100% 82%;
+    background-position: 0 55%;
+    padding: 0 0.04em;
+  }
+  [data-animate] mark {
+    background-size: 0% 82%;
+    animation: swipe var(--dur-mark) var(--ease-out) forwards;
+    animation-delay: calc(500ms + var(--i, 0) * 160ms);
+  }
+  @keyframes swipe {
+    to {
+      background-size: 100% 82%;
+    }
+  }
+
+  figcaption {
+    margin-top: var(--s-3);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    max-width: 60ch;
+  }
+
+  .sheet--compact table {
+    font-size: var(--t-base);
+  }
+</style>

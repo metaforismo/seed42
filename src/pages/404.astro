@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Page not found">
+  <div class="wrap nf">
+    <p class="mono code">#REF!</p>
+    <h1>This cell points to nothing.</h1>
+    <p class="lede">The page you asked for doesn’t exist, or a case number was mistyped.</p>
+    <p><a class="btn btn-primary" href="/cases">Go to the registry</a></p>
+  </div>
+</Base>
+
+<style>
+  .nf {
+    padding-block: var(--s-9) var(--s-7);
+  }
+  .code {
+    display: inline-block;
+    font-size: var(--t-xl);
+    color: var(--redpen);
+    padding: 0.1em 0.4em;
+    background: var(--sheet);
+    outline: var(--select);
+    margin-bottom: var(--s-5);
+  }
+  h1 {
+    font-size: var(--t-3xl);
+    letter-spacing: -0.04em;
+    margin-bottom: var(--s-4);
+    max-width: 14ch;
+  }
+  .lede {
+    margin-bottom: var(--s-5);
+  }
+</style>

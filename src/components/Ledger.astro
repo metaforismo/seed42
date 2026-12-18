@@ -1,0 +1,306 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import Status from './Status.astro';
+import SignalTag from './SignalTag.astro';
+import { fmtDate, SIGNALS, STATUSES } from '../lib/taxonomy';
+
+interface Props {
+  cases: CollectionEntry<'cases'>[];
+  filterable?: boolean;
+}
+const { cases, filterable = false } = Astro.props;
+const sorted = [...cases].sort((a, b) => b.data.reported.valueOf() - a.data.reported.valueOf());
+---
+
+{
+  filterable && (
+    <form class="filters" role="search" data-filters onsubmit="return false">
+      <label>
+        <span>Search</span>
+        <input type="search" name="q" placeholder="Title, journal, DOI or case number" autocomplete="off" />
+      </label>
+      <label>
+        <span>Signal</span>
+        <select name="signal">
+          <option value="">Any signal</option>
+          {Object.entries(SIGNALS).map(([id, s]) => (
+            <option value={id}>{s.label}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span>Status</span>
+        <select name="status">
+          <option value="">Any status</option>
+          {Object.entries(STATUSES).map(([id, s]) => (
+            <option value={id}>{s.label}</option>
+          ))}
+        </select>
+      </label>
+    </form>
+  )
+}
+
+<div class="ledger" data-ledger>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col" class="c-id">Case</th>
+        <th scope="col">What doesn’t add up</th>
+        <th scope="col" class="c-sig">Signal</th>
+        <th scope="col" class="c-status">Status</th>
+        <th scope="col" class="c-date">Reported</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        sorted.map((c) => {
+          const p = c.data.paper;
+          const haystack = [c.id, c.data.headline, p.title, p.journal, p.doi, c.data.field].join(' ').toLowerCase();
+          return (
+            <tr data-q={haystack} data-signals={c.data.signals.join(' ')} data-status={c.data.status}>
+              <td class="c-id">
+                <a href={`/cases/${c.id}`} class="mono">
+                  {c.id.toUpperCase()}
+                </a>
+              </td>
+              <td class="c-main">
+                <a href={`/cases/${c.id}`} class="headline">
+                  {c.data.headline}
+                </a>
+                <span class="paper">
+                  <cite>{p.journal}</cite>, {p.year}. {p.title}
+                </span>
+              </td>
+              <td class="c-sig">
+                <span class="tags">
+                  {c.data.signals.map((s) => (
+                    <SignalTag id={s} />
+                  ))}
+                </span>
+              </td>
+              <td class="c-status">
+                <Status id={c.data.status} />
+              </td>
+              <td class="c-date mono">{fmtDate(c.data.reported)}</td>
+            </tr>
+          );
+        })
+      }
+    </tbody>
+  </table>
+  <p class="empty" data-empty hidden>
+    No case matches these filters. Clear the search, or <a href="/submit">submit the case you are looking for</a>.
+  </p>
+</div>
+
+{
+  filterable && (
+    <script>
+      const form = document.querySelector<HTMLFormElement>('[data-filters]');
+      const ledger = document.querySelector<HTMLElement>('[data-ledger]');
+      if (form && ledger) {
+        const rows = [...ledger.querySelectorAll<HTMLTableRowElement>('tbody tr')];
+        const empty = ledger.querySelector<HTMLElement>('[data-empty]');
+        const params = new URLSearchParams(location.search);
+        for (const key of ['q', 'signal', 'status']) {
+          const el = form.elements.namedItem(key) as HTMLInputElement | null;
+          if (el && params.get(key)) el.value = params.get(key)!;
+        }
+        const apply = () => {
+          const data = new FormData(form);
+          const q = String(data.get('q') ?? '').trim().toLowerCase();
+          const signal = String(data.get('signal') ?? '');
+          const status = String(data.get('status') ?? '');
+          let shown = 0;
+          for (const row of rows) {
+            const ok =
+              (!q || (row.dataset.q ?? '').includes(q)) &&
+              (!signal || (row.dataset.signals ?? '').split(' ').includes(signal)) &&
+              (!status || row.dataset.status === status);
+            row.hidden = !ok;
+            if (ok) shown++;
+          }
+          if (empty) empty.hidden = shown > 0;
+          const next = new URLSearchParams();
+          if (q) next.set('q', q);
+          if (signal) next.set('signal', signal);
+          if (status) next.set('status', status);
+          const qs = next.toString();
+          history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
+        };
+        form.addEventListener('input', apply);
+        apply();
+      }
+    </script>
+  )
+}
+
+<style>
+  .filters {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: var(--s-3);
+    margin-bottom: var(--s-4);
+  }
+  .filters label {
+    display: grid;
+    gap: var(--s-1);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 85%;
+    color: var(--ink-2);
+  }
+  .filters input,
+  .filters select {
+    font: inherit;
+    font-size: var(--t-base);
+    font-weight: 400;
+    font-stretch: 100%;
+    color: var(--ink);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-radius: var(--radius);
+    padding: 0.55em 0.7em;
+    min-width: 0;
+  }
+  .filters input:focus,
+  .filters select:focus {
+    outline: var(--select);
+    outline-offset: -1px;
+  }
+
+  .ledger {
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    border-bottom: var(--rule);
+    padding: var(--s-4);
+    text-align: left;
+    vertical-align: top;
+  }
+  td + td,
+  th + th {
+    border-left: var(--rule);
+  }
+  thead th {
+    background: var(--gutter);
+    font-weight: 650;
+    font-stretch: 80%;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    padding-block: var(--s-2);
+  }
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  tbody tr:hover td {
+    background: #fafbfd;
+  }
+  .c-id {
+    width: 8rem;
+    white-space: nowrap;
+  }
+  .c-id a {
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .c-main {
+    min-width: 18rem;
+  }
+  .headline {
+    display: block;
+    font-weight: 650;
+    font-size: var(--t-base);
+    line-height: 1.35;
+    color: var(--ink);
+    text-decoration: none;
+    margin-bottom: var(--s-1);
+  }
+  .headline:hover {
+    text-decoration: underline;
+  }
+  .paper {
+    display: block;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    line-height: 1.45;
+  }
+  cite {
+    font-style: italic;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1);
+  }
+  .c-sig {
+    width: 13rem;
+  }
+  .c-status {
+    width: 10rem;
+  }
+  .c-date {
+    width: 8.5rem;
+    white-space: nowrap;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .empty {
+    padding: var(--s-5) var(--s-4);
+    margin: 0;
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 52rem) {
+    .filters {
+      grid-template-columns: 1fr 1fr;
+    }
+    .filters label:first-child {
+      grid-column: 1 / -1;
+    }
+    thead {
+      display: none;
+    }
+    table,
+    tbody,
+    tr,
+    td {
+      display: block;
+      width: auto;
+    }
+    tr {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: var(--s-2) var(--s-3);
+      padding: var(--s-4);
+      border-bottom: var(--rule);
+    }
+    tr[hidden] {
+      display: none;
+    }
+    td {
+      border: 0 !important;
+      padding: 0;
+    }
+    .c-main,
+    .c-sig {
+      grid-column: 1 / -1;
+      min-width: 0;
+    }
+    .c-status {
+      grid-row: 1;
+      grid-column: 2;
+      text-align: right;
+    }
+    .c-date {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

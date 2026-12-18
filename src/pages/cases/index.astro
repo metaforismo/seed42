@@ -1,0 +1,149 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Ledger from '../../components/Ledger.astro';
+import Status from '../../components/Status.astro';
+import { STATUSES, STATUS_IDS, fmtDate, newLeadUrl } from '../../lib/taxonomy';
+
+const cases = await getCollection('cases');
+const leads = await getCollection('leads');
+---
+
+<Base title="Registry" description="Every case in the Seed42 registry: one paper, one checkable anomaly, with evidence, sources and status.">
+  <div class="wrap page">
+    <header class="page-head">
+      <h1>Registry</h1>
+      <p class="lede">
+        {cases.length === 1 ? 'One case' : `${cases.length} cases`} so far. Filter by signal or status, or search for a title,
+        journal or DOI.
+      </p>
+    </header>
+
+    <Ledger cases={cases} filterable />
+
+    <details class="legend">
+      <summary>What the status marks mean</summary>
+      <dl>
+        {
+          STATUS_IDS.map((id) => (
+            <div>
+              <dt>
+                <Status id={id} />
+              </dt>
+              <dd>{STATUSES[id].explain}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </details>
+
+    <section class="leads" aria-labelledby="leads">
+      <h2 id="leads">Leads</h2>
+      <p>
+        Claims seen in public that are not yet tied to a specific paper. Leads never name authors.
+        <a href={newLeadUrl}>Report a lead</a>, or reply on one if you can identify the paper.
+      </p>
+      <ul>
+        {
+          leads.map((l) => (
+            <li>
+              <span class="mono id">{l.id}</span>
+              <span class="claim">{l.data.claim}</span>
+              <span class="mono seen">{fmtDate(l.data.seen)}</span>
+              <span class="src">
+                {l.data.sources.map((s) => (
+                  <a href={s.url}>{s.label}</a>
+                ))}
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .page {
+    padding-top: var(--s-8);
+  }
+  .page-head {
+    margin-bottom: var(--s-6);
+  }
+  .page-head h1 {
+    font-size: var(--t-3xl);
+    letter-spacing: -0.04em;
+    margin-bottom: var(--s-4);
+  }
+  .legend {
+    margin-top: var(--s-5);
+    max-width: 52rem;
+  }
+  .legend summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--ballpoint);
+  }
+  .legend dl {
+    margin: var(--s-4) 0 0;
+    display: grid;
+    gap: var(--s-3);
+  }
+  .legend div {
+    display: grid;
+    grid-template-columns: 11rem 1fr;
+    gap: var(--s-4);
+    align-items: baseline;
+  }
+  .legend dd {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: var(--t-sm);
+  }
+  .leads {
+    margin-top: var(--s-8);
+    max-width: 60rem;
+  }
+  .leads h2 {
+    margin-bottom: var(--s-3);
+  }
+  .leads > p {
+    color: var(--ink-2);
+    max-width: var(--measure);
+  }
+  .leads ul {
+    list-style: none;
+    margin: var(--s-5) 0 0;
+    padding: 0;
+    border-top: var(--rule-strong);
+  }
+  .leads li {
+    display: grid;
+    grid-template-columns: 5rem 1fr 8rem;
+    gap: var(--s-2) var(--s-4);
+    padding: var(--s-4) 0;
+    border-bottom: var(--rule);
+  }
+  .id,
+  .seen {
+    font-size: var(--t-sm);
+    color: var(--ink-3);
+  }
+  .src {
+    grid-column: 2 / -1;
+    font-size: var(--t-sm);
+  }
+  @media (max-width: 40rem) {
+    .leads li {
+      grid-template-columns: 1fr auto;
+    }
+    .claim,
+    .src {
+      grid-column: 1 / -1;
+    }
+    .legend div {
+      grid-template-columns: 1fr;
+      gap: var(--s-1);
+    }
+  }
+</style>

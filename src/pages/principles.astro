@@ -1,0 +1,120 @@
+---
+import Base from '../layouts/Base.astro';
+import Status from '../components/Status.astro';
+import { STATUSES, STATUS_IDS, SITE, replyUrl } from '../lib/taxonomy';
+---
+
+<Base title="Principles" description="Seed42's editorial principles, status definitions, right of reply and corrections policy.">
+  <div class="wrap page">
+    <header class="page-head">
+      <h1>An anomaly is not an accusation.</h1>
+      <p class="lede">
+        Seed42 records what is visible in public data. It does not decide who did what, or why. These rules keep it that way.
+      </p>
+    </header>
+
+    <div class="prose">
+      <h2>What we publish</h2>
+      <ul>
+        <li>Anomalies that anyone can check against the published paper, its figures or its deposited data.</li>
+        <li>The steps to reproduce each one, and the innocent explanation that would account for it.</li>
+        <li>What happened next: replies, corrections, retractions and explanations, each with a date and a link.</li>
+      </ul>
+
+      <h2>What we don’t publish</h2>
+      <ul>
+        <li>Claims of fraud or misconduct. Those are for institutions and journals to decide.</li>
+        <li>Anything about people beyond their names in the citation: no motives, careers or private messages.</li>
+        <li>Unreproducible claims. A lead without a paper stays a lead, and leads never name authors.</li>
+      </ul>
+
+      <h2>Words we use</h2>
+      <p>
+        We say <em>anomaly</em>, <em>match</em>, <em>flagged</em> and <em>reproduced</em>. We don’t say <em>fraud</em>,
+        <em>fake</em> or <em>fabricated</em> unless we are quoting a journal, an institution or a court.
+      </p>
+
+      <h2>How a case moves</h2>
+      <p>A status changes only when there is a dated, linked event behind it.</p>
+    </div>
+
+    <dl class="statuses">
+      {
+        STATUS_IDS.map((id) => (
+          <div>
+            <dt>
+              <Status id={id} />
+            </dt>
+            <dd>{STATUSES[id].explain}</dd>
+          </div>
+        ))
+      }
+    </dl>
+
+    <div class="prose">
+      <h2>Right of reply</h2>
+      <p>
+        When a case enters the registry, we write to the corresponding author and the journal. Any reply is published on
+        the case page in full and unedited, whenever it arrives. Authors can also <a href={replyUrl}>reply directly</a>.
+      </p>
+
+      <h2>Corrections and takedowns</h2>
+      <p>
+        If we get something wrong, we correct it on the case page and log the change; the full history of every entry is public
+        <a href={SITE.repo}>on GitHub</a>. If an anomaly turns out to have an innocent explanation, the case is marked
+        <em>Explained</em> and stays up, so the paper’s record shows it was checked and cleared. We remove an entry only if it
+        contains personal information or a factual error that cannot be corrected.
+      </p>
+
+      <h2>About AI</h2>
+      <p>
+        Many anomalies are first found by AI models. A model’s output is a lead, never evidence. Every case must be reproduced
+        by a person from the public files, and the tool and prompt that found it are recorded so the method can be audited.
+      </p>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .page {
+    padding-top: var(--s-8);
+  }
+  .page-head {
+    margin-bottom: var(--s-7);
+    max-width: 52rem;
+  }
+  .page-head h1 {
+    font-size: var(--t-3xl);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    margin-bottom: var(--s-5);
+  }
+  .statuses {
+    margin: var(--s-5) 0 var(--s-6);
+    max-width: 52rem;
+    background: var(--sheet);
+    border: var(--rule);
+  }
+  .statuses div {
+    display: grid;
+    grid-template-columns: 12rem 1fr;
+    gap: var(--s-4);
+    padding: var(--s-3) var(--s-4);
+    border-bottom: var(--rule);
+    align-items: baseline;
+  }
+  .statuses div:last-child {
+    border-bottom: 0;
+  }
+  .statuses dd {
+    margin: 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  @media (max-width: 40rem) {
+    .statuses div {
+      grid-template-columns: 1fr;
+      gap: var(--s-2);
+    }
+  }
+</style>

@@ -1,0 +1,86 @@
+name: Report a case
+description: An anomaly in a specific published paper that anyone can check against public files.
+title: "[Case] "
+labels: ["case", "needs-reproduction"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please read the [principles](https://seed42.org/principles) first.
+        Describe the paper and the data, not the people. Submissions about individuals rather than papers are closed.
+  - type: input
+    id: doi
+    attributes:
+      label: DOI
+      description: The paper's DOI, for example 10.1038/s41467-020-18262-6
+    validations:
+      required: true
+  - type: textarea
+    id: headline
+    attributes:
+      label: What doesn't add up
+      description: One or two plain sentences. No adjectives, no motives.
+      placeholder: Mouse body weights in two different experiments share the same decimals in 78 of 80 values.
+    validations:
+      required: true
+  - type: dropdown
+    id: signals
+    attributes:
+      label: Signal
+      multiple: true
+      options:
+        - Random-number fingerprint
+        - Duplicated decimals
+        - Duplicated data
+        - Image reuse
+        - Paper-mill text
+        - Impossible statistics
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where to look
+      description: Figure, panel, table or supplementary file, with sheet names, page numbers or coordinates.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: Steps, a short script or a spreadsheet formula that anyone can rerun on the public files.
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: innocent
+    attributes:
+      label: Innocent explanations you considered
+      description: What could explain this without wrongdoing, and why it does or doesn't fit.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Where it was first reported
+      description: Links to PubPeer, X, a preprint or a blog, if any.
+  - type: input
+    id: tool
+    attributes:
+      label: Tool or AI model used
+      description: Include the model and, if you can, the prompt, so the method can be audited.
+  - type: input
+    id: credit
+    attributes:
+      label: How to credit you
+      description: A name or handle, or leave blank to stay anonymous.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you submit
+      options:
+        - label: Everything above can be checked against public files.
+          required: true
+        - label: I have not included private correspondence or personal information.
+          required: true

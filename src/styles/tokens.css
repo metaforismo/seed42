@@ -1,0 +1,70 @@
+/*
+ * Seed42 design tokens
+ * The world: a photocopied spreadsheet marked up with a highlighter and two pens.
+ * See BRAND.md for usage rules.
+ */
+:root {
+  /* Color: base */
+  --paper: #f2f4f3;          /* photocopy white, cool not cream */
+  --sheet: #ffffff;          /* the spreadsheet itself */
+  --ink: #18264a;            /* ballpoint navy: body text */
+  --ink-2: #4b5878;          /* secondary text */
+  --ink-3: #7a8499;          /* tertiary text, never for body copy */
+  --grid: #d3dce7;           /* spreadsheet gridlines */
+  --grid-2: #b3c1d2;         /* header cells, stronger rules */
+  --gutter: #e7ecf2;         /* row and column header fill */
+
+  /* Color: marks (each one means something, see BRAND.md) */
+  --highlighter: #fff03d;    /* the anomaly. Only ever used to mark evidence or a flag. */
+  --highlighter-edge: #e8d400;
+  --ballpoint: #2140b4;      /* links, focus, selection, authors' responses */
+  --ballpoint-wash: #e5eafb;
+  --redpen: #cf2b1f;         /* corrections and retractions only */
+  --pencil: #8b93a4;         /* explained / cleared */
+
+  /* Type */
+  --font-sans: 'Archivo Variable', 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* Width axis of Archivo carries hierarchy: expanded shouts, condensed labels */
+  --wide: 125%;
+  --normal: 100%;
+  --narrow: 78%;
+
+  /* Scale: the classic typographic scale (Bringhurst), in px/16 */
+  --t-xs: 0.75rem;     /* 12 */
+  --t-sm: 0.875rem;    /* 14 */
+  --t-base: 1.0625rem; /* 17 */
+  --t-md: 1.3125rem;   /* 21 */
+  --t-lg: 1.5rem;      /* 24 */
+  --t-xl: 2.25rem;     /* 36 */
+  --t-2xl: 3rem;       /* 48 */
+  --t-3xl: 4.5rem;     /* 72 */
+  --t-display: clamp(3rem, 6.4vw, 6rem); /* 48 → 96 */
+
+  /* Space: multiples of the 8px cell */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+  --s-9: 7rem;
+
+  /* Layout */
+  --measure: 66ch;
+  --page: 78rem;
+  --pad: clamp(1.25rem, 4vw, 3rem);
+
+  /* Shape: spreadsheet cells are square; only the fill handle is a mark */
+  --radius: 2px;
+  --rule: 1px solid var(--grid);
+  --rule-strong: 1px solid var(--grid-2);
+  --select: 2px solid var(--ballpoint);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-mark: 520ms;
+}

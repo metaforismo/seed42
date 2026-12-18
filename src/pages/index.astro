@@ -1,0 +1,383 @@
+---
+import { getCollection, getEntry } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Sheet from '../components/Sheet.astro';
+import Ledger from '../components/Ledger.astro';
+import SignalTag from '../components/SignalTag.astro';
+import SignalSpecimen from '../components/SignalSpecimen.astro';
+import { SIGNALS, SIGNAL_IDS, fmtDate, newCaseUrl } from '../lib/taxonomy';
+
+const cases = await getCollection('cases');
+const sweeps = (await getCollection('sweeps')).sort((a, b) => b.data.published.valueOf() - a.data.published.valueOf());
+const leads = await getCollection('leads');
+const projects = await getCollection('projects');
+const featured = await getEntry('cases', 's42-0001');
+const ev = featured?.data.evidence;
+---
+
+<Base>
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <h1 class="display">Same decimals, different mice.</h1>
+      <p class="lede">
+        AI tools and human sleuths are finding numbers in published papers that cannot be real. Seed42 keeps one open,
+        citable record of each one: the evidence, the sources, and what happened next.
+      </p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="/cases">Browse the registry</a>
+        <a class="btn" href="/submit">Submit a case</a>
+      </div>
+    </div>
+    {
+      featured && ev && (
+        <div class="hero-sheet">
+          <Sheet columns={ev.columns} rows={ev.rows} animate />
+          <p class="hero-caption">
+            Day-10 body weights from two experiments in a 2020 <cite>Nature Communications</cite> paper. When two numbers
+            share their decimals, the gap between them is a whole number.{' '}
+            <a href={`/cases/${featured.id}`}>Read case {featured.id.toUpperCase()}</a>
+          </p>
+        </div>
+      )
+    }
+  </section>
+
+  <section class="section wrap" aria-labelledby="registry">
+    <div class="section-head">
+      <h2 id="registry">The registry</h2>
+      <p>
+        One paper, one checkable anomaly, one page. Every case starts as flagged and moves only when there is evidence:
+        reproduced by an editor, answered by the authors, corrected, retracted, or explained.
+      </p>
+    </div>
+    <Ledger cases={cases} />
+    <div class="leads">
+      <h3>Leads waiting for a paper</h3>
+      <p>Public claims we have seen but cannot yet tie to a specific DOI. If you know the paper, tell us.</p>
+      <ul>
+        {
+          leads.map((l) => (
+            <li>
+              <span class="mono lead-id">{l.id}</span>
+              <span>{l.data.claim}</span>
+              <a href={l.data.sources[0].url}>Source</a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="section wrap" aria-labelledby="sweeps">
+    <div class="section-head">
+      <h2 id="sweeps">Sweeps</h2>
+      <p>
+        Large automated scans that flag hundreds or thousands of papers at once. We record what each one checked, what it
+        found and where it can go wrong, so its flags can become individual cases.
+      </p>
+    </div>
+    <ol class="sweeps">
+      {
+        sweeps.map((s) => (
+          <li>
+            <span class="sw-date mono">{fmtDate(s.data.published)}</span>
+            <div class="sw-main">
+              <a href={`/sweeps#${s.id}`} class="sw-name">
+                {s.data.name}
+              </a>
+              <span class="sw-by">{s.data.by}</span>
+            </div>
+            <div class="sw-count">
+              <span class="sw-flagged">{s.data.flagged}</span>
+              <span class="sw-scanned">out of {s.data.scanned.charAt(0).toLowerCase() + s.data.scanned.slice(1)}</span>
+            </div>
+            <span class="sw-sig">
+              {s.data.signals.map((id) => (
+                <SignalTag id={id} />
+              ))}
+            </span>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  <section class="section wrap" aria-labelledby="signals">
+    <div class="section-head">
+      <h2 id="signals">What gives a paper away</h2>
+      <p>Six kinds of anomaly cover almost everything reported so far. Each one also has an innocent explanation, and we always say what it is.</p>
+    </div>
+    <ul class="signals">
+      {
+        SIGNAL_IDS.map((id) => (
+          <li>
+            <SignalSpecimen id={id} />
+            <h3>
+              <a href={`/signals#${id}`}>{SIGNALS[id].label}</a>
+            </h3>
+            <p>{SIGNALS[id].explain}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="section wrap principles" aria-labelledby="principles">
+    <h2 id="principles" class="big-statement">An anomaly is not an accusation.</h2>
+    <div class="principle-list">
+      <p>
+        <strong>We name papers, not people.</strong> Authors appear only as they do in the citation.
+      </p>
+      <p>
+        <strong>Evidence must be reproducible</strong> from public data or figures, by anyone, with the steps written down.
+      </p>
+      <p>
+        <strong>Authors get the last word.</strong> Replies are published in full on the case page, and an innocent explanation
+        is recorded as prominently as the flag.
+      </p>
+      <p><a href="/principles">Read the editorial principles and corrections policy</a></p>
+    </div>
+  </section>
+
+  <section class="section wrap" aria-labelledby="others">
+    <div class="section-head">
+      <h2 id="others">Who else is looking</h2>
+      <p>Seed42 links to the people and tools doing this work. It does not replace them.</p>
+    </div>
+    <ul class="projects">
+      {
+        projects.map((p) => (
+          <li>
+            <a href={p.data.url}>{p.data.name}</a>
+            <span>{p.data.what}</span>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="submit-line">
+      Found something? <a href={newCaseUrl}>Open a case on GitHub</a> with the DOI, the figure or table, and how to reproduce
+      it.
+    </p>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-7);
+    align-items: center;
+    padding-block: var(--s-8) var(--s-7);
+  }
+  .display {
+    font-size: var(--t-display);
+    font-weight: 850;
+    font-stretch: 125%;
+    line-height: 0.9;
+    letter-spacing: -0.045em;
+    margin-bottom: var(--s-6);
+  }
+  .hero-copy .lede {
+    margin-bottom: var(--s-6);
+  }
+  .ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-3);
+  }
+  .hero-caption {
+    margin-top: var(--s-4);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    max-width: 52ch;
+  }
+  .hero-caption a {
+    white-space: nowrap;
+  }
+
+  .leads {
+    margin-top: var(--s-6);
+    max-width: 52rem;
+  }
+  .leads h3 {
+    margin-bottom: var(--s-2);
+  }
+  .leads > p {
+    color: var(--ink-2);
+  }
+  .leads ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border-top: var(--rule);
+  }
+  .leads li {
+    display: grid;
+    grid-template-columns: 5rem 1fr auto;
+    gap: var(--s-4);
+    padding: var(--s-3) 0;
+    border-bottom: var(--rule);
+    font-size: var(--t-sm);
+  }
+  .lead-id {
+    color: var(--ink-3);
+  }
+
+  .sweeps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border-top: var(--rule-strong);
+  }
+  .sweeps li {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1.3fr) minmax(0, 1.2fr) 12rem;
+    gap: var(--s-5);
+    align-items: baseline;
+    padding: var(--s-5) 0;
+    border-bottom: var(--rule);
+  }
+  .sw-date {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .sw-name {
+    display: block;
+    font-weight: 750;
+    font-stretch: 110%;
+    font-size: var(--t-md);
+    line-height: 1.2;
+    color: var(--ink);
+    text-decoration: none;
+    letter-spacing: -0.01em;
+  }
+  .sw-name:hover {
+    text-decoration: underline;
+  }
+  .sw-by {
+    display: block;
+    margin-top: var(--s-1);
+    color: var(--ink-2);
+    font-size: var(--t-sm);
+  }
+  .sw-flagged {
+    display: block;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .sw-sig {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--s-1);
+  }
+  .sw-scanned {
+    display: block;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+
+  .signals {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-6) var(--s-5);
+  }
+  .signals h3 {
+    margin: var(--s-4) 0 var(--s-2);
+  }
+  .signals h3 a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .signals h3 a:hover {
+    text-decoration: underline;
+  }
+  .signals p {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    margin: 0;
+  }
+
+  .principles {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: var(--s-7);
+    align-items: start;
+  }
+  .big-statement {
+    font-size: var(--t-3xl);
+    font-weight: 850;
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+  }
+  .principle-list p {
+    margin: 0;
+    padding: var(--s-4) 0;
+    border-bottom: var(--rule);
+  }
+  .principle-list p:last-child {
+    border: 0;
+  }
+
+  .projects {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--s-6);
+    border-top: var(--rule);
+  }
+  .projects li {
+    display: grid;
+    gap: var(--s-1);
+    padding: var(--s-4) 0;
+    border-bottom: var(--rule);
+  }
+  .projects a {
+    font-weight: 650;
+  }
+  .projects span {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .submit-line {
+    margin-top: var(--s-6);
+    font-size: var(--t-md);
+  }
+
+  @media (max-width: 64rem) {
+    .hero,
+    .principles {
+      grid-template-columns: 1fr;
+    }
+    .signals {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sweeps li {
+      grid-template-columns: 1fr;
+      gap: var(--s-2);
+    }
+    .sw-sig {
+      justify-content: flex-start;
+    }
+    .big-statement {
+      font-size: var(--t-2xl);
+    }
+  }
+  @media (max-width: 40rem) {
+    .signals,
+    .projects {
+      grid-template-columns: 1fr;
+    }
+    .leads li {
+      grid-template-columns: 1fr auto;
+    }
+    .lead-id {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

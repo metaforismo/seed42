@@ -1,0 +1,25 @@
+# Other people and tools doing this work. Seed42 links to them; it does not replace them.
+- id: pubpeer
+  name: PubPeer
+  url: https://pubpeer.com/
+  what: Post-publication comments on papers, searchable by DOI. Often the first public record of a problem.
+- id: retraction-watch
+  name: Retraction Watch Database
+  url: https://retractiondatabase.org/
+  what: The reference list of retractions, corrections and expressions of concern.
+- id: problematic-paper-screener
+  name: Problematic Paper Screener
+  url: https://www.irit.fr/~Guillaume.Cabanac/problematic-paper-screener
+  what: Flags tortured phrases, generated text and other fingerprints across the literature.
+- id: blacklight
+  name: Blacklight Science
+  url: https://www.science.org/content/article/ai-sniffs-out-hundreds-papers-data-cooked-random-number-generators
+  what: Seed-matching scan for random-number fingerprints in published data.
+- id: audit-science
+  name: Audit Science
+  url: https://audit.science/
+  what: Deterministic scanners plus agent review for discrepancies in data, figures and statistics.
+- id: handmer
+  name: Casey Handmer's Alzheimer's audit
+  url: https://science.caseyhandmer.com/alzheimers/
+  what: GPU image matching across the most-cited Alzheimer's research groups.

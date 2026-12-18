@@ -1,0 +1,178 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE, newCaseUrl, newLeadUrl } from '../lib/taxonomy';
+---
+
+<Base title="Submit a case" description="How to submit an anomaly to Seed42: what evidence we need and what happens next.">
+  <div class="wrap page">
+    <header class="page-head">
+      <h1>Submit a case</h1>
+      <p class="lede">
+        Cases are submitted as GitHub issues, so every step from report to publication is public and dated.
+      </p>
+      <div class="ctas">
+        <a class="btn btn-primary" href={newCaseUrl}>Open a case on GitHub</a>
+        <a class="btn" href={newLeadUrl}>Report a lead without a DOI</a>
+      </div>
+    </header>
+
+    <div class="cols">
+      <section aria-labelledby="need">
+        <h2 id="need">What we need</h2>
+        <ul class="checklist">
+          <li><strong>The DOI</strong> of the paper.</li>
+          <li><strong>Where to look:</strong> figure, panel, table or supplementary file, with page or sheet names.</li>
+          <li>
+            <strong>How to reproduce it:</strong> the steps, a short script or a spreadsheet formula that anyone can rerun
+            on the public files.
+          </li>
+          <li><strong>The innocent explanation</strong> you considered, and why it does not fit.</li>
+          <li><strong>Where it was first reported</strong>, if anywhere: PubPeer, X, a preprint or a blog.</li>
+          <li><strong>The tool you used</strong>, including any AI model and prompt, so the method can be audited.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="next">
+        <h2 id="next">What happens next</h2>
+        <ol class="steps">
+          <li>
+            <h3>We check it isn’t already known</h3>
+            <p>We search the registry, PubPeer and the Retraction Watch Database, and link anything we find.</p>
+          </li>
+          <li>
+            <h3>An editor reproduces it</h3>
+            <p>From the public data, following your steps. If we can’t reproduce it, we say why on the issue.</p>
+          </li>
+          <li>
+            <h3>The case is published as flagged</h3>
+            <p>As a pull request that anyone can review, with the evidence, sources and the innocent explanation.</p>
+          </li>
+          <li>
+            <h3>We write to the authors and the journal</h3>
+            <p>Their reply goes on the case page in full. The status changes only when something actually happens.</p>
+          </li>
+        </ol>
+      </section>
+    </div>
+
+    <section class="dont" aria-labelledby="dont">
+      <h2 id="dont">Please don’t</h2>
+      <p>
+        Send speculation about people’s motives, private correspondence, or anything you can’t point to in a public file.
+        Submissions that target individuals rather than papers are closed.
+      </p>
+      <p>
+        Prefer a pull request? Add a Markdown file to <code>src/content/cases/</code> following the
+        <a href={`${SITE.repo}/blob/main/CONTRIBUTING.md`}>contributing guide</a>.
+      </p>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .page {
+    padding-top: var(--s-8);
+  }
+  .page-head {
+    margin-bottom: var(--s-8);
+  }
+  .page-head h1 {
+    font-size: var(--t-3xl);
+    letter-spacing: -0.04em;
+    margin-bottom: var(--s-4);
+  }
+  .page-head .lede {
+    margin-bottom: var(--s-5);
+  }
+  .ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-3);
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-8);
+  }
+  .cols h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-5);
+  }
+  .checklist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--sheet);
+    border: var(--rule);
+  }
+  .checklist li {
+    position: relative;
+    padding: var(--s-3) var(--s-4) var(--s-3) 3rem;
+    border-bottom: var(--rule);
+    font-size: var(--t-sm);
+  }
+  .checklist li:last-child {
+    border-bottom: 0;
+  }
+  .checklist li::before {
+    content: '';
+    position: absolute;
+    left: var(--s-4);
+    top: 0.95em;
+    width: 0.9rem;
+    height: 0.9rem;
+    border: 1.5px solid var(--ink);
+  }
+  .steps {
+    list-style: none;
+    counter-reset: step;
+    margin: 0;
+    padding: 0;
+  }
+  .steps li {
+    counter-increment: step;
+    position: relative;
+    padding: 0 0 var(--s-5) 3.25rem;
+  }
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: -0.1em;
+    width: 2.1rem;
+    height: 2.1rem;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-mono);
+    font-weight: 500;
+    background: var(--highlighter);
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+  }
+  .steps h3 {
+    font-size: var(--t-base);
+    font-stretch: 100%;
+    letter-spacing: 0;
+    margin-bottom: var(--s-1);
+  }
+  .steps p {
+    color: var(--ink-2);
+    font-size: var(--t-sm);
+    margin: 0;
+  }
+  .dont {
+    margin-top: var(--s-8);
+    padding-top: var(--s-6);
+    border-top: var(--rule-strong);
+    max-width: var(--measure);
+  }
+  .dont h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-4);
+  }
+  @media (max-width: 52rem) {
+    .cols {
+      grid-template-columns: 1fr;
+      gap: var(--s-7);
+    }
+  }
+</style>

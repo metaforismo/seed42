@@ -1,0 +1,197 @@
+---
+import '../styles/global.css';
+import Wordmark from '../components/Wordmark.astro';
+import { SITE, newCaseUrl } from '../lib/taxonomy';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+const { title, description = `${SITE.tagline}. Every entry links to its evidence and sources, and tracks what happened next.` } =
+  Astro.props;
+const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name}: ${SITE.tagline}`;
+const path = Astro.url.pathname;
+const nav = [
+  { href: '/cases', label: 'Registry' },
+  { href: '/sweeps', label: 'Sweeps' },
+  { href: '/signals', label: 'Signals' },
+  { href: '/principles', label: 'Principles' },
+];
+const canonical = new URL(path, Astro.site ?? SITE.url);
+const og = new URL('/og.png', Astro.site ?? SITE.url);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#f2f4f3" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={og} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="generator" content={Astro.generator} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap bar">
+        <a href="/" class="home" aria-label="Seed42 home"><Wordmark /></a>
+        <nav aria-label="Main">
+          <ul>
+            {
+              nav.map((n) => (
+                <li>
+                  <a href={n.href} aria-current={path.startsWith(n.href) ? 'page' : undefined}>
+                    {n.label}
+                  </a>
+                </li>
+              ))
+            }
+            <li><a href="/submit" class="btn btn-primary nav-cta">Submit a case</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap foot">
+        <div class="foot-brand">
+          <Wordmark size="sm" />
+          <p>
+            Entries describe anomalies in published data and figures. An anomaly is not a finding of misconduct.
+            Authors can reply on any case, and replies are published in full.
+          </p>
+        </div>
+        <ul class="foot-links">
+          <li><a href="/cases">Registry</a></li>
+          <li><a href="/sweeps">Sweeps</a></li>
+          <li><a href="/signals">Signals</a></li>
+          <li><a href="/principles">Principles and corrections</a></li>
+          <li><a href="/brand">Design system</a></li>
+        </ul>
+        <ul class="foot-links">
+          <li><a href={newCaseUrl}>Submit a case on GitHub</a></li>
+          <li><a href={SITE.repo}>Source and data</a></li>
+          <li><a href="https://creativecommons.org/licenses/by/4.0/">Content: CC BY 4.0</a></li>
+          <li><a href={`${SITE.repo}/blob/main/LICENSE`}>Code: MIT</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .skip {
+    position: absolute;
+    left: var(--s-4);
+    top: -3rem;
+    z-index: 10;
+    background: var(--ink);
+    color: var(--sheet);
+    padding: var(--s-2) var(--s-3);
+  }
+  .skip:focus {
+    top: var(--s-3);
+  }
+
+  .site-header {
+    border-bottom: var(--rule-strong);
+    background: var(--paper);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-5);
+    min-height: 4.5rem;
+    flex-wrap: wrap;
+    padding-block: var(--s-3);
+  }
+  .home {
+    text-decoration: none;
+  }
+  nav ul {
+    display: flex;
+    align-items: center;
+    gap: var(--s-1) var(--s-5);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex-wrap: wrap;
+  }
+  nav a:not(.btn) {
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 560;
+    padding-block: var(--s-1);
+  }
+  nav a:not(.btn):hover {
+    text-decoration: underline;
+  }
+  nav a[aria-current='page'] {
+    background: linear-gradient(var(--highlighter), var(--highlighter)) no-repeat 0 85% / 100% 0.45em;
+  }
+  .nav-cta {
+    font-size: var(--t-sm);
+    margin-left: var(--s-2);
+  }
+
+  .site-footer {
+    margin-top: var(--s-9);
+    border-top: var(--rule-strong);
+    background: var(--sheet);
+  }
+  .foot {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: var(--s-6);
+    padding-block: var(--s-7);
+    font-size: var(--t-sm);
+  }
+  .foot-brand p {
+    margin-top: var(--s-4);
+    color: var(--ink-2);
+    max-width: 44ch;
+  }
+  .foot-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s-2);
+    align-content: start;
+  }
+  .foot-links a {
+    color: var(--ink);
+  }
+
+  @media (max-width: 52rem) {
+    .foot {
+      grid-template-columns: 1fr 1fr;
+    }
+    .foot-brand {
+      grid-column: 1 / -1;
+    }
+    nav ul {
+      gap: var(--s-2) var(--s-4);
+    }
+    nav li:last-child {
+      flex-basis: 100%;
+    }
+    .nav-cta {
+      margin-left: 0;
+    }
+  }
+</style>

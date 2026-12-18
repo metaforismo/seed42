@@ -1,0 +1,32 @@
+---
+import { SIGNALS, type SignalId } from '../lib/taxonomy';
+interface Props {
+  id: SignalId;
+  link?: boolean;
+}
+const { id, link = true } = Astro.props;
+const s = SIGNALS[id];
+const Tag = link ? 'a' : 'span';
+---
+
+<Tag class="signal" href={link ? `/signals#${id}` : undefined} title={s.explain}>{s.label}</Tag>
+
+<style>
+  .signal {
+    display: inline-block;
+    font-size: var(--t-sm);
+    font-weight: 560;
+    font-stretch: 82%;
+    line-height: 1.2;
+    padding: 0.22em 0.5em;
+    color: var(--ink);
+    background: var(--gutter);
+    border: 1px solid var(--grid-2);
+    border-radius: var(--radius);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  a.signal:hover {
+    border-color: var(--ink);
+  }
+</style>

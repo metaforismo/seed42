@@ -1,0 +1,111 @@
+/**
+ * The two vocabularies of the registry: what kind of anomaly (signal)
+ * and where the case stands (status). Keep labels in sentence case.
+ */
+
+export const SIGNAL_IDS = [
+  'rng-fingerprint',
+  'duplicated-decimals',
+  'duplicated-data',
+  'image-reuse',
+  'paper-mill-text',
+  'impossible-statistics',
+] as const;
+export type SignalId = (typeof SIGNAL_IDS)[number];
+
+export const SIGNALS: Record<SignalId, { label: string; short: string; explain: string; innocent: string }> = {
+  'rng-fingerprint': {
+    label: 'Random-number fingerprint',
+    short: 'RNG',
+    explain:
+      'Reported measurements match, digit for digit, the output of a common random-number generator run with a common seed (NumPy with seed 42, MATLAB defaults and so on), sometimes after simple rescaling.',
+    innocent:
+      'Placeholder values that were never replaced, or a simulation that was not labelled as one.',
+  },
+  'duplicated-decimals': {
+    label: 'Duplicated decimals',
+    short: 'Decimals',
+    explain:
+      'Values from groups that should be independent share the same digits after the decimal point, so their differences come out as whole numbers far more often than chance allows.',
+    innocent: 'A spreadsheet formula that derived one column from another and was mislabelled.',
+  },
+  'duplicated-data': {
+    label: 'Duplicated data',
+    short: 'Data',
+    explain:
+      'A column, series or plot appears more than once under different labels: a different experiment, cohort, treatment or time point.',
+    innocent: 'A shared control group that was not disclosed, or a copy-paste error when assembling figures.',
+  },
+  'image-reuse': {
+    label: 'Image reuse',
+    short: 'Images',
+    explain:
+      'The same micrograph, blot or gel region appears in more than one place, sometimes cropped, rotated, mirrored or recoloured, standing for different conditions.',
+    innocent: 'A representative image reused with a citation that was dropped, or a figure assembly mistake.',
+  },
+  'paper-mill-text': {
+    label: 'Paper-mill text',
+    short: 'Text',
+    explain:
+      'Language, structure or template features that match papers already retracted as products of commercial paper mills.',
+    innocent: 'Text classifiers have false positives: a flag here is a prompt for review, never a finding on its own.',
+  },
+  'impossible-statistics': {
+    label: 'Impossible statistics',
+    short: 'Stats',
+    explain:
+      'Reported means, standard deviations, p-values or sample sizes that cannot all be true at once (GRIM, SPRITE, statcheck-style checks).',
+    innocent: 'Rounding, typos, or an unreported exclusion of participants.',
+  },
+};
+
+export const STATUS_IDS = [
+  'flagged',
+  'reproduced',
+  'responded',
+  'corrected',
+  'retracted',
+  'explained',
+] as const;
+export type StatusId = (typeof STATUS_IDS)[number];
+
+export const STATUSES: Record<StatusId, { label: string; explain: string }> = {
+  flagged: {
+    label: 'Flagged',
+    explain: 'Someone has reported the anomaly publicly. Seed42 has not yet reproduced it.',
+  },
+  reproduced: {
+    label: 'Reproduced',
+    explain: 'A Seed42 editor has reproduced the anomaly from the public data or figures.',
+  },
+  responded: {
+    label: 'Authors responded',
+    explain: 'The authors have replied. Their response is quoted on the case page.',
+  },
+  corrected: {
+    label: 'Corrected',
+    explain: 'The journal has published a correction.',
+  },
+  retracted: {
+    label: 'Retracted',
+    explain: 'The journal has retracted the paper.',
+  },
+  explained: {
+    label: 'Explained',
+    explain: 'There is a credible innocent explanation. The entry stays up so the record is complete.',
+  },
+};
+
+export const SITE = {
+  name: 'Seed42',
+  tagline: 'An open registry of anomalies in published science',
+  repo: 'https://github.com/metaforismo/seed42',
+  url: 'https://seed42.org',
+};
+
+export const newCaseUrl = `${SITE.repo}/issues/new?template=case.yml`;
+export const newLeadUrl = `${SITE.repo}/issues/new?template=lead.yml`;
+export const replyUrl = `${SITE.repo}/issues/new?template=right-of-reply.yml`;
+
+export const fmtDate = (d: Date) =>
+  d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
