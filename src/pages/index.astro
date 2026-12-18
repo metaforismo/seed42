@@ -8,11 +8,13 @@ import SignalSpecimen from '../components/SignalSpecimen.astro';
 import HowToRead from '../components/home/HowToRead.astro';
 import CaseFlow from '../components/home/CaseFlow.astro';
 import RegistryBar from '../components/home/RegistryBar.astro';
-import { SIGNALS, SIGNAL_IDS, SITE, fmtDate, newCaseUrl } from '../lib/taxonomy';
+import { SIGNALS, SIGNAL_IDS, SITE, fmtDate, newCaseUrl, newLeadUrl } from '../lib/taxonomy';
 
 const cases = await getCollection('cases');
 const sweeps = (await getCollection('sweeps')).sort((a, b) => b.data.published.valueOf() - a.data.published.valueOf());
 const leads = await getCollection('leads');
+const openLeads = leads.filter((l) => l.data.status === 'open');
+const promotedLeads = leads.filter((l) => l.data.status === 'promoted');
 const projects = await getCollection('projects');
 const featured = await getEntry('cases', 's42-0001');
 
@@ -36,12 +38,10 @@ const latest = [...cases]
         <a class="btn btn-primary btn-lg" href="/cases">Browse all {cases.length} cases</a>
         {featured && <a class="btn btn-lg" href={`/cases/${featured.id}`}>Read one case</a>}
       </div>
-      <p class="hero-submit">
-        Found something in a paper? <a href="/submit">Submit a finding</a>
-      </p>
+      <p class="hero-submit">Found something in a paper? <a href="/submit">Submit a finding</a></p>
       <p class="hero-safe">
-        <strong>An anomaly is not an accusation.</strong> A match shows what the numbers do, not why. Every case lists a
-        possible innocent explanation, and the authors can reply.
+        <strong>An anomaly is not an accusation.</strong> Every case lists a possible innocent explanation, and the authors can
+        reply.
       </p>
     </div>
     <div class="hero-desk">
@@ -59,21 +59,20 @@ const latest = [...cases]
     <div class="section-head">
       <h2 id="registry">Latest cases</h2>
       <p>
-        The {latest.length} most recently reported of {cases.length}. Each is one paper with one checkable anomaly, and its
-        page has the evidence, the steps to reproduce it, the sources and the status history.
+        The {latest.length} most recent of {cases.length}. Each case page has the evidence, the steps to reproduce it, the
+        sources and the status history.
       </p>
     </div>
     <Ledger cases={latest} />
     <p class="see-all">
       <a class="btn btn-primary" href="/cases">See all {cases.length} cases</a>
-      <span>Filter by signal, status or journal.</span>
     </p>
   </section>
 
   <section class="section wrap" aria-labelledby="signals">
     <div class="section-head">
       <h2 id="signals">Six kinds of anomaly</h2>
-      <p>These six cover almost everything reported so far. Each one also has an innocent explanation, and we always say what it is.</p>
+      <p>Each one has an innocent explanation, and we always say what it is.</p>
     </div>
     <ul class="signals">
       {
@@ -94,8 +93,8 @@ const latest = [...cases]
     <div class="section-head">
       <h2 id="sweeps">Sweeps and leads</h2>
       <p>
-        Sweeps are large automated scans that flag hundreds or thousands of papers at once. We record what each one checked,
-        what it found and where it can go wrong, so its flags can become individual cases.
+        Sweeps are large automated scans that flag many papers at once. We record what each one checked, what it found and
+        where it can go wrong.
       </p>
     </div>
     <ol class="sweeps">
@@ -124,18 +123,45 @@ const latest = [...cases]
     </ol>
     <div class="leads" id="leads">
       <h3>Leads waiting for a paper</h3>
-      <p>Public claims we have seen but cannot yet tie to a specific DOI. If you know the paper, tell us.</p>
-      <ul>
-        {
-          leads.map((l) => (
-            <li>
-              <span class="mono lead-id">{l.id}</span>
-              <span>{l.data.claim}</span>
-              <a href={l.data.sources[0].url}>Source</a>
-            </li>
-          ))
-        }
-      </ul>
+      <p>Public claims we have seen but cannot yet tie to a specific DOI. If you know the paper, <a href={newLeadUrl}>tell us</a>.</p>
+      {
+        openLeads.length ? (
+          <ul>
+            {openLeads.map((l) => (
+              <li>
+                <span class="mono lead-id">{l.id}</span>
+                <span>{l.data.claim}</span>
+                <a href={l.data.sources[0].url}>Source</a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="leads-empty">No open leads right now.</p>
+        )
+      }
+      {
+        promotedLeads.length > 0 && (
+          <>
+            <h4 class="leads-sub">Leads that became cases</h4>
+            <ul>
+              {promotedLeads.map((l) => (
+                <li>
+                  <span class="mono lead-id">{l.id}</span>
+                  <span>{l.data.claim}</span>
+                  <span class="lead-cases">
+                    {(l.data.cases ?? []).map((c, i) => (
+                      <>
+                        {i > 0 && ', '}
+                        <a class="mono" href={`/cases/${c}`}>{c.toUpperCase()}</a>
+                      </>
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      }
     </div>
   </section>
 
@@ -177,10 +203,7 @@ const latest = [...cases]
     <div class="wrap join-in">
       <div>
         <h2 id="join-h">Found something? Add it to the record.</h2>
-        <p>
-          Open a case with the DOI, the figure or table, and the steps to reproduce it. An editor checks it before it is
-          marked as reproduced.
-        </p>
+        <p>Send the DOI, the figure or table, and the steps to reproduce it. An editor checks it before it is marked as reproduced.</p>
         <div class="ctas">
           <a class="btn btn-light" href="/submit">How to submit a finding</a>
           <a class="join-link" href={newCaseUrl}>Open a case on GitHub</a>
@@ -188,9 +211,7 @@ const latest = [...cases]
       </div>
       <div class="join-agents">
         <h3>Building an agent?</h3>
-        <p>
-          The registry is open JSON. Read it, check your own findings against it, and submit new ones in the same format.
-        </p>
+        <p>The registry is open JSON. Read it, and submit new findings in the same format.</p>
         <ul>
           <li><a href="/api/registry.json"><span class="mono">/api/registry.json</span></a></li>
           <li><a href="/llms.txt"><span class="mono">/llms.txt</span></a></li>
@@ -204,25 +225,11 @@ const latest = [...cases]
 <style>
   /* Hero: a sheet of grid paper behind the evidence desk */
   .hero {
-    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     gap: var(--s-8);
     align-items: start;
     padding-block: var(--s-7) var(--s-6);
-  }
-  .hero::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: 0 var(--pad) 0;
-    background-image:
-      linear-gradient(to right, rgb(211 220 231 / 0.55) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(211 220 231 / 0.55) 1px, transparent 1px);
-    background-size: 3rem 3rem;
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 92%);
-    mask-image: linear-gradient(to bottom, #000 0%, transparent 92%);
-    pointer-events: none;
   }
   .hero > * {
     min-width: 0;
@@ -234,11 +241,7 @@ const latest = [...cases]
     padding-top: 2rem; /* room for the pen note above the slips */
   }
   .hero-kicker {
-    display: inline-block;
-    margin-bottom: var(--s-5);
-    padding: 0.25em 0.7em;
-    background: var(--sheet);
-    border: var(--rule-strong);
+    margin-bottom: var(--s-4);
     color: var(--ink-2);
   }
   .display {
@@ -265,7 +268,7 @@ const latest = [...cases]
     gap: var(--s-3) var(--s-4);
   }
   .hero-submit {
-    margin: var(--s-3) 0 var(--s-5);
+    margin: var(--s-3) 0 var(--s-4);
     font-size: var(--t-base);
   }
   .hero-submit a {
@@ -274,9 +277,6 @@ const latest = [...cases]
   .hero-safe {
     max-width: 31rem;
     margin: 0;
-    padding: var(--s-3) var(--s-4);
-    border-left: 3px solid var(--ballpoint);
-    background: var(--sheet);
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
@@ -285,18 +285,24 @@ const latest = [...cases]
   }
 
   .see-all {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-3) var(--s-4);
     margin: var(--s-5) 0 0;
-    color: var(--ink-2);
-    font-size: var(--t-sm);
   }
 
   .leads {
     margin-top: var(--s-7);
     max-width: 52rem;
+  }
+  .leads-sub {
+    font-size: var(--t-sm);
+    font-weight: 650;
+    margin: var(--s-5) 0 var(--s-2);
+    color: var(--ink-2);
+  }
+  .leads-empty {
+    font-style: italic;
+  }
+  .lead-cases {
+    white-space: nowrap;
   }
   .leads h3 {
     margin-bottom: var(--s-2);

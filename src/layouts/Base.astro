@@ -35,11 +35,11 @@ const explore = [
   { href: '/submit', label: 'Submit a finding' },
 ];
 const developers = [
-  { href: '/agents', label: 'For agents', note: 'how to read and submit' },
-  { href: '/api/registry.json', label: 'Registry JSON', note: '/api/registry.json' },
-  { href: '/api/cases.json', label: 'Cases JSON', note: '/api/cases.json' },
-  { href: '/llms.txt', label: 'llms.txt', note: '/llms.txt' },
-  { href: '/api/submission.schema.json', label: 'Submission schema', note: 'JSON Schema' },
+  { href: '/api/registry.json', label: '/api/registry.json', mono: true },
+  { href: '/api/cases.json', label: '/api/cases.json', mono: true },
+  { href: '/llms.txt', label: '/llms.txt', mono: true },
+  { href: '/api/submission.schema.json', label: '/api/submission.schema.json', mono: true },
+  { href: '/agents', label: 'Guide for agents', mono: false },
 ];
 ---
 
@@ -54,6 +54,7 @@ const developers = [
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate" type="application/json" title="Seed42 registry" href="/api/registry.json" />
     <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />
+    <link rel="alternate" type="application/rss+xml" title="Seed42 registry updates" href="/feed.xml" />
     <meta name="theme-color" content="#f2f4f3" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE.name} />
@@ -108,8 +109,8 @@ const developers = [
           <Wordmark size="md" />
           <p class="foot-tag">{SITE.tagline}.</p>
           <p class="foot-note">
-            <strong>An anomaly is not an accusation.</strong> Entries describe numbers and figures in published papers,
-            not anyone’s intent. Authors can reply on any case, and replies are published in full.
+            <strong>An anomaly is not an accusation.</strong> Authors can reply on any case, and replies are published in
+            full.
           </p>
         </div>
         <nav class="foot-col" aria-label="Explore">
@@ -121,14 +122,7 @@ const developers = [
         <nav class="foot-col" aria-label="For agents and developers">
           <h2>API and agents</h2>
           <ul>
-            {
-              developers.map((l) => (
-                <li>
-                  <a href={l.href}>{l.label}</a>
-                  <span class="foot-note-inline mono">{l.note}</span>
-                </li>
-              ))
-            }
+            {developers.map((l) => <li><a href={l.href} class:list={{ mono: l.mono }}>{l.label}</a></li>)}
           </ul>
         </nav>
         <nav class="foot-col" aria-label="Project">
@@ -342,13 +336,10 @@ const developers = [
     color: var(--ink);
     padding-block: 0.3rem;
   }
-  .foot-note-inline {
-    margin-top: -0.2rem;
-    padding-bottom: 0.25rem;
+  .foot-col a.mono {
     font-size: var(--t-xs);
-    color: var(--ink-2);
+    overflow-wrap: anywhere;
   }
-
   @media (max-width: 64rem) {
     .foot {
       grid-template-columns: 1fr 1fr;

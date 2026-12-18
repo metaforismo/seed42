@@ -24,10 +24,10 @@ const lastUpdate = new Date(
 );
 const stats = [
   { label: 'Cases', value: String(cases.length), href: '/cases' },
-  { label: 'Flagged, not yet reproduced', value: String(count('flagged')), href: '/cases?status=flagged' },
-  { label: 'Retracted by the journal', value: String(count('retracted')), href: '/cases?status=retracted' },
+  { label: 'Flagged', value: String(count('flagged')), href: '/cases?status=flagged' },
+  { label: 'Retracted', value: String(count('retracted')), href: '/cases?status=retracted' },
   { label: 'Sweeps', value: String(sweeps.length), href: '/sweeps' },
-  { label: 'Leads', value: String(leads.length), href: '#leads' },
+  { label: 'Open leads', value: String(leads.filter((l) => l.data.status === 'open').length), href: '#leads' },
 ];
 ---
 
@@ -47,17 +47,13 @@ const stats = [
       <dt>Last updated</dt>
       <dd><time datetime={lastUpdate.toISOString().slice(0, 10)}>{fmtDate(lastUpdate)}</time></dd>
     </div>
-    <div class="rb-cell rb-agents">
-      <dt>For agents</dt>
-      <dd><a href="/agents">JSON API, llms.txt and how to submit</a></dd>
-    </div>
   </dl>
 </div>
 
 <style>
   .registry-bar {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.25fr) minmax(0, 1.5fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.4fr);
     margin: 0;
     background: var(--sheet);
     border: var(--rule-strong);
@@ -99,19 +95,13 @@ const stats = [
     text-decoration-thickness: 2px;
     text-decoration-color: var(--ballpoint);
   }
-  .rb-date dd,
-  .rb-agents dd {
+  .rb-date dd {
     font-family: var(--font-sans);
     font-size: var(--t-base);
     font-weight: 600;
     letter-spacing: 0;
     line-height: 1.3;
     padding-block: 0.3rem 0.1rem;
-  }
-  .rb-agents dd a {
-    color: var(--ballpoint);
-    text-decoration: underline;
-    text-underline-offset: 0.18em;
   }
 
   @media (max-width: 64rem) {
@@ -124,9 +114,7 @@ const stats = [
     .rb-cell:nth-child(3n) {
       border-right: 0;
     }
-    .rb-agents {
-      grid-column: 1 / -1;
-      border-right: 0;
+    .rb-cell:nth-child(n + 4) {
       border-bottom: 0;
     }
   }
@@ -140,8 +128,11 @@ const stats = [
     .rb-cell:nth-child(2n) {
       border-right: 0;
     }
-    .rb-date {
+    .rb-cell:nth-child(n + 4) {
       border-bottom: var(--rule);
+    }
+    .rb-cell:nth-child(n + 5) {
+      border-bottom: 0;
     }
     dd {
       font-size: 1.75rem;

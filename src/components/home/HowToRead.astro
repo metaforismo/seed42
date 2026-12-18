@@ -21,8 +21,7 @@ const nf = new Intl.NumberFormat('en-GB');
 
 <section class="how wrap" aria-labelledby="how-h">
   <div class="how-head">
-    <p class="kicker">How to read the evidence above</p>
-    <h2 id="how-h">Three things to notice</h2>
+    <h2 id="how-h">How to read this table</h2>
   </div>
 
   <ol class="steps">
@@ -32,9 +31,8 @@ const nf = new Intl.NumberFormat('en-GB');
         <h3>Two separate experiments</h3>
       </div>
       <p>
-        The paper’s figure legends describe two different experiments: infection in normal (WT) mice in Fig. 7a, and
-        DSS-induced colitis in <i>Il22</i><sup>−/−</sup> mice in Supplementary Fig. 14a. Their body weights should be
-        independent of each other.
+        The figure legends describe two different experiments: infection in WT mice (Fig. 7a) and DSS colitis in{' '}
+        <i>Il22</i><sup>−/−</sup> mice (Supp. Fig. 14a). Their weights should be independent.
       </p>
       <p class="demo demo--tags" aria-hidden="true">
         <span>Fig. 7a <em>infection, WT</em></span>
@@ -46,12 +44,11 @@ const nf = new Intl.NumberFormat('en-GB');
     <li class="step">
       <div class="step-top">
         <span class="pin pin--lg" aria-hidden="true">2</span>
-        <h3>The same digits after the point</h3>
+        <h3>Same digits after the point</h3>
       </div>
       <p>
-        We lined up the two sheets of the paper’s own Source Data file, mouse by mouse and day by day. In{' '}
-        <strong>{same} of {total}</strong> pairs the digits after the decimal point are identical (highlighted), far more
-        often than chance allows.
+        Lined up from the paper’s own Source Data file, <strong>{same} of {total}</strong> pairs share the digits after the
+        decimal point (highlighted). Chance rarely does that.
       </p>
       <p class="demo demo--pair mono" aria-hidden="true">
         <span>{intPart(first.a)}<mark>{dec(first.a)}</mark></span>
@@ -65,9 +62,8 @@ const nf = new Intl.NumberFormat('en-GB');
         <h3>The gap is a whole number</h3>
       </div>
       <p>
-        Subtract one column from the other and the gap is exactly a whole number: <strong>{identical}</strong> values are
-        identical and <strong>{offset}</strong> are offset by a whole number. Only {total - same} of the {total} pairs differ in
-        their decimals as well.
+        Subtract one column from the other and the gap is a whole number: <strong>{identical}</strong> values are identical,{' '}
+        <strong>{offset}</strong> are offset by a whole number.
       </p>
       <p class="demo demo--sub mono" aria-hidden="true">
         <span>{first.a}</span> <span class="op">−</span> <span>{first.b}</span> <span class="op">=</span>
@@ -80,7 +76,7 @@ const nf = new Intl.NumberFormat('en-GB');
     <div class="why-card">
       <h3>Why it matters</h3>
       <p>
-        Other researchers cite and build on published figures.{' '}
+        Researchers cite and build on published figures.{' '}
         {
           citations && (
             <>
@@ -88,16 +84,14 @@ const nf = new Intl.NumberFormat('en-GB');
             </>
           )
         }
-        If two datasets that should be independent share digits, readers need to see it and be able to check it. A case gives
-        them one page to do that.
+        When data that should be independent match, readers need one page where they can check it.
       </p>
     </div>
     <div class="why-card why-card--safe">
       <h3>A match is not an accusation</h3>
       <p>
-        Seed42 reports what the numbers do, not why. A possible innocent explanation for this pattern: {innocentLower} Authors
-        can reply on the case page, and the reply is published in full. We name papers, not people.
-        <a href="/principles">How we handle replies and corrections</a>
+        Seed42 reports what the numbers do, not why. One possible innocent explanation: {innocentLower} Authors can reply,
+        and replies are published in full. <a href="/principles">How we handle replies</a>
       </p>
     </div>
   </div>
@@ -110,10 +104,7 @@ const nf = new Intl.NumberFormat('en-GB');
   .how-head {
     margin-bottom: var(--s-5);
   }
-  .how-head .kicker {
-    margin-bottom: var(--s-2);
-  }
-  .how-head h2 {
+    .how-head h2 {
     font-size: var(--t-xl);
   }
 
