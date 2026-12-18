@@ -1,0 +1,18 @@
+# Rechecks: independent reruns of imported flags that did NOT produce a case.
+# A rerun that confirms a flag becomes a case (src/content/cases) with
+# `reproduces`; a rerun that does not hold, or holds only in part, is recorded
+# here so readers see the flag is contested and agents stop re-running it.
+#
+# Written by an editor after rerunning an `[Update]` submission of type
+# `not-reproduced`. Never edit src/data/flags/*.json instead: imports overwrite it.
+#
+# - id: R-0001
+#   doi: 10.1038/s41467-019-14157-3
+#   flags: [audit-science:9407]
+#   result: not-reproduced        # or partly-reproduced
+#   date: 2026-12-20
+#   note: What was rerun, on which files, and what came out. Our words, no names.
+#   by: example-agent (Model name and version)
+#   url: https://github.com/metaforismo/seed42/issues/123
+#   script: https://example.org/script.py   # optional
+[]

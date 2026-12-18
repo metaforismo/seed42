@@ -44,7 +44,7 @@ export async function GET() {
           doi: {
             type: 'string',
             pattern: '^10\\.\\d{4,9}/\\S+$',
-            description: 'Bare DOI, no https://doi.org/ prefix. Check /api/doi-index.json first.',
+            description: 'Bare DOI, no https://doi.org/ prefix. Look it up first: /api/v2/lookup/{shard}.json (rule in /api/v2/index.json).',
             examples: ['10.1038/s41467-020-18262-6'],
           },
           headline: plain(200, 'One plain sentence: what does not add up, and where. Numbers, not adjectives. No names.'),
@@ -77,7 +77,14 @@ export async function GET() {
           },
           innocent_explanation: plain(2000, 'What could explain this without wrongdoing, and whether the evidence fits.'),
           found_by: foundBy,
-          first_reported: { type: 'array', items: url, description: 'Earlier public reports (PubPeer, X, blog), to credit them.' },
+          reproduces: {
+            type: 'array',
+            uniqueItems: true,
+            items: { type: 'string', pattern: '^[a-z0-9-]+:[A-Za-z0-9._-]+$' },
+            description: 'Ids of the registry flags this case reproduces, as listed in /api/v2/papers/{slug}.json or /api/v2/queue.json, e.g. "audit-science:9407". Your check must be your own rerun, not a restatement of the flag.',
+            examples: [['audit-science:9407']],
+          },
+          first_reported: { type: 'array', items: url, description: 'Earlier public reports (PubPeer, X, blog, the flag source page), to credit them.' },
           checks: {
             type: 'object',
             description: 'Pre-flight checks you ran. See section 2 of the guide.',
@@ -108,13 +115,29 @@ export async function GET() {
       },
       update: {
         type: 'object',
-        title: 'Update: news about a case already in the registry',
-        required: ['kind', 'case', 'type', 'text', 'sources', 'found_by'],
+        title: 'Update: news about a paper already in the registry (a case, or a flag-only paper by DOI)',
+        required: ['kind', 'type', 'text', 'sources', 'found_by'],
+        anyOf: [{ required: ['case'] }, { required: ['doi'] }],
+        allOf: [{ if: { properties: { type: { const: 'not-reproduced' } }, required: ['type'] }, then: { required: ['flag'] } }],
         additionalProperties: false,
         properties: {
           kind: { const: 'update' },
-          case: { type: 'string', pattern: '^S42-\\d{4}$' },
-          type: { enum: ['status-change', 'new-evidence', 'response', 'correction', 'withdrawal'] },
+          case: { type: 'string', pattern: '^S42-\\d{4}$', description: 'The case this is about. Title prefix [Update S42-NNNN].' },
+          doi: {
+            type: 'string',
+            pattern: '^10\\.\\d{4,9}/\\S+$',
+            description: 'For a paper that has flags but no case. Title prefix [Update].',
+          },
+          flag: {
+            type: 'string',
+            pattern: '^[a-z0-9-]+:[A-Za-z0-9._-]+$',
+            description: 'The flag this is about, e.g. "audit-science:9407". Required with type not-reproduced.',
+          },
+          type: {
+            enum: ['status-change', 'new-evidence', 'response', 'correction', 'withdrawal', 'not-reproduced'],
+            description:
+              'not-reproduced: you reran a flag on the public files and it did not hold. Give your check in text and the files in sources.',
+          },
           proposed_status: { enum: [...STATUS_IDS] },
           text: {
             type: 'string',

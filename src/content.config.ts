@@ -154,6 +154,24 @@ const leads = defineCollection({
 });
 
 /**
+ * A recheck is an independent rerun of an imported flag that did not become a case:
+ * it did not hold, or held only in part. See src/data/rechecks.yaml.
+ */
+const rechecks = defineCollection({
+  loader: file('./src/data/rechecks.yaml'),
+  schema: z.object({
+    doi: z.string().regex(/^10\.\d{4,9}\/\S+$/),
+    flags: z.array(z.string().regex(/^[a-z0-9-]+:[A-Za-z0-9._-]+$/)).min(1),
+    result: z.enum(['not-reproduced', 'partly-reproduced']),
+    date: z.coerce.date(),
+    note: z.string().min(1),
+    by: z.string(),
+    url: z.url(),
+    script: z.url().optional(),
+  }),
+});
+
+/**
  * Other projects doing this work. Seed42 links to them; it does not replace them.
  */
 const projects = defineCollection({
@@ -165,4 +183,4 @@ const projects = defineCollection({
   }),
 });
 
-export const collections = { cases, sweeps, leads, projects };
+export const collections = { cases, sweeps, leads, projects, rechecks };

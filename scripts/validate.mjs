@@ -7,7 +7,8 @@
  *
  * Errors fail the run (exit 1). Warnings are printed and do not.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 
 const dist = resolve(process.argv[2] ?? 'dist');
@@ -102,7 +103,74 @@ for (const s of sweeps) {
 const index = read('api/doi-index.json');
 for (const [doi, c] of dois) if (index[doi]?.case !== c) err('doi-index', `${doi} should map to ${c}`);
 
+// --- Paper index (API v2) ---------------------------------------------------
+// The v2 files are derived from the same sources; these checks catch a broken
+// merge, a missing shard or a slug collision before the public sees it.
+const v2 = read('api/v2/index.json');
+const search = read('api/v2/search.json');
+const lines = readFileSync(resolve(dist, 'api/v2/papers.jsonl'), 'utf8').trim().split('\n');
+const papers = lines.map((l, i) => {
+  try {
+    return JSON.parse(l);
+  } catch {
+    err('papers.jsonl', `line ${i + 1} is not JSON`);
+    return null;
+  }
+}).filter(Boolean);
+
+const n = v2.counts.papers;
+if (search.rows.length !== n) err('v2', `search.json has ${search.rows.length} rows, index says ${n} papers`);
+if (papers.length !== n) err('v2', `papers.jsonl has ${papers.length} lines, index says ${n} papers`);
+
+let inShards = 0;
+const shardOf = (d) => createHash('sha256').update(d).digest('hex').slice(0, 2);
+for (let i = 0; i < 256; i++) {
+  const shard = i.toString(16).padStart(2, '0');
+  const file = `api/v2/lookup/${shard}.json`;
+  if (!existsSync(resolve(dist, file))) {
+    err('v2', `missing ${file}`);
+    continue;
+  }
+  for (const doi of Object.keys(read(file).papers)) {
+    inShards++;
+    if (shardOf(doi) !== shard) err(file, `${doi} belongs in shard ${shardOf(doi)}`);
+  }
+}
+if (inShards !== n) err('v2', `lookup shards hold ${inShards} DOIs, index says ${n}`);
+
+const slugs = new Set();
+const flagIds = new Set();
+let untitled = 0;
+let gone = 0;
+for (const p of papers) {
+  const w = `paper ${p.doi}`;
+  if (!/^10\.\d{4,9}\/\S+$/.test(p.doi)) err(w, 'malformed DOI');
+  if (p.doi !== normDoi(p.doi)) err(w, 'DOI is not normalised');
+  if (slugs.has(p.slug)) err(w, `duplicate slug ${p.slug}`);
+  slugs.add(p.slug);
+  if (!/^[a-z0-9._-]+$/.test(p.slug)) err(w, `unsafe slug ${p.slug}`);
+  if (!existsSync(resolve(dist, `api/v2/papers/${p.slug}.json`))) err(w, 'per-paper JSON missing');
+  if (!existsSync(resolve(dist, `papers/${p.slug}/index.html`)) && existsSync(resolve(dist, 'papers'))) err(w, 'paper page missing');
+  if (p.title === p.doi) untitled++;
+  if (!p.reports.length) err(w, 'no reports');
+  for (const r of p.reports) {
+    if (r.kind === 'flag') {
+      if (!r.headline_is_quote) err(w, `flag ${r.id} headline must be marked as a quote`);
+      if (flagIds.has(r.id)) err(w, `flag ${r.id} appears on two papers`);
+      flagIds.add(r.id);
+      if (r.gone) gone++;
+    } else {
+      checkWords(`${w} ${r.id}`, r.headline);
+    }
+    urls(w, [r.url, r.pubpeer]);
+  }
+  if (p.case && dois.get(p.doi) !== p.case.id) err(w, `case ${p.case.id} does not match the v1 index`);
+}
+for (const [doi, c] of dois) if (!papers.some((p) => p.doi === doi && p.case?.id === c)) err('v2', `${c} (${doi}) missing from the paper index`);
+if (untitled) warn('v2', `${untitled} paper(s) have no title from any source; pages show the DOI`);
+if (gone) warn('v2', `${gone} flag(s) are no longer listed by their source`);
+
 for (const w of warnings) console.warn(`warn  ${w}`);
 for (const e of errors) console.error(`error ${e}`);
-console.log(`\n${cases.length} cases, ${leads.length} leads, ${sweeps.length} sweeps: ${errors.length} errors, ${warnings.length} warnings`);
+console.log(`\n${cases.length} cases, ${leads.length} leads, ${sweeps.length} sweeps, ${papers.length} papers, ${flagIds.size} flags: ${errors.length} errors, ${warnings.length} warnings`);
 process.exit(errors.length ? 1 : 0);

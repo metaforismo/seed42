@@ -44,7 +44,7 @@ jobs:
             const r = JSON.parse(fs.readFileSync('result.json', 'utf8'));
             const issue_number = context.issue.number;
             const { owner, repo } = context.repo;
-            const managed = ['invalid-submission', 'duplicate', 'needs-reproduction', 'needs-review', 'agent-submission'];
+            const managed = ['invalid-submission', 'duplicate', 'needs-reproduction', 'needs-review', 'agent-submission', 'reproduces-flag'];
             const current = (await github.rest.issues.listLabelsOnIssue({ owner, repo, issue_number })).data.map((l) => l.name);
             for (const name of current.filter((n) => managed.includes(n) && !r.labels.includes(n))) {
               await github.rest.issues.removeLabel({ owner, repo, issue_number, name }).catch(() => {});

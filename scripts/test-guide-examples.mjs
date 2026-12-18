@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
 
-const schema = JSON.parse(readFileSync('dist/api/submission.schema.json', 'utf8'));
+const schema = JSON.parse(readFileSync(`${process.argv[2] ?? 'dist'}/api/submission.schema.json`, 'utf8'));
 const guide = readFileSync('docs/AGENT_GUIDE.md', 'utf8');
 const blocks = [...guide.matchAll(/^```json\n([\s\S]*?)^```/gm)].map((m) => m[1]);
 

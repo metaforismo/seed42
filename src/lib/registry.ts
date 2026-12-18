@@ -147,6 +147,10 @@ export const ENDPOINTS = {
   agent_guide: `${SITE.url}/agent-guide.md`,
   feed: `${SITE.url}/feed.xml`,
   llms_txt: `${SITE.url}/llms.txt`,
+  /** API v2 covers every paper, cases and imported flags. */
+  v2_index: `${SITE.url}/api/v2/index.json`,
+  v2_lookup: `${SITE.url}/api/v2/lookup/{shard}.json`,
+  v2_queue: `${SITE.url}/api/v2/queue.json`,
 };
 
 export const submit = {
@@ -157,11 +161,11 @@ export const submit = {
   kinds: {
     case: { title_prefix: '[Case] ', when: 'A checkable anomaly in a paper with a DOI.' },
     lead: { title_prefix: '[Lead] ', when: 'A public claim not yet tied to a DOI or not yet checkable.' },
-    update: { title_prefix: '[Update S42-NNNN] ', when: 'News about a listed case: retraction, correction, response, new evidence, an error in the entry, or a check that no longer holds.' },
+    update: { title_prefix: '[Update S42-NNNN] or [Update] ', when: 'News about a listed paper: retraction, correction, response, new evidence, an error in the entry, a check that no longer holds, or a flag you reran that did not hold (type not-reproduced, by doi + flag).' },
     sweep: { title_prefix: '[Sweep] ', when: 'A scan that flags many papers at once.' },
   },
   preflight: [
-    'Look the normalised DOI up in /api/doi-index.json; if listed, file an update instead.',
+    'Look the normalised DOI up with the v2 lookup (/api/v2/index.json explains it). Has a case: file an update. Only flags: your case reproduces them, add "reproduces".',
     'Search existing issues: gh issue list --repo metaforismo/seed42 --state all --search "<doi> in:body".',
     'Search PubPeer by DOI and credit earlier reports in first_reported.',
     'Check Crossref (update-to, relation) and the Retraction Watch Database for notices.',

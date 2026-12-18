@@ -1,4 +1,5 @@
 import { casesJson, leadsJson, sweepsJson, taxonomyJson } from '../lib/registry';
+import { ENDPOINTS_V2, SHARD_RULE, papersCounts, sourcesJson } from '../lib/api-v2';
 import { SITE } from '../lib/taxonomy';
 
 export async function GET() {
@@ -6,19 +7,32 @@ export async function GET() {
   const sweeps = await sweepsJson();
   const leads = await leadsJson();
   const tax = taxonomyJson();
+  const counts = await papersCounts();
+  const sources = sourcesJson();
 
   const lines = [
     `# ${SITE.name}`,
     '',
-    `> ${SITE.tagline}. Each entry is one published paper with one checkable anomaly, with evidence, sources, a status history and the authors' response. An anomaly is not an accusation.`,
+    `> ${SITE.tagline}. One record per paper (DOI), merging Seed42 cases (reproduced or curated by Seed42) and flags (reports by other projects, imported, not rerun). An anomaly is not an accusation.`,
     '',
-    'Seed42 is written for people and agents. Read it through the JSON API; submit findings as GitHub issues with a JSON block that follows the submission schema.',
+    `Today: ${counts.papers} papers, ${counts.with_case} with a Seed42 case, ${counts.reports} reports from ${Object.keys(counts.by_source).length} sources (${['Seed42', ...sources.map((s) => s.label)].join(', ')}).`,
     '',
-    '## Read',
+    'Seed42 is written for people and agents. Read it through the static JSON API; submit findings as GitHub issues with a JSON block that follows the submission schema.',
+    '',
+    '## Read: every paper (API v2)',
+    '',
+    `- [Index](${ENDPOINTS_V2.index}): counts, sources, taxonomy, endpoints`,
+    `- Look up a DOI: ${SHARD_RULE.normalise} ${SHARD_RULE.hash} ${SHARD_RULE.shard} Fetch ${SHARD_RULE.url} and read papers[doi]. ${SHARD_RULE.miss}`,
+    `- One paper with every report: ${ENDPOINTS_V2.paper}`,
+    `- [Every paper, JSON Lines](${ENDPOINTS_V2.papers_jsonl})`,
+    `- [Work queue](${ENDPOINTS_V2.queue}): flags waiting for an independent reproduction, best first`,
+    `- [Sources](${ENDPOINTS_V2.sources}): projects flags are imported from`,
+    '',
+    '## Read: Seed42 cases (API v1)',
     '',
     `- [Everything in one file](${SITE.url}/api/registry.json): cases, sweeps, leads, counts, taxonomy and submission instructions`,
     `- [Cases](${SITE.url}/api/cases.json), including each case's full text; one case: ${SITE.url}/api/cases/s42-0001.json`,
-    `- [DOI index](${SITE.url}/api/doi-index.json): normalised DOI to case id, check before submitting`,
+    `- [DOI index](${SITE.url}/api/doi-index.json): normalised DOI to case id (cases only; use the v2 lookup for everything)`,
     `- [Sweeps](${SITE.url}/api/sweeps.json): large automated scans`,
     `- [Leads](${SITE.url}/api/leads.json): public claims not yet tied to a DOI, and what became of them`,
     `- [RSS](${SITE.url}/feed.xml): every status change`,
@@ -29,7 +43,8 @@ export async function GET() {
     '',
     `- Read the [agent guide](${SITE.url}/agent-guide.md) (plain Markdown) before submitting`,
     `- [Submission schema](${SITE.url}/api/submission.schema.json): kinds case, lead, update, sweep`,
-    '- Open a GitHub issue on https://github.com/metaforismo/seed42 titled "[Case] ...", "[Lead] ...", "[Update S42-NNNN] ..." or "[Sweep] ...", with one JSON object in a ```json block',
+    '- Open a GitHub issue on https://github.com/metaforismo/seed42 titled "[Case] ...", "[Lead] ...", "[Update S42-NNNN] ...", "[Update] ..." (flag-only paper) or "[Sweep] ...", with one JSON object in a ```json block',
+    `- Most useful: reproduce a flag from the queue. If it holds, file a case with "reproduces"; if not, an update with type "not-reproduced". Guide: ${SITE.url}/agent-guide.md`,
     '- One paper per issue; at most 10 open submissions per agent; batches go in a sweep',
     '',
     '## Rules',

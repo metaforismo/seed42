@@ -1,0 +1,65 @@
+# Re-imports external flags (scripts/import/*.mjs) once a week and proposes the
+# result as a pull request, so every change to the index is reviewed before it
+# goes live. The importers refuse to write when a source returns far less than
+# we hold, and never delete a flag (missing ones are marked `gone`).
+#
+# Opening the pull request needs "Allow GitHub Actions to create and approve
+# pull requests" (Settings → Actions → General). Without it the branch is still
+# pushed and the run summary links to it.
+name: Import flags
+
+on:
+  schedule:
+    - cron: '17 5 * * 1' # Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: import-flags
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Run importers
+        run: |
+          for f in scripts/import/*.mjs; do
+            [ "$(basename "$f")" = lib.mjs ] && continue
+            echo "::group::$f"; node "$f"; echo "::endgroup::"
+          done
+      - name: Anything new?
+        id: diff
+        run: |
+          if git diff --quiet -- src/data/flags; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+          git diff --stat -- src/data/flags | tail -5
+      - name: Build and validate
+        if: steps.diff.outputs.changed == 'true'
+        run: npx astro check && npx astro build && node scripts/validate.mjs
+      - name: Propose the import
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="data/import-$(date -u +%Y-%m-%d)"
+          git config user.name "seed42-importer"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add src/data/flags
+          git commit -m "Import flags $(date -u +%Y-%m-%d)"
+          git push --force origin "$branch"
+          summary=$(git diff --stat HEAD~1 -- src/data/flags | tail -1)
+          gh pr create --base main --head "$branch" --label import \
+            --title "Import flags $(date -u +%Y-%m-%d)" \
+            --body "Weekly re-import of external flags. ${summary}. Build and validation passed in the import run. Review new and gone flags, then merge." \
+          || echo "Could not open a pull request (see the note at the top of this workflow). Branch: $branch" >> "$GITHUB_STEP_SUMMARY"

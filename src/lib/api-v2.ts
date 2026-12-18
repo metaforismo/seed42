@@ -87,6 +87,8 @@ export function paperJson(p: Paper) {
       source_severity: r.severity ?? null,
       pubpeer: r.pubpeer ?? null,
       gone: r.gone ?? null,
+      result: r.result ?? null,
+      flags: r.flags ?? null,
     })),
     page: abs(p.path),
   };
@@ -126,7 +128,7 @@ export async function papersCounts() {
 export async function queue(limit = 500) {
   const papers = await getPapers();
   return papers
-    .filter((p) => !p.case && !p.notices.retracted && p.status === 'flagged')
+    .filter((p) => !p.case && !p.notices.retracted && p.status === 'flagged' && !p.reports.some((r) => r.kind === 'recheck'))
     .sort((a, b) => (a.impact === b.impact ? 0 : a.impact === 'changes-outcome' ? -1 : b.impact === 'changes-outcome' ? 1 : 0) || (b.citations ?? 0) - (a.citations ?? 0))
     .slice(0, limit)
     .map((p) => ({

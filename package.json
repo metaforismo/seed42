@@ -13,7 +13,9 @@
     "validate": "node scripts/validate.mjs",
     "verify": "astro check && astro build && node scripts/validate.mjs && node scripts/test-guide-examples.mjs",
     "test:guide": "node scripts/test-guide-examples.mjs",
-    "citations": "node scripts/refresh-citations.mjs"
+    "citations": "node scripts/refresh-citations.mjs",
+    "import": "node scripts/import/audit-science.mjs",
+    "import:dry": "node scripts/import/audit-science.mjs --dry-run"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

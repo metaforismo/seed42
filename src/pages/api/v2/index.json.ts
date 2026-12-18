@@ -18,6 +18,7 @@ export async function GET() {
       kinds: {
         case: 'A Seed42 case: reproduced or curated by Seed42. Its headline is ours.',
         flag: 'A report by another project, not rerun by Seed42. Its headline is the source’s, verbatim.',
+        recheck: 'An independent rerun of a flag that did not hold, or held only in part. Its text is Seed42’s.',
       },
       v1: V1,
       agent_guide: `${SITE.url}/agent-guide.md`,

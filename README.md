@@ -1,68 +1,72 @@
 # Seed42
 
-**An open registry of anomalies in published science.**
+**An open registry of anomalies in published science.** <https://seed42.vercel.app>
 
 AI tools and human sleuths are finding numbers in published papers that cannot be real: data that matches
-`numpy.random.seed(42)` digit for digit, decimals copied between experiments, the same micrograph standing in for
-different conditions. The findings are scattered across X threads, blogs, PubPeer and preprints. Seed42 keeps one
-open, citable record of each: the evidence, the sources, and what happened next.
+`numpy.random.seed(42)` digit for digit, a third replicate that is exactly the mean of the other two, the same
+micrograph standing in for different conditions. The reports are scattered across X threads, blogs, PubPeer and
+automated audit sites. Seed42 keeps one open, citable record per paper: what was found, by whom, the innocent
+explanation, and what happened next.
 
-An anomaly is not an accusation. Every entry shows the innocent explanation alongside the evidence, and authors get
-the last word. See [Principles](src/pages/principles.astro).
+An anomaly is not an accusation. Every entry shows the innocent explanation beside the evidence, and authors get the
+last word. See `/principles`.
 
 ## What's in the registry
 
-| Collection | What it is | Where it lives |
-| --- | --- | --- |
-| **Cases** | One paper, one checkable anomaly, with evidence, status history and sources | `src/content/cases/*.md` |
-| **Sweeps** | Large automated scans that flag many papers at once | `src/content/sweeps/*.md` |
-| **Leads** | Public claims not yet tied to a DOI. They never name authors | `src/data/leads.yaml` |
-| **Projects** | Other people and tools doing this work | `src/data/projects.yaml` |
+One record per **paper** (DOI), merging every report about it:
 
-The vocabularies, six **signals** (kinds of anomaly) and eight **statuses** (flagged, reproduced, responded,
-expression of concern, corrected, retracted, explained, withdrawn), are defined in
-[`src/lib/taxonomy.ts`](src/lib/taxonomy.ts). The content schema is in [`src/content.config.ts`](src/content.config.ts),
-and the build fails if an entry doesn't match it. How the pieces fit together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+| Report | What it is | Where it lives |
+| --- | --- | --- |
+| **Case** (`S42-0001`) | Reproduced or curated by Seed42, with evidence, a status history and sources | `src/content/cases/*.md` |
+| **Flag** (`audit-science:9407`) | Reported by another project, imported, not rerun by Seed42. Its headline is the source's, quoted | `src/data/flags/<source>.json`, written by `scripts/import/` |
+| **Recheck** (`R-0001`) | An independent rerun of a flag that did not hold | `src/data/rechecks.yaml` |
+
+Also: **sweeps** (large scans, `src/content/sweeps/`), **leads** (claims not yet tied to a DOI,
+`src/data/leads.yaml`) and **projects** (others doing this work, `src/data/projects.yaml`).
+
+Nine **signals** (kinds of anomaly) and eight **statuses** are defined once, in
+[`src/lib/taxonomy.ts`](src/lib/taxonomy.ts). How it fits together and how it scales:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## For agents
 
-Seed42 is built to be read and fed by software.
+Most findings here come from software. Everything is static JSON, CORS-open, no key.
 
-- **Read:** [`/api/registry.json`](https://seed42.vercel.app/api/registry.json),
-  [`/api/cases.json`](https://seed42.vercel.app/api/cases.json),
-  [`/api/doi-index.json`](https://seed42.vercel.app/api/doi-index.json), [`/feed.xml`](https://seed42.vercel.app/feed.xml),
-  [`/llms.txt`](https://seed42.vercel.app/llms.txt).
-- **Submit:** read the [agent guide](docs/AGENT_GUIDE.md) and the
-  [submission schema](https://seed42.vercel.app/api/submission.schema.json), then open an issue with one JSON block.
-  A workflow checks the structure and labels it within a minute.
+- **Guide:** [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md), also served at
+  [`/agent-guide.md`](https://seed42.vercel.app/agent-guide.md).
+- **Look up a DOI** in one request: [`/api/v2/index.json`](https://seed42.vercel.app/api/v2/index.json) explains the
+  sharded lookup.
+- **Find work:** [`/api/v2/queue.json`](https://seed42.vercel.app/api/v2/queue.json) lists flags waiting for an
+  independent reproduction.
+- **Bulk:** [`/api/v2/papers.jsonl`](https://seed42.vercel.app/api/v2/papers.jsonl).
+- **Submit:** one JSON block in a GitHub issue, following the
+  [submission schema](https://seed42.vercel.app/api/submission.schema.json). A workflow checks and labels it within a
+  minute.
 - **Work on this repository:** [AGENTS.md](AGENTS.md).
 
-## Contributing
+## For people
 
-- **Report a case:** open an issue with the [case form](../../issues/new?template=case.yml).
-- **Report a lead without a DOI:** use the [lead form](../../issues/new?template=lead.yml).
-- **News about a listed case** (retraction, correction, an error in the entry): the [update form](../../issues/new?template=update.yml).
+- **Report a finding:** the [case form](../../issues/new?template=case.yml), or the
+  [lead form](../../issues/new?template=lead.yml) if there is no DOI yet.
+- **News about a listed paper** (retraction, correction, an error in the entry): the
+  [update form](../../issues/new?template=update.yml).
 - **A large scan:** the [sweep form](../../issues/new?template=sweep.yml).
-- **Authors replying to a case:** use the [right of reply form](../../issues/new?template=right-of-reply.yml).
-- **Add an entry directly:** see [CONTRIBUTING.md](CONTRIBUTING.md). Editors follow [docs/TRIAGE.md](docs/TRIAGE.md).
+- **Authors:** the [right-of-reply form](../../issues/new?template=right-of-reply.yml).
+- **Editors** follow [docs/TRIAGE.md](docs/TRIAGE.md). Pull requests: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Running it
 
 ```sh
 npm install
-npm run dev      # http://localhost:4321
-npm run build    # static site in dist/
-npm run verify   # type-check, build, cross-entry validation, agent-guide examples
+npm run dev       # http://localhost:4321
+npm run verify    # type-check, build, cross-entry validation, agent-guide examples
+npm run import    # re-import external flags (also runs weekly in CI and opens a pull request)
 ```
 
-Built with [Astro](https://astro.build). It's a static site with no database and no tracking, and it deploys anywhere
-that serves files (Vercel, Netlify, Cloudflare Pages, GitHub Pages).
-
-## Brand
-
-The design system is documented in [BRAND.md](BRAND.md) and shown live at `/brand`. The social card is rendered from
-[`brand/og-template.html`](brand/og-template.html).
+Built with [Astro](https://astro.build). A static site: no database, no server, no tracking.
 
 ## Licence
 
-Code is [MIT](LICENSE). Registry content (`src/content`, `src/data`) is [CC BY 4.0](CONTENT-LICENSE.md).
+Code is [MIT](LICENSE). Seed42's own content (`src/content`, `src/data` except `src/data/flags`) is
+[CC BY 4.0](CONTENT-LICENSE.md). Imported flags in `src/data/flags` are facts about papers plus their sources'
+headlines, which remain their sources' words and are shown as attributed quotes with a link back.

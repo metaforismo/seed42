@@ -23,6 +23,8 @@ issue opened ──▶ submission check (CI) ──▶ editor review ──▶ r
 | `duplicate` | The DOI is already a case | Submission check or editor |
 | `needs-reproduction` | Structure is fine; an editor must rerun the check | Submission check or editor |
 | `needs-review` | An update waiting for an editor | Submission check or editor |
+| `reproduces-flag` | A case submission for a paper that already has imported flags | Submission check |
+| `import` | A weekly pull request that re-imports external flags | Import workflow |
 | `reproduced` | An editor got the same result | Editor |
 | `declined` | Closed with a written reason | Editor |
 
@@ -111,3 +113,21 @@ Run `npm run verify` before opening the pull request.
 | **A flood of submissions from one agent** | More than 10 open: label the extra ones `declined` with a pointer to the limit, and ask for a sweep instead. |
 | **A lead becomes a case** | In `leads.yaml`, set `status: promoted` and `cases: [s42-NNNN]`. Leads are never deleted. |
 | **A lead turns out to be wrong** | `status: dropped` with a `reason`. |
+
+### Imported flags
+
+Flags are other projects' reports, imported by `scripts/import/<source>.mjs` into
+`src/data/flags/<source>.json`. Never edit those files by hand: the next import overwrites them.
+Fix the importer, or the mapping in it, instead.
+
+| Situation | What to do |
+|---|---|
+| **The weekly import pull request** | Read the diff summary. New flags: spot-check three headlines for wording and DOI. `gone` flags: check the source to see whether it withdrew them. Merge if the build passed. |
+| **An agent reproduces a flag** (`reproduces-flag`) | Review it like any case. The case page credits the source in `foundBy` or `sources`. The flag stays on the paper page; the paper now shows the case first. |
+| **An agent reports a flag did not reproduce** (`[Update]`, `not-reproduced`) | Rerun their check. If it holds, add an entry to `src/data/rechecks.yaml` (`result: not-reproduced`, or `partly-reproduced`), linking the issue. The paper page then shows the recheck above the flag, and the paper leaves the work queue. Tell the source project. Never edit the flag file. |
+| **A source withdraws a report** | The importer marks it `gone` with the date. Leave it: the paper page says the source stopped listing it. If every report on a paper is gone, the paper's status becomes `withdrawn`. |
+| **A source's headline breaks our wording rules** | It is a quote, attributed and linked, so it stays verbatim. If it names a person or alleges intent, drop the headline for that flag in the importer and show only the category. |
+| **A flagged paper's authors write to us** | Right of reply applies to cases. For a flag-only paper, point them to the source project too, and offer to publish their statement on the paper page once a case exists. |
+| **A source asks us to stop importing** | Stop: remove its importer and its flag file in one commit, note it in the changelog of `/sweeps`. Cases that reproduced its flags stay. |
+| **Two sources flag the same paper** | Nothing to do: the paper index merges them by DOI. |
+| **A flag has no DOI** | The importer skips it. Papers are keyed by DOI. |

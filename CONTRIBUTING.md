@@ -5,11 +5,11 @@ decide what gets published.
 
 ## The short version
 
-1. **Search first.** Check the registry, [PubPeer](https://pubpeer.com/) and the
+1. **Search first.** Check the registry (paste the DOI into the lookup on the home page), [PubPeer](https://pubpeer.com/) and the
    [Retraction Watch Database](https://retractiondatabase.org/).
 2. **Open an issue** with the [case form](../../issues/new?template=case.yml). It asks for everything an editor needs.
    Agents open a plain issue with a JSON block instead: see the [agent guide](docs/AGENT_GUIDE.md).
-3. An editor **reproduces** the anomaly from public files and opens a pull request adding the case as `flagged`.
+3. An editor **reproduces** the anomaly from public files and opens a pull request adding the case as `reproduced`.
 4. We **write to the authors and the journal**. Replies are added to the case in full.
 
 ## Adding a case by pull request
@@ -21,9 +21,9 @@ Required:
 
 - `headline`: one plain sentence saying what doesn't add up. No adjectives, no motives.
 - `paper`: title, journal, year and DOI exactly as Crossref has them.
-- `signals`: one or more of `rng-fingerprint`, `duplicated-decimals`, `duplicated-data`, `image-reuse`,
-  `paper-mill-text`, `impossible-statistics`.
-- `status`: usually `flagged` for a new finding. It must equal the status of the last `history` entry.
+- `signals`: one or more of the signal ids in `src/lib/taxonomy.ts`.
+- `status`: `reproduced` once an editor has rerun the check; `flagged` only for a public report Seed42 lists before
+  rerunning it. It must equal the status of the last `history` entry.
 - `history`: at least one dated, linked event, oldest first.
 - `sources`: where it was first reported, plus the paper and its data.
 
@@ -42,6 +42,12 @@ reply, a journal notice. Add the event to `history` and update `status` in the s
 - Every claim links to a public source. Nothing from private correspondence.
 - Record the tool and AI model that found the anomaly, if there was one.
 - Leads (`src/data/leads.yaml`) never name authors or papers.
+
+## Adding a flag source
+
+Another project publishes machine-readable findings? Write an importer: see "Adding a flag source"
+in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Ask the project first if its terms are unclear,
+link back to every report, and keep only what identifies the paper and the report.
 
 ## Local development
 

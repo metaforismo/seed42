@@ -3,8 +3,10 @@
  * knows about a paper. Two kinds of report feed it:
  *
  *   case  a Seed42 case (src/content/cases): reproduced or curated by us;
- *   flag  an external flag (src/data/flags): reported by another project,
- *         not rerun by us. Its headline is the source's words.
+ *   flag     an external flag (src/data/flags): reported by another project,
+ *            not rerun by us. Its headline is the source's words.
+ *   recheck  an independent rerun of a flag that did not hold, or held only
+ *            in part (src/data/rechecks.yaml). Our words.
  *
  * Pages, the API and the validator all read papers through getPapers(), so
  * the merge rules live in one place. Everything here runs at build time.
@@ -28,7 +30,7 @@ export const shardOf = (doi: string) => doiHash(doi).slice(0, 2);
 export type Impact = 'changes-outcome' | 'undermines-figure';
 
 export interface Report {
-  kind: 'case' | 'flag';
+  kind: 'case' | 'flag' | 'recheck';
   /** "seed42" for cases, otherwise the flag source id. */
   source: string;
   sourceLabel: string;
@@ -42,6 +44,9 @@ export interface Report {
   quoted: boolean;
   /** ISO day the report was made public. */
   reported: string;
+  /** For rechecks: the outcome, and the flags it reran. */
+  result?: 'not-reproduced' | 'partly-reproduced';
+  flags?: string[];
   /** For cases: the case's status. */
   status?: StatusId;
   /** For a case that involves this paper as a secondary DOI. */
@@ -69,7 +74,7 @@ export interface Paper {
   signals: SignalId[];
   /** The Seed42 case whose primary paper this is. */
   case?: { id: string; status: StatusId; headline: string; path: string };
-  /** Cases first, then flags, newest first. */
+  /** Cases first, then rechecks, then flags; newest first within each kind. */
   reports: Report[];
   notices: { retracted: boolean; corrected: boolean; concern: boolean };
   /** The strongest impact any source assigns. */
@@ -96,6 +101,7 @@ export function getPapers(): Promise<Paper[]> {
 
 async function build(): Promise<Paper[]> {
   const cases = await getCollection('cases');
+  const rechecks = await getCollection('rechecks');
   const flags = getFlags();
   type Draft = Omit<Paper, 'slug' | 'path' | 'status' | 'signals' | 'firstReported'>;
   const byDoi = new Map<string, Draft>();
@@ -150,11 +156,33 @@ async function build(): Promise<Paper[]> {
     p.notices.concern ||= f.notices.concern;
   }
 
+  const flagIds = new Set(flags.map((f) => f.id));
+  for (const r of rechecks) {
+    const doi = normDoi(r.data.doi);
+    const p = byDoi.get(doi);
+    if (!p) throw new Error(`rechecks ${r.id}: ${doi} is not in the paper index`);
+    for (const f of r.data.flags) if (!flagIds.has(f)) throw new Error(`rechecks ${r.id}: unknown flag ${f}`);
+    p.reports.push({
+      kind: 'recheck',
+      source: 'seed42',
+      sourceLabel: 'Seed42',
+      id: r.id,
+      url: r.data.url,
+      signals: [...new Set(p.reports.filter((x) => x.kind === 'flag' && r.data.flags.includes(x.id)).flatMap((x) => x.signals))],
+      headline: r.data.note,
+      quoted: false,
+      reported: day(r.data.date),
+      result: r.data.result,
+      flags: r.data.flags,
+    });
+  }
+
   const taken = new Set<string>();
   const papers: Paper[] = [...byDoi.values()]
     .sort((a, b) => a.doi.localeCompare(b.doi))
     .map((p) => {
-      p.reports.sort((a, b) => (a.kind === b.kind ? b.reported.localeCompare(a.reported) : a.kind === 'case' ? -1 : 1));
+      const order = { case: 0, recheck: 1, flag: 2 };
+      p.reports.sort((a, b) => order[a.kind] - order[b.kind] || b.reported.localeCompare(a.reported));
       const live = p.reports.filter((r) => !r.gone);
       const signals = [...new Set((live.length ? live : p.reports).flatMap((r) => r.signals))];
       const impact = p.reports.some((r) => r.impact === 'changes-outcome')
