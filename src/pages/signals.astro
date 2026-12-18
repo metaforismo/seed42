@@ -63,6 +63,19 @@ const guide: Record<SignalId, { plain: string; detect: string[]; also: string[] 
       'Two experiments may rely on the same measurements for a different part of the analysis.',
     ],
   },
+  'derived-values': {
+    plain:
+      'Replicates are separate measurements of the same thing, so they wobble independently. When a third replicate is exactly the average of the first two, or a control curve is the treated curve shifted by a fixed amount, those numbers were computed, not measured.',
+    detect: [
+      'Take values that the paper presents as independent: replicates, groups, curves.',
+      'Test simple arithmetic between them: averages, constant shifts, constant ratios.',
+      'Count how many points obey the rule exactly. One match is chance; every point in a series is not.',
+    ],
+    also: [
+      'A mean or a normalised series may have been pasted into a sheet labelled as raw data.',
+      'Some instruments interpolate missing points, which can create exact midpoints.',
+    ],
+  },
   'image-reuse': {
     plain:
       'The same photograph of a gel, blot or microscope slide appears in two places, standing for different samples or conditions. Sometimes it has been cropped, rotated, mirrored or recoloured first.',
@@ -74,6 +87,32 @@ const guide: Record<SignalId, { plain: string; detect: string[]; also: string[] 
     also: [
       'An image may be shown twice on purpose, for example as a reference, where the caption says so.',
       'A reused control image may be legitimate when the experiments shared it and the paper states that.',
+    ],
+  },
+  'reporting-error': {
+    plain:
+      'The numbers in a paper should agree with each other and with the data the paper shares. A percentage that does not match its counts, or a test statistic that comes out differently when recomputed from the source data, is a reporting error.',
+    detect: [
+      'Recompute totals, percentages and test statistics from the counts or source data the paper gives.',
+      'Compare each result with the value printed in the text, tables and figures.',
+      'Note whether a conclusion changes when the recomputed value is used.',
+    ],
+    also: [
+      'Most reporting errors are honest arithmetic or copying mistakes.',
+      'A different but legitimate analysis may explain a small gap, if the paper describes it.',
+    ],
+  },
+  'reagent-mismatch': {
+    plain:
+      'Experiments depend on reagents doing what the paper says: a primer binding the named gene, an antibody recognising the named protein, a cell line being what its label says. When a listed sequence matches a different gene, results built on it are in question.',
+    detect: [
+      'Take the primer, probe or antibody details from the methods and supplementary tables.',
+      'Check sequences against a reference genome and antibodies against their catalogue records.',
+      'Flag reagents that target something other than what the paper names.',
+    ],
+    also: [
+      'A typo in a sequence table can make a correct reagent look wrong.',
+      'Gene and product names change over time.',
     ],
   },
   'paper-mill-text': {

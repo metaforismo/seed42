@@ -1,0 +1,27 @@
+import { API_V2, ENDPOINTS_V2, SHARD_RULE, jsonResponse, papersCounts, sourcesJson } from '../../../lib/api-v2';
+import { ENDPOINTS as V1, taxonomyJson } from '../../../lib/registry';
+import { SITE } from '../../../lib/taxonomy';
+
+export async function GET() {
+  return jsonResponse(
+    {
+      name: SITE.name,
+      description: `${SITE.tagline}. One record per paper, merging Seed42 cases and flags imported from other projects. An anomaly is not an accusation.`,
+      api_version: API_V2,
+      generated: new Date().toISOString(),
+      licence: { content: 'CC BY 4.0 (imported headlines remain their sources’ words)', code: 'MIT' },
+      endpoints: ENDPOINTS_V2,
+      lookup: SHARD_RULE,
+      counts: await papersCounts(),
+      sources: sourcesJson(),
+      taxonomy: taxonomyJson(),
+      kinds: {
+        case: 'A Seed42 case: reproduced or curated by Seed42. Its headline is ours.',
+        flag: 'A report by another project, not rerun by Seed42. Its headline is the source’s, verbatim.',
+      },
+      v1: V1,
+      agent_guide: `${SITE.url}/agent-guide.md`,
+    },
+    true,
+  );
+}

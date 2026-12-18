@@ -9,7 +9,10 @@ export const SETTLE_BY_SIGNAL: Record<SignalId, string> = {
   'rng-fingerprint': 'The original measurements or lab records, compared with the published values.',
   'duplicated-decimals': 'The raw files behind both columns, showing whether the values were measured or derived.',
   'duplicated-data': 'The original files for each figure, showing whether the two series come from the same measurements.',
+  'derived-values': 'The raw measurement files, showing whether the values were measured separately or computed from each other.',
   'image-reuse': 'The original, uncropped acquisitions for each panel.',
+  'reporting-error': 'A recalculation from the source data, or a correction that states the right numbers and whether the conclusion changes.',
+  'reagent-mismatch': 'The reagent’s catalogue record or a sequence check, and whether experiments using it need repeating.',
   'paper-mill-text': 'A manual read of the paper by an editor or the journal, since a text match alone is not a finding.',
   'impossible-statistics': 'The underlying data, or a corrected set of summary statistics from the authors.',
 };

@@ -1,0 +1,243 @@
+/**
+ * The paper index: one record per DOI, merging everything the registry
+ * knows about a paper. Two kinds of report feed it:
+ *
+ *   case  a Seed42 case (src/content/cases): reproduced or curated by us;
+ *   flag  an external flag (src/data/flags): reported by another project,
+ *         not rerun by us. Its headline is the source's words.
+ *
+ * Pages, the API and the validator all read papers through getPapers(), so
+ * the merge rules live in one place. Everything here runs at build time.
+ */
+import { createHash } from 'node:crypto';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { getFlags, FLAG_SOURCES, type Flag } from './flags';
+import type { SignalId, StatusId } from './taxonomy';
+
+export const normDoi = (doi: string) =>
+  doi
+    .trim()
+    .replace(/^https?:\/\/(dx\.)?doi\.org\//i, '')
+    .replace(/^doi:/i, '')
+    .toLowerCase();
+
+/** sha256 of the normalised DOI, as hex. The first two characters pick the lookup shard. */
+export const doiHash = (doi: string) => createHash('sha256').update(normDoi(doi)).digest('hex');
+export const shardOf = (doi: string) => doiHash(doi).slice(0, 2);
+
+export type Impact = 'changes-outcome' | 'undermines-figure';
+
+export interface Report {
+  kind: 'case' | 'flag';
+  /** "seed42" for cases, otherwise the flag source id. */
+  source: string;
+  sourceLabel: string;
+  /** "S42-0001" or "audit-science:9407". */
+  id: string;
+  /** Our case page, or the source's own page for a flag. */
+  url: string;
+  signals: SignalId[];
+  headline: string;
+  /** true when headline is the source's words (flags), false when it is ours (cases). */
+  quoted: boolean;
+  /** ISO day the report was made public. */
+  reported: string;
+  /** For cases: the case's status. */
+  status?: StatusId;
+  /** For a case that involves this paper as a secondary DOI. */
+  role?: 'earlier-source' | 'also-affected' | 'notice' | 'other';
+  impact?: Impact;
+  /** The source's own severity word, verbatim. */
+  severity?: string;
+  pubpeer?: string;
+  /** The source stopped listing this report on this day. */
+  gone?: string;
+}
+
+export interface Paper {
+  doi: string;
+  slug: string;
+  /** Site path, with trailing slash. */
+  path: string;
+  title: string;
+  journal?: string;
+  year?: number;
+  citations?: number;
+  pmcid?: string;
+  /** Where the paper stands: the case status if there is a case, else derived from notices. */
+  status: StatusId;
+  signals: SignalId[];
+  /** The Seed42 case whose primary paper this is. */
+  case?: { id: string; status: StatusId; headline: string; path: string };
+  /** Cases first, then flags, newest first. */
+  reports: Report[];
+  notices: { retracted: boolean; corrected: boolean; concern: boolean };
+  /** The strongest impact any source assigns. */
+  impact?: Impact;
+  firstReported: string;
+}
+
+const day = (d: Date) => d.toISOString().slice(0, 10);
+const caseId = (c: CollectionEntry<'cases'>) => c.id.toUpperCase();
+
+function slugFor(doi: string, taken: Set<string>): string {
+  let s = doi.replace(/[^a-z0-9._-]/g, '-');
+  if (taken.has(s)) s = `${s}-${doiHash(doi).slice(0, 6)}`;
+  taken.add(s);
+  return s;
+}
+
+let cache: Promise<Paper[]> | undefined;
+
+/** Every paper in the registry, sorted: papers with a case first, then by impact and citations. */
+export function getPapers(): Promise<Paper[]> {
+  return (cache ??= build());
+}
+
+async function build(): Promise<Paper[]> {
+  const cases = await getCollection('cases');
+  const flags = getFlags();
+  type Draft = Omit<Paper, 'slug' | 'path' | 'status' | 'signals' | 'firstReported'>;
+  const byDoi = new Map<string, Draft>();
+  const draft = (doi: string, meta: Partial<Draft>): Draft => {
+    let p = byDoi.get(doi);
+    if (!p) {
+      p = { doi, title: meta.title ?? doi, reports: [], notices: { retracted: false, corrected: false, concern: false } };
+      byDoi.set(doi, p);
+    }
+    // Case metadata wins over imported metadata; fill gaps from either.
+    for (const k of ['title', 'journal', 'year', 'pmcid'] as const) {
+      if (meta[k] !== undefined && (p[k] === undefined || p[k] === doi)) (p as any)[k] = meta[k];
+    }
+    if (meta.citations !== undefined) p.citations = Math.max(p.citations ?? 0, meta.citations);
+    return p;
+  };
+
+  for (const c of cases) {
+    const d = c.data;
+    const id = caseId(c);
+    const path = `/cases/${c.id}/`;
+    const base = {
+      kind: 'case' as const,
+      source: 'seed42',
+      sourceLabel: 'Seed42',
+      id,
+      url: path,
+      signals: d.signals,
+      headline: d.headline,
+      quoted: false,
+      reported: day(d.reported),
+      status: d.status,
+    };
+    const doi = normDoi(d.paper.doi);
+    const p = draft(doi, { title: d.paper.title, journal: d.paper.journal, year: d.paper.year, citations: d.paper.citations?.count });
+    p.case = { id, status: d.status, headline: d.headline, path };
+    p.reports.push(base);
+    if (d.status === 'retracted') p.notices.retracted = true;
+    if (d.status === 'corrected') p.notices.corrected = true;
+    if (d.status === 'concern') p.notices.concern = true;
+    for (const r of d.paper.related ?? []) {
+      const rp = draft(normDoi(r.doi), { title: r.title });
+      rp.reports.push({ ...base, role: r.relation });
+    }
+  }
+
+  for (const f of flags) {
+    const p = draft(f.doi, { ...f.paper });
+    p.reports.push(flagReport(f));
+    p.notices.retracted ||= f.notices.retracted;
+    p.notices.corrected ||= f.notices.corrected;
+    p.notices.concern ||= f.notices.concern;
+  }
+
+  const taken = new Set<string>();
+  const papers: Paper[] = [...byDoi.values()]
+    .sort((a, b) => a.doi.localeCompare(b.doi))
+    .map((p) => {
+      p.reports.sort((a, b) => (a.kind === b.kind ? b.reported.localeCompare(a.reported) : a.kind === 'case' ? -1 : 1));
+      const live = p.reports.filter((r) => !r.gone);
+      const signals = [...new Set((live.length ? live : p.reports).flatMap((r) => r.signals))];
+      const impact = p.reports.some((r) => r.impact === 'changes-outcome')
+        ? 'changes-outcome'
+        : p.reports.some((r) => r.impact === 'undermines-figure')
+          ? 'undermines-figure'
+          : undefined;
+      const status: StatusId =
+        p.case?.status ?? (p.notices.retracted ? 'retracted' : p.notices.concern ? 'concern' : live.length ? 'flagged' : 'withdrawn');
+      const slug = slugFor(p.doi, taken);
+      return {
+        ...p,
+        slug,
+        path: `/papers/${slug}/`,
+        status,
+        signals,
+        impact,
+        firstReported: p.reports.map((r) => r.reported).sort()[0],
+      };
+    });
+
+  const rank = (p: Paper) => (p.case ? 0 : 1) * 10 + (p.impact === 'changes-outcome' ? 0 : p.impact ? 1 : 2);
+  return papers.sort((a, b) => rank(a) - rank(b) || (b.citations ?? 0) - (a.citations ?? 0) || a.doi.localeCompare(b.doi));
+}
+
+function flagReport(f: Flag): Report {
+  return {
+    kind: 'flag',
+    source: f.source,
+    sourceLabel: FLAG_SOURCES[f.source]?.label ?? f.source,
+    id: f.id,
+    url: f.url,
+    signals: [f.signal],
+    headline: f.headline,
+    quoted: true,
+    reported: f.reported,
+    impact: f.impact,
+    severity: f.severity,
+    pubpeer: f.pubpeer,
+    gone: f.gone,
+  };
+}
+
+/** Look up one paper by DOI (any form: bare, doi:, https://doi.org/…). */
+export async function getPaper(doi: string): Promise<Paper | undefined> {
+  const k = normDoi(doi);
+  return (await getPapers()).find((p) => p.doi === k);
+}
+
+/**
+ * The compact search index the /papers page loads in the browser.
+ * Positional rows keep it small: 2,000 papers ≈ 90 KB gzipped.
+ * Field order is part of the contract; append new fields at the end.
+ */
+export const SEARCH_FIELDS = ['slug', 'doi', 'title', 'journal', 'year', 'citations', 'status', 'signals', 'case', 'sources', 'impact', 'reported'] as const;
+export type SearchRow = [
+  slug: string,
+  doi: string,
+  title: string,
+  journal: string,
+  year: number | null,
+  citations: number | null,
+  status: StatusId,
+  signals: SignalId[],
+  caseId: string | null,
+  sources: string[],
+  impact: Impact | null,
+  reported: string,
+];
+
+export function searchRow(p: Paper): SearchRow {
+  return [
+    p.slug,
+    p.doi,
+    p.title,
+    p.journal ?? '',
+    p.year ?? null,
+    p.citations ?? null,
+    p.status,
+    p.signals,
+    p.case?.id ?? null,
+    [...new Set(p.reports.map((r) => r.source))],
+    p.impact ?? null,
+    p.firstReported,
+  ];
+}

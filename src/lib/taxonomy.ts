@@ -7,9 +7,12 @@ export const SIGNAL_IDS = [
   'rng-fingerprint',
   'duplicated-decimals',
   'duplicated-data',
+  'derived-values',
   'image-reuse',
-  'paper-mill-text',
   'impossible-statistics',
+  'reporting-error',
+  'reagent-mismatch',
+  'paper-mill-text',
 ] as const;
 export type SignalId = (typeof SIGNAL_IDS)[number];
 
@@ -36,6 +39,13 @@ export const SIGNALS: Record<SignalId, { label: string; short: string; explain: 
       'A column, series or plot appears more than once under different labels: a different experiment, cohort, treatment or time point.',
     innocent: 'A shared control group that was not disclosed, or a copy-paste error when assembling figures.',
   },
+  'derived-values': {
+    label: 'Derived values',
+    short: 'Derived',
+    explain:
+      'Numbers presented as independent measurements are exact arithmetic of other numbers in the paper: a third replicate that is the average of the first two, a control curve that is the treated curve shifted by a constant.',
+    innocent: 'A computed column (a mean, a normalised series) labelled as raw data, or a template that was never filled with real values.',
+  },
   'image-reuse': {
     label: 'Image reuse',
     short: 'Images',
@@ -56,6 +66,20 @@ export const SIGNALS: Record<SignalId, { label: string; short: string; explain: 
     explain:
       'Reported means, standard deviations, p-values or sample sizes that cannot all be true at once (GRIM, SPRITE, statcheck-style checks).',
     innocent: 'Rounding, typos, or an unreported exclusion of participants.',
+  },
+  'reporting-error': {
+    label: 'Reporting error',
+    short: 'Reporting',
+    explain:
+      'Numbers in the paper disagree with each other or with its own data: a percentage that does not match its counts, a statistic that comes out differently when recomputed from the source data.',
+    innocent: 'Arithmetic or transcription mistakes. Most reporting errors are honest; what matters is whether a conclusion depends on the number.',
+  },
+  'reagent-mismatch': {
+    label: 'Reagent mismatch',
+    short: 'Reagent',
+    explain:
+      'A primer, antibody or cell line does not match what the paper says it targets, for example a primer sequence that does not bind the named gene.',
+    innocent: 'A typo in a sequence table, or a reagent renamed by its supplier.',
   },
 };
 
