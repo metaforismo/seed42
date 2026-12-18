@@ -6,9 +6,10 @@
  * - With `filterable`, JavaScript adds search, status / signal / field filters and sorting.
  *   The state lives in the URL (?q=&status=&signal=&field=&sort=) so a filtered view can be shared.
  * - On narrow screens each row becomes a card.
+ * - Looks like /papers (toolbar, ledger grid) on purpose; the counts are plain, because with 22 cases a
+ *   count on every filter says less than the list itself.
  *
- * Props stay backward compatible: `cases` is the only required prop. The home page passes a
- * pre-sliced array and leaves `filterable` off.
+ * Props: `cases` is the only required prop; `filterable` adds the controls.
  */
 import type { CollectionEntry } from 'astro:content';
 import Status from './Status.astro';
@@ -33,17 +34,11 @@ const norm = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-/* Facets for the filter controls (counts are for the whole registry). */
-const statusCount = new Map<string, number>();
-const signalCount = new Map<string, number>();
-const fieldCount = new Map<string, number>();
-for (const c of cases) {
-  statusCount.set(c.data.status, (statusCount.get(c.data.status) ?? 0) + 1);
-  for (const s of c.data.signals) signalCount.set(s, (signalCount.get(s) ?? 0) + 1);
-  fieldCount.set(c.data.field, (fieldCount.get(c.data.field) ?? 0) + 1);
-}
-const fields = [...fieldCount.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-const usedStatuses = STATUS_IDS.filter((s) => statusCount.has(s));
+/* Only offer values that at least one case has. */
+const usedStatus = new Set(cases.map((c) => c.data.status));
+const usedSignal = new Set(cases.flatMap((c) => c.data.signals));
+const fields = [...new Set(cases.map((c) => c.data.field))].sort((a, b) => a.localeCompare(b));
+const usedStatuses = STATUS_IDS.filter((s) => usedStatus.has(s));
 const total = cases.length;
 
 const SORTS = [
@@ -65,7 +60,7 @@ const SORTS = [
             <input
               type="search"
               name="q"
-              placeholder="Title, journal, DOI, field or case number"
+              placeholder="Title, journal, DOI or case number"
               autocomplete="off"
               spellcheck="false"
             />
@@ -78,12 +73,10 @@ const SORTS = [
             <div class="chips" role="group" aria-labelledby="f-status-label">
               <button type="button" class="chip" data-status-chip="" aria-pressed="true">
                 <span class="chip-all">All</span>
-                <span class="chip-n mono">{total}</span>
               </button>
               {usedStatuses.map((id) => (
-                <button type="button" class="chip" data-status-chip={id} aria-pressed="false" aria-label={`${STATUSES[id].label}, ${statusCount.get(id)} cases`}>
+                <button type="button" class="chip" data-status-chip={id} aria-pressed="false" aria-label={STATUSES[id].label}>
                   <Status id={id} tooltip={false} />
-                  <span class="chip-n mono">{statusCount.get(id)}</span>
                 </button>
               ))}
             </div>
@@ -95,11 +88,9 @@ const SORTS = [
               <select name="signal">
                 <option value="">Any signal</option>
                 {Object.entries(SIGNALS)
-                  .filter(([id]) => signalCount.has(id))
+                  .filter(([id]) => usedSignal.has(id as never))
                   .map(([id, s]) => (
-                    <option value={id}>
-                      {s.label} ({signalCount.get(id)})
-                    </option>
+                    <option value={id}>{s.label}</option>
                   ))}
               </select>
             </label>
@@ -107,10 +98,8 @@ const SORTS = [
               <span>Field</span>
               <select name="field">
                 <option value="">Any field</option>
-                {fields.map(([f, n]) => (
-                  <option value={f}>
-                    {f} ({n})
-                  </option>
+                {fields.map((f) => (
+                  <option value={f}>{f}</option>
                 ))}
               </select>
             </label>
@@ -364,7 +353,10 @@ const SORTS = [
   .filters {
     display: none; /* shown only when JavaScript is available */
     gap: var(--s-4);
-    margin-bottom: var(--s-4);
+    padding: var(--s-4);
+    background: var(--gutter);
+    border: var(--rule-strong);
+    border-bottom: 0;
   }
   :global(html.ledger-js) .filters {
     display: grid;
@@ -444,16 +436,12 @@ const SORTS = [
       inset 0 0 0 1px var(--ink),
       3px 3px 0 var(--grid-2);
   }
-  .chip :global(.status) {
+  .chip :global(.status-mark) {
     pointer-events: none;
   }
   .chip-all {
     font-weight: 650;
     font-stretch: 90%;
-  }
-  .chip-n {
-    font-size: var(--t-xs);
-    color: var(--ink-2);
   }
 
   .result-bar {
@@ -461,8 +449,11 @@ const SORTS = [
     align-items: baseline;
     justify-content: space-between;
     gap: var(--s-4);
-    min-height: 2rem;
-    margin-bottom: var(--s-2);
+    min-height: 2.5rem;
+    padding: var(--s-2) var(--s-4);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-bottom: 0;
   }
   .result-count {
     margin: 0;
@@ -490,6 +481,9 @@ const SORTS = [
   .ledger {
     background: var(--sheet);
     border: var(--rule-strong);
+  }
+  :global(html:not(.ledger-js)) .ledger {
+    margin-top: 0;
   }
   table {
     width: 100%;

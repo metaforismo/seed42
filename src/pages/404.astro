@@ -1,17 +1,11 @@
 ---
-import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import { fmtDate } from '../lib/taxonomy';
-
-const latest = (await getCollection('cases'))
-  .sort((a, b) => b.data.reported.valueOf() - a.data.reported.valueOf() || b.id.localeCompare(a.id))
-  .slice(0, 4);
 
 const places = [
-  { href: '/cases', h: 'The registry', p: 'Every case, filterable by signal and status.' },
-  { href: '/sweeps', h: 'Sweeps', p: 'Large automated scans, side by side.' },
-  { href: '/signals', h: 'Signals', p: 'The six patterns, with innocent explanations.' },
-  { href: '/faq', h: 'Questions and answers', p: 'What Seed42 is, and what a listing means.' },
+  { href: '/papers', h: 'Papers', p: 'Search every paper in the registry by title, journal or DOI.' },
+  { href: '/cases', h: 'Cases', p: 'The anomalies Seed42 has reproduced or curated.' },
+  { href: '/signals', h: 'Signals', p: 'The nine patterns, with innocent explanations.' },
+  { href: '/principles', h: 'How it works', p: 'Cases, flags and the rules behind both.' },
   { href: '/submit', h: 'Submit', p: 'Report a case or a lead, or reply as an author.' },
   { href: '/', h: 'Home', p: 'Start again from the front page.' },
 ];
@@ -25,13 +19,11 @@ const places = [
     </div>
     <p class="code mono" aria-hidden="true">#REF!</p>
     <h1>This cell points to nothing.</h1>
-    <p class="lede">
-      The page you asked for doesn’t exist. The address may be mistyped, or the page may have moved.
-    </p>
-    <p class="primary"><a class="btn btn-primary" href="/cases">Go to the registry</a></p>
+    <p class="lede">The page you asked for doesn’t exist. The address may be mistyped, or the page may have moved.</p>
+    <p class="primary"><a class="btn btn-primary" href="/papers">Search the papers</a></p>
 
     <section class="block" aria-labelledby="where-h">
-      <h2 id="where-h">Places that do exist</h2>
+      <h2 id="where-h" class="visually-hidden">Places that do exist</h2>
       <ul class="places">
         {
           places.map((p) => (
@@ -45,60 +37,13 @@ const places = [
         }
       </ul>
     </section>
-
-    <div class="two">
-      <section class="block" aria-labelledby="case-h">
-        <h2 id="case-h">Looking for a case?</h2>
-        <p>Case numbers look like S42-0001.</p>
-        <form id="goto" hidden>
-          <label for="num" class="visually-hidden">Case number</label>
-          <input id="num" name="num" class="mono" type="text" inputmode="text" autocomplete="off" placeholder="S42-0001" />
-          <button class="btn" type="submit">Go to case</button>
-          <p id="goto-msg" class="msg" role="status"></p>
-        </form>
-        <p class="alt">You can also <a href="/cases">search the registry</a> by title, journal or DOI.</p>
-      </section>
-
-      <section class="block" aria-labelledby="latest-h">
-        <h2 id="latest-h">Latest cases</h2>
-        <ul class="latest">
-          {
-            latest.map((c) => (
-              <li>
-                <a href={`/cases/${c.id}`}>
-                  <span class="lid mono">{c.id.toUpperCase()}</span>
-                  <span class="lhead">{c.data.headline}</span>
-                  <span class="ldate mono">{fmtDate(c.data.reported)}</span>
-                </a>
-              </li>
-            ))
-          }
-        </ul>
-      </section>
-    </div>
   </div>
 </Base>
 
 <script>
-  // Show the address that was asked for in the formula bar, and enable the case-number shortcut.
+  // Show the address that was asked for in the formula bar.
   const asked = document.getElementById('asked');
   if (asked) asked.textContent = `"${location.pathname}"`;
-
-  const form = document.getElementById('goto') as HTMLFormElement | null;
-  const msg = document.getElementById('goto-msg');
-  if (form) {
-    form.hidden = false;
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const raw = (form.elements.namedItem('num') as HTMLInputElement).value.trim();
-      const m = raw.match(/^(?:s42-?)?(\d{1,4})$/i);
-      if (!m) {
-        if (msg) msg.textContent = 'Case numbers look like S42-0001.';
-        return;
-      }
-      location.href = `/cases/s42-${m[1].padStart(4, '0')}`;
-    });
-  }
 </script>
 
 <style>
@@ -195,91 +140,10 @@ const places = [
     color: var(--ink-2);
   }
 
-  .two {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-    gap: var(--s-7);
-  }
-  form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-2);
-    align-items: stretch;
-    max-width: 24rem;
-  }
-  form[hidden] {
-    display: none;
-  }
-  input {
-    flex: 1 1 8rem;
-    min-width: 0;
-    padding: 0.6em 0.8em;
-    font-size: var(--t-base);
-    color: var(--ink);
-    background: var(--sheet);
-    border: var(--rule-strong);
-    border-radius: var(--radius);
-  }
-  input:focus-visible {
-    outline: var(--select);
-    outline-offset: 0;
-    border-color: var(--ballpoint);
-  }
-  .msg {
-    flex-basis: 100%;
-    margin: 0;
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-    min-height: 1.5em;
-  }
-  .alt {
-    margin: var(--s-4) 0 0;
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-  }
-  .latest {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    background: var(--sheet);
-    border: var(--rule);
-  }
-  .latest li + li {
-    border-top: var(--rule);
-  }
-  .latest a {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: var(--s-1) var(--s-4);
-    align-items: baseline;
-    padding: var(--s-3) var(--s-4);
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .latest a:hover {
-    background: var(--gutter);
-  }
-  .lid {
-    font-size: var(--t-sm);
-    color: var(--ballpoint);
-  }
-  .lhead {
-    font-family: var(--font-serif);
-    line-height: 1.25;
-  }
-  .ldate {
-    font-size: var(--t-xs);
-    color: var(--ink-2);
-    white-space: nowrap;
-  }
 
   @media (max-width: 52rem) {
     .places {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .two {
-      grid-template-columns: 1fr;
-      gap: 0;
     }
   }
   @media (max-width: 36rem) {
@@ -288,12 +152,6 @@ const places = [
     }
     .places {
       grid-template-columns: 1fr;
-    }
-    .latest a {
-      grid-template-columns: auto 1fr;
-    }
-    .ldate {
-      grid-column: 2;
     }
   }
 </style>

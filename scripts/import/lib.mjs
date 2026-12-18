@@ -17,6 +17,33 @@ export const normDoi = (doi) =>
     .replace(/^doi:/i, '')
     .toLowerCase();
 
+/**
+ * Our format, applied to imported headlines. A source's headline is shown as an attributed
+ * quote, but it must still pass the registry's rules: no words that allege intent, no
+ * people's names, one sentence of at most 220 characters. One that fails is replaced by a
+ * neutral line in our voice, and the flag is marked `headline_generated` so pages do not
+ * present it as a quote.
+ */
+const INTENT = /\b(fraud\w*|fake[ds]?|faking|fabricat\w*|falsif\w*|misconduct|manipulat\w*|doctored|forged|forger\w*)\b/i;
+const PERSON = /\bet al\b|\b(Dr|Prof|Professor)\.? [A-Z]/;
+const SIGNAL_LABEL = {
+  'rng-fingerprint': 'Values match a random-number generator',
+  'duplicated-decimals': 'Independent groups share decimals',
+  'duplicated-data': 'The same data appears under different labels',
+  'derived-values': 'Values reported as measured are exact arithmetic of other values',
+  'image-reuse': 'The same image appears for different conditions',
+  'impossible-statistics': 'Reported statistics cannot all be true',
+  'reporting-error': 'Reported numbers disagree with each other or with the data',
+  'reagent-mismatch': 'A reagent does not match its stated target',
+  'paper-mill-text': 'Text resembles paper-mill products',
+};
+export function conformHeadline(headline, signal) {
+  const h = String(headline ?? '').trim();
+  const problem = !h ? 'empty' : INTENT.test(h) ? 'intent word' : PERSON.test(h) ? 'names a person' : h.length > 220 ? 'too long' : null;
+  if (!problem) return { headline: h };
+  return { headline: `${SIGNAL_LABEL[signal] ?? 'An anomaly was reported'}.`, headline_generated: true, problem };
+}
+
 /** Drop undefined and empty values so records stay small and diffs stay quiet. */
 function prune(v) {
   if (Array.isArray(v)) return v.map(prune);
@@ -33,7 +60,20 @@ function prune(v) {
 
 /** Normalise one flag. Field order here is the order in the file. */
 export function mapFlag(f) {
-  const clean = (s) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : s);
+  // Crossref titles carry <sub>, <sup>, <i>. Keep the text, drop the tags and decode the
+  // common entities: the API serves plain text, pages style it.
+  const clean = (s) =>
+    typeof s === 'string'
+      ? s
+          .replace(/<[^>]+>/g, '')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&amp;/g, '&')
+          .replace(/\s+/g, ' ')
+          .trim()
+      : s;
   return prune({
     id: `${f.source}:${f.source_id}`,
     source: f.source,
@@ -51,6 +91,7 @@ export function mapFlag(f) {
     severity: f.severity,
     impact: f.impact ?? undefined,
     headline: clean(f.headline),
+    headline_generated: f.headline_generated || undefined,
     notices: f.notices,
     pubpeer: f.pubpeer ?? undefined,
     reported: f.reported,
@@ -104,4 +145,60 @@ export function mergeFlags(existing, fresh, today) {
     byId.set(id, { ...prev, gone: prev.gone ?? today });
   }
   return { flags: [...byId.values()], added, updated, gone };
+}
+
+/**
+ * Minimal RFC 4180 CSV parser: quoted fields, doubled quotes, newlines inside
+ * quotes. Returns an array of objects keyed by the header row.
+ */
+export function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else quoted = false;
+      } else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') {
+      row.push(field);
+      field = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else field += c;
+  }
+  if (field || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  const [head, ...body] = rows;
+  return body.filter((r) => r.length > 1).map((r) => Object.fromEntries(head.map((h, i) => [h.trim(), r[i] ?? ''])));
+}
+
+/** Every DOI the registry holds: case DOIs (primary and related) and flag DOIs. */
+export async function registryDois(root) {
+  const { readdir } = await import('node:fs/promises');
+  const dois = new Set();
+  const casesDir = new URL('src/content/cases/', root);
+  for (const f of await readdir(casesDir)) {
+    if (!f.endsWith('.md')) continue;
+    const text = await readFile(new URL(f, casesDir), 'utf8');
+    for (const m of text.matchAll(/^\s*-?\s*doi:\s*"?([^"\n]+?)"?\s*$/gm)) dois.add(normDoi(m[1]));
+  }
+  const flagsDir = new URL('src/data/flags/', root);
+  for (const f of await readdir(flagsDir)) {
+    if (!f.endsWith('.json')) continue;
+    for (const x of JSON.parse(await readFile(new URL(f, flagsDir), 'utf8'))) dois.add(x.doi);
+  }
+  return dois;
 }

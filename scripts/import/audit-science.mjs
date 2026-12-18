@@ -22,7 +22,7 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mapFlag, writeFlags, readFlags, mergeFlags, sleep } from './lib.mjs';
+import { mapFlag, writeFlags, readFlags, mergeFlags, sleep, conformHeadline } from './lib.mjs';
 
 const OUT = fileURLToPath(new URL('../../src/data/flags/audit-science.json', import.meta.url));
 const API = 'https://audit.science/rpc/findings.list';
@@ -74,6 +74,8 @@ function toFlag(it, today) {
   if (signal === null) return null;
   if (signal === 'derived-values' && RNG.test(`${it.title} ${it.summary} ${it.lay_title}`)) signal = 'rng-fingerprint';
   if (!it.paper_doi) return null; // the index is keyed by DOI
+  const h = conformHeadline(it.lay_title || it.title, signal);
+  if (h.problem) console.warn(`finding ${it.id}: headline replaced (${h.problem})`);
   return mapFlag({
     source: 'audit-science',
     source_id: String(it.id),
@@ -90,7 +92,8 @@ function toFlag(it, today) {
     source_category: it.issue_type,
     severity: it.effective_severity,
     impact: IMPACT[it.conclusion_impact] ?? null,
-    headline: (it.lay_title || it.title || '').trim(),
+    headline: h.headline,
+    headline_generated: h.headline_generated,
     notices: {
       retracted: !!it.is_retracted,
       corrected: !!it.has_correction,

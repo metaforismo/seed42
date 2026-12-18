@@ -125,7 +125,9 @@ const scale = [
       <h2 id="sheet">Evidence sheet</h2>
       <p class="note">
         Evidence is shown as the spreadsheet it came from, with row and column headers and a live formula bar. Only the
-        matching digits get the highlighter.
+        matching digits get the highlighter. On a case page it sits inside <em>The check</em>: what was compared, the rule tested,
+        published and recomputed values side by side, how many rows obey the rule, how likely that is by chance, and how to rerun it.
+        The verdict is also written out, so it never depends on the highlighter alone.
       </p>
       <div class="sheet-demo">
         <Sheet
@@ -135,6 +137,11 @@ const scale = [
             ['89.75346', '87.75346', '2'],
             ['95.39', '85.17983', '10.21017'],
           ]}
+          bands={[
+            { label: 'Published', span: 2 },
+            { label: 'Recomputed', span: 1 },
+          ]}
+          verdict
           compact
         />
       </div>
@@ -144,7 +151,7 @@ const scale = [
       <h2 id="explain">Explaining a signal</h2>
       <p class="note">
         Each signal has a small specimen: the spreadsheet or page where it would show up. The random-number values and the
-        duplicated decimals are real; the other four are drawn, and their captions say so. Pen notes appear only on the large
+        duplicated decimals are real; the other seven are drawn, and their captions say so. Pen notes appear only on the large
         version, so a grid of specimens never carries more than the two notes per screen the brand allows.
       </p>
       <div class="specimens">

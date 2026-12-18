@@ -6,14 +6,14 @@
  *   flag     an external flag (src/data/flags): reported by another project,
  *            not rerun by us. Its headline is the source's words.
  *   recheck  an independent rerun of a flag that did not hold, or held only
- *            in part (src/data/rechecks.yaml). Our words.
+ *            in part (src/data/rechecks.json). Our words.
  *
  * Pages, the API and the validator all read papers through getPapers(), so
  * the merge rules live in one place. Everything here runs at build time.
  */
 import { createHash } from 'node:crypto';
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { getFlags, FLAG_SOURCES, type Flag } from './flags';
+import { getFlags, getNotices, getRechecks, FLAG_SOURCES, NOTICE_SOURCES, type Flag } from './flags';
 import type { SignalId, StatusId } from './taxonomy';
 
 export const normDoi = (doi: string) =>
@@ -77,6 +77,8 @@ export interface Paper {
   /** Cases first, then rechecks, then flags; newest first within each kind. */
   reports: Report[];
   notices: { retracted: boolean; corrected: boolean; concern: boolean };
+  /** Dated journal notices from notice sources (Retraction Watch), oldest first. */
+  journalNotices: { type: 'retraction' | 'concern' | 'correction' | 'reinstatement'; date: string; url: string | null; source: string; sourceLabel: string }[];
   /** The strongest impact any source assigns. */
   impact?: Impact;
   firstReported: string;
@@ -101,14 +103,14 @@ export function getPapers(): Promise<Paper[]> {
 
 async function build(): Promise<Paper[]> {
   const cases = await getCollection('cases');
-  const rechecks = await getCollection('rechecks');
+  const rechecks = getRechecks();
   const flags = getFlags();
   type Draft = Omit<Paper, 'slug' | 'path' | 'status' | 'signals' | 'firstReported'>;
   const byDoi = new Map<string, Draft>();
   const draft = (doi: string, meta: Partial<Draft>): Draft => {
     let p = byDoi.get(doi);
     if (!p) {
-      p = { doi, title: meta.title ?? doi, reports: [], notices: { retracted: false, corrected: false, concern: false } };
+      p = { doi, title: meta.title ?? doi, reports: [], notices: { retracted: false, corrected: false, concern: false }, journalNotices: [] };
       byDoi.set(doi, p);
     }
     // Case metadata wins over imported metadata; fill gaps from either.
@@ -156,24 +158,41 @@ async function build(): Promise<Paper[]> {
     p.notices.concern ||= f.notices.concern;
   }
 
+  // Journal notices are facts about the paper: they can only add to what cases and flags say.
+  for (const n of [...getNotices()].sort((a, b) => a.date.localeCompare(b.date))) {
+    const p = byDoi.get(n.doi);
+    if (!p) continue; // the importer filters to registry DOIs; a paper may have left since
+    p.journalNotices.push({
+      type: n.type,
+      date: n.date,
+      url: n.notice_doi ? `https://doi.org/${n.notice_doi}` : null,
+      source: n.source,
+      sourceLabel: NOTICE_SOURCES[n.source].label,
+    });
+    if (n.type === 'retraction') p.notices.retracted = true;
+    if (n.type === 'reinstatement') p.notices.retracted = false;
+    if (n.type === 'concern') p.notices.concern = true;
+    if (n.type === 'correction') p.notices.corrected = true;
+  }
+
   const flagIds = new Set(flags.map((f) => f.id));
   for (const r of rechecks) {
-    const doi = normDoi(r.data.doi);
+    const doi = normDoi(r.doi);
     const p = byDoi.get(doi);
     if (!p) throw new Error(`rechecks ${r.id}: ${doi} is not in the paper index`);
-    for (const f of r.data.flags) if (!flagIds.has(f)) throw new Error(`rechecks ${r.id}: unknown flag ${f}`);
+    for (const f of r.flags) if (!flagIds.has(f)) throw new Error(`rechecks ${r.id}: unknown flag ${f}`);
     p.reports.push({
       kind: 'recheck',
       source: 'seed42',
       sourceLabel: 'Seed42',
       id: r.id,
-      url: r.data.url,
-      signals: [...new Set(p.reports.filter((x) => x.kind === 'flag' && r.data.flags.includes(x.id)).flatMap((x) => x.signals))],
-      headline: r.data.note,
+      url: r.url,
+      signals: [...new Set(p.reports.filter((x) => x.kind === 'flag' && r.flags.includes(x.id)).flatMap((x) => x.signals))],
+      headline: r.note,
       quoted: false,
-      reported: day(r.data.date),
-      result: r.data.result,
-      flags: r.data.flags,
+      reported: r.date,
+      result: r.result,
+      flags: r.flags,
     });
   }
 
@@ -217,7 +236,7 @@ function flagReport(f: Flag): Report {
     url: f.url,
     signals: [f.signal],
     headline: f.headline,
-    quoted: true,
+    quoted: !f.headline_generated,
     reported: f.reported,
     impact: f.impact,
     severity: f.severity,

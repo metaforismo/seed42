@@ -33,9 +33,12 @@ const alt: Record<SignalId, string> = {
     'A sentence that says "counterfeit consciousness" where "artificial intelligence" is meant.',
   'impossible-statistics':
     'Twelve participants answered on a scale of 1 to 7 and the reported mean is 3.47. Twelve whole-number answers can only give a mean of 3.42 or 3.50, so 3.47 is impossible.',
-  'derived-values': 'Three replicate values: 0.693, 0.821 and 0.757. The third is exactly the average of the first two.',
-  'reporting-error': 'A table reports 18 of 60 participants as 35 percent. 18 of 60 is 30 percent.',
-  'reagent-mismatch': 'A primer sequence listed for one gene that matches a different gene.',
+  'derived-values':
+    'Three replicate values: 0.693, 0.821 and 0.757. A formula underneath shows that the third is exactly the average of the first two.',
+  'reporting-error':
+    'A table row reports 18 of 60 participants as 35 percent. The 35 is struck through in red pen and 30 is written beside it, because 18 of 60 is 30 percent.',
+  'reagent-mismatch':
+    'A primer sequence listed in a table under the gene name GAPDH. Lined up against a reference, the same sequence is found in a different gene, ACTB.',
 };
 
 const captions: Record<SignalId, string> = {
@@ -51,9 +54,12 @@ const captions: Record<SignalId, string> = {
     'An illustration of a “tortured phrase”: a standard term swapped for an odd synonym. Researchers who study paper mills have documented this pattern.',
   'impossible-statistics':
     'An illustration of the GRIM test. Whole-number answers from 12 people can only add up to a whole number, and 41.64 is not one.',
-  'derived-values': 'An illustration. The third replicate equals the mean of the other two, to every digit shown.',
-  'reporting-error': 'An illustration. The percentage does not match the counts beside it.',
-  'reagent-mismatch': 'An illustration. The listed primer binds a different gene from the one named.',
+  'derived-values':
+    'An illustration. Three replicates should wobble independently. Here the third equals the mean of the other two, to every digit shown.',
+  'reporting-error':
+    'An illustration. The percentage does not match the counts beside it. Recomputing it takes one division.',
+  'reagent-mismatch':
+    'An illustration with an invented sequence. The primer listed for one gene lines up with a different gene instead.',
 };
 
 const pens: Record<SignalId, string> = {
@@ -65,7 +71,7 @@ const pens: Record<SignalId, string> = {
   'impossible-statistics': 'no 12 answers make this',
   'derived-values': 'the mean of the other two',
   'reporting-error': '18 / 60 is 30%',
-  'reagent-mismatch': 'wrong gene',
+  'reagent-mismatch': 'binds a different gene',
 };
 
 // Band positions for the drawn blot, shared by both copies.
@@ -179,6 +185,52 @@ const bars = [40, 72, 55, 90, 63];
             3.47 × 12 = <b class="red">41.64</b>
           </span>
           <span class="dim">only whole sums are possible: 41 gives 3.42, 42 gives 3.50</span>
+        </div>
+      )
+    }
+    {
+      id === 'derived-values' && (
+        <div class="derive">
+          <div class="sheet" style="--cols:3">
+            <span class="h" />
+            <span class="h">A</span>
+            <span class="h">B</span>
+            <span class="h">C</span>
+            <span class="h" />
+            <span class="c head">Replicate 1</span>
+            <span class="c head">Replicate 2</span>
+            <span class="c head">Replicate 3</span>
+            <span class="h">1</span>
+            <span class="c">0.693</span>
+            <span class="c">0.821</span>
+            <span class="c"><mark>0.757</mark></span>
+          </div>
+          <p class="fx">
+            <span class="dim">C1 =</span> (A1 + B1) ÷ 2 <span class="dim">=</span> <mark>0.757</mark>
+          </p>
+        </div>
+      )
+    }
+    {
+      id === 'reporting-error' && (
+        <div class="report">
+          <p class="line dim">Table 2. Response to treatment</p>
+          <p class="line">
+            Responded: <b>18 of 60</b> (
+            <span class="struck">35%</span>
+            <span class="fix" aria-hidden="true">30%</span>)
+          </p>
+          <p class="line dim">18 ÷ 60 = 0.30</p>
+        </div>
+      )
+    }
+    {
+      id === 'reagent-mismatch' && (
+        <div class="align">
+          <p class="dim">Table S2. Primers</p>
+          <p class="seq"><span class="tag">GAPDH fwd</span> <span class="nw">5′ <mark>GCTGACAAGTTCCTGA</mark> 3′</span></p>
+          <p class="seq ruler" aria-hidden="true"><span class="tag" /> <span>|||||||||||||||| </span></p>
+          <p class="seq"><span class="tag">in ACTB</span> <span class="nw">5′ <mark>GCTGACAAGTTCCTGA</mark> 3′</span></p>
         </div>
       )
     }
@@ -345,6 +397,87 @@ const bars = [40, 72, 55, 90, 63];
   }
   .calc .dim {
     font-size: var(--t-xs);
+  }
+
+
+  /* Derived values */
+  .derive {
+    display: grid;
+    gap: var(--s-3);
+  }
+  .fx {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-size: var(--t-sm);
+    line-height: 1.5;
+  }
+
+  /* Reporting error: a table row with a pen correction. Red pen is for values that cannot be right. */
+  .report {
+    display: grid;
+    gap: var(--s-2);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-size: var(--t-sm);
+  }
+  .spec--lg .report {
+    font-size: var(--t-base);
+  }
+  .report p {
+    margin: 0;
+  }
+  .report b {
+    font-weight: 500;
+  }
+  .struck {
+    color: var(--redpen);
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+  }
+  .fix {
+    display: inline-block;
+    margin-left: 0.35em;
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 1.5em;
+    line-height: 1;
+    color: var(--redpen);
+    transform: rotate(-5deg) translateY(-0.15em);
+  }
+
+  /* Reagent mismatch: a sequence lined up against the wrong gene */
+  .align {
+    display: grid;
+    gap: var(--s-1);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-size: var(--t-xs);
+    line-height: 1.5;
+    min-width: 0;
+  }
+  .spec--lg .align {
+    font-size: var(--t-sm);
+  }
+  .align p {
+    margin: 0;
+  }
+  .seq {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.6em;
+    overflow-wrap: anywhere;
+  }
+  .nw {
+    white-space: nowrap;
+  }
+  .seq .tag {
+    flex: 0 0 6.5em;
+    color: var(--ink-2);
+  }
+  .seq.ruler {
+    color: var(--ink-3);
+    letter-spacing: 0.02em;
   }
 
   /* The reader's pen */

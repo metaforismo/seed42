@@ -1,0 +1,16 @@
+[
+  {"doi":"10.1016/s0092-8674(00)80804-1","type":"concern","date":"2023-01-05","notice_doi":"10.1016/j.cell.2022.12.019","source":"retraction-watch","source_id":"49735"},
+  {"doi":"10.1016/s0092-8674(00)80804-1","type":"retraction","date":"2023-09-14","notice_doi":"10.1016/j.cell.2023.08.024","source":"retraction-watch","source_id":"49334"},
+  {"doi":"10.1016/s0140-6736(20)31180-6","type":"correction","date":"2020-05-30","notice_doi":"10.1016/s0140-6736(20)31249-6","source":"retraction-watch","source_id":"23528"},
+  {"doi":"10.1016/s0140-6736(20)31180-6","type":"concern","date":"2020-06-03","notice_doi":"10.1016/s0140-6736(20)31290-3","source":"retraction-watch","source_id":"23527"},
+  {"doi":"10.1016/s0140-6736(20)31180-6","type":"retraction","date":"2020-06-05","notice_doi":"10.1016/s0140-6736(20)31324-6","source":"retraction-watch","source_id":"23529"},
+  {"doi":"10.1038/nature04533","type":"concern","date":"2022-07-14","source":"retraction-watch","source_id":"54372"},
+  {"doi":"10.1038/nature04533","type":"retraction","date":"2024-06-24","notice_doi":"10.1038/s41586-024-07691-8","source":"retraction-watch","source_id":"54364"},
+  {"doi":"10.1073/pnas.1209746109","type":"retraction","date":"2021-09-13","notice_doi":"10.1073/pnas.2115397118","source":"retraction-watch","source_id":"32321"},
+  {"doi":"10.1126/science.1058445","type":"concern","date":"2022-12-23","notice_doi":"10.1126/science.adg2860","source":"retraction-watch","source_id":"45209"},
+  {"doi":"10.1126/science.1058445","type":"retraction","date":"2023-08-31","notice_doi":"10.1126/science.adk1517","source":"retraction-watch","source_id":"47270"},
+  {"doi":"10.1126/science.1059391","type":"concern","date":"2022-12-15","notice_doi":"10.1126/science.adg2852","source":"retraction-watch","source_id":"45151"},
+  {"doi":"10.1126/science.1059391","type":"retraction","date":"2023-08-31","notice_doi":"10.1126/science.adk1521","source":"retraction-watch","source_id":"47271"},
+  {"doi":"10.1126/science.1123480","type":"retraction","date":"2024-04-18","notice_doi":"10.1126/science.adp1104","source":"retraction-watch","source_id":"53208"},
+  {"doi":"10.1158/0008-5472.can-05-1103","type":"retraction","date":"2024-03-15","notice_doi":"10.1158/0008-5472.can-24-0434","source":"retraction-watch","source_id":"53501"}
+]

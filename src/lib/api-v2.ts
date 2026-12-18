@@ -69,6 +69,7 @@ export function paperJson(p: Paper) {
     signals: p.signals,
     impact: p.impact ?? null,
     notices: p.notices,
+    journal_notices: p.journalNotices.map((n) => ({ type: n.type, date: n.date, url: n.url, source: n.source })),
     first_reported: p.firstReported,
     case: p.case ? { id: p.case.id, status: p.case.status, headline: p.case.headline, page: abs(p.case.path), json: `${SITE.url}/api/cases/${p.case.id.toLowerCase()}.json` } : null,
     reports: p.reports.map((r) => ({

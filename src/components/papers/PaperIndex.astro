@@ -1,0 +1,842 @@
+---
+/**
+ * The paper index: search, filters and a paginated list over every paper in the registry.
+ *
+ * - The server renders the first page only (50 rows), so the page works without JavaScript and can be indexed.
+ * - The browser then loads /api/v2/search.json (on idle, or at the first interaction) and does the
+ *   filtering, sorting and paging locally. Only ever one page of rows is in the DOM.
+ * - State lives in the URL (?q=&signal=&status=&source=&decade=&case=1&impact=1&sort=&page=).
+ *
+ * Rows come from ./row.ts, the filter logic from ./engine.ts.
+ */
+import { getPapers, searchRow } from '../../lib/papers';
+import { FLAG_SOURCES } from '../../lib/flags';
+import { SIGNALS, SIGNAL_IDS, STATUSES, STATUS_IDS } from '../../lib/taxonomy';
+import '../marks.css';
+import { PAGE_SIZE, decadeOf } from './engine';
+import { rowHtml, fmtInt } from './row';
+
+const papers = await getPapers();
+const total = papers.length;
+const first = papers.slice(0, PAGE_SIZE).map(searchRow);
+const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+const sourceLabels: Record<string, string> = { seed42: 'Seed42', ...Object.fromEntries(Object.values(FLAG_SOURCES).map((s) => [s.id, s.label])) };
+
+/* Facet counts for the unfiltered registry; the browser keeps them current as filters change. */
+const tally = (f: (p: (typeof papers)[number]) => string[]) => {
+  const m = new Map<string, number>();
+  for (const p of papers) for (const k of f(p)) m.set(k, (m.get(k) ?? 0) + 1);
+  return m;
+};
+const bySignal = tally((p) => p.signals);
+const byStatus = tally((p) => [p.status]);
+const bySource = tally((p) => [...new Set(p.reports.map((r) => r.source))]);
+const byDecade = tally((p) => [decadeOf(p.year ?? null)].filter(Boolean));
+const withCase = papers.filter((p) => p.case).length;
+const withImpact = papers.filter((p) => p.impact === 'changes-outcome').length;
+
+const signalOpts = SIGNAL_IDS.filter((id) => bySignal.has(id)).map((id) => ({ value: id, label: SIGNALS[id].label, n: bySignal.get(id)! }));
+const statusOpts = STATUS_IDS.filter((id) => byStatus.has(id)).map((id) => ({ value: id, label: STATUSES[id].label, n: byStatus.get(id)! }));
+const sourceOpts = Object.keys(sourceLabels).filter((id) => bySource.has(id)).map((id) => ({ value: id, label: sourceLabels[id], n: bySource.get(id)! }));
+const decadeLabel = (d: string) => (d === 'pre-2000' ? 'Before 2000' : `${d}s`);
+const decadeOpts = [...byDecade.keys()]
+  .sort((a, b) => (a === 'pre-2000' ? 1 : b === 'pre-2000' ? -1 : Number(b) - Number(a)))
+  .map((d) => ({ value: d, label: decadeLabel(d), n: byDecade.get(d)! }));
+
+const SORTS = [
+  { value: 'relevance', label: 'Best match' },
+  { value: 'ranked', label: 'Seed42 cases first' },
+  { value: 'newest', label: 'Newest reported' },
+  { value: 'cited', label: 'Most cited' },
+];
+---
+
+<div class="pindex" data-pindex data-sources={JSON.stringify(sourceLabels)} data-page-size={PAGE_SIZE}>
+  <form class="pf" role="search" aria-label="Search and filter papers" data-form>
+    <div class="pf-search">
+      <label for="pf-q">Search by title, journal or DOI</label>
+      <input id="pf-q" type="search" name="q" placeholder="Search papers" aria-describedby="pf-hint" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+      <p class="pf-hint" id="pf-hint">Paste a DOI to open that paper.</p>
+    </div>
+
+    <details class="pf-more" data-more>
+      <summary>Filters <span class="pf-n" data-active-n></span></summary>
+      <div class="pf-grid">
+        <label>
+          <span>Signal</span>
+          <select name="signal">
+            <option value="">Any signal</option>
+            {signalOpts.map((o) => <option value={o.value} data-label={o.label}>{o.label} ({fmtInt(o.n)})</option>)}
+          </select>
+        </label>
+        <label>
+          <span>Status</span>
+          <select name="status">
+            <option value="">Any status</option>
+            {statusOpts.map((o) => <option value={o.value} data-label={o.label}>{o.label} ({fmtInt(o.n)})</option>)}
+          </select>
+        </label>
+        <label>
+          <span>Reported by</span>
+          <select name="source">
+            <option value="">Any source</option>
+            {sourceOpts.map((o) => <option value={o.value} data-label={o.label}>{o.label} ({fmtInt(o.n)})</option>)}
+          </select>
+        </label>
+        <label>
+          <span>Published</span>
+          <select name="decade">
+            <option value="">Any year</option>
+            {decadeOpts.map((o) => <option value={o.value} data-label={o.label}>{o.label} ({fmtInt(o.n)})</option>)}
+          </select>
+        </label>
+        <label>
+          <span>Sort by</span>
+          <select name="sort">
+            {SORTS.map((o) => <option value={o.value} disabled={o.value === 'relevance'} selected={o.value === 'ranked'}>{o.label}</option>)}
+          </select>
+        </label>
+        <div class="pf-checks">
+          <label class="check">
+            <input type="checkbox" name="case" value="1" />
+            <span>Seed42 cases only <span class="mono" data-n-case>({fmtInt(withCase)})</span></span>
+          </label>
+          <label class="check">
+            <input type="checkbox" name="impact" value="1" />
+            <span>Changes the outcome, per the source <span class="mono" data-n-impact>({fmtInt(withImpact)})</span></span>
+          </label>
+        </div>
+      </div>
+    </details>
+  </form>
+
+  <div class="pr-bar">
+    <p class="pr-count" role="status" aria-live="polite" tabindex="-1" data-count>
+      Showing 1–{Math.min(PAGE_SIZE, total)} of {fmtInt(total)} papers
+    </p>
+    <button type="button" class="pr-clear" data-clear hidden>Clear filters</button>
+  </div>
+
+  <div class="pr-table" data-top>
+    <table aria-label="Papers in the registry" data-table>
+      <thead>
+        <tr>
+          <th scope="col" class="pr-status">Status</th>
+          <th scope="col" class="pr-paper">Paper</th>
+          <th scope="col" class="pr-signals">Signal</th>
+          <th scope="col" class="pr-src">Reported by</th>
+          <th scope="col" class="pr-cites">Cited by</th>
+        </tr>
+      </thead>
+      <tbody data-rows set:html={first.map((r) => rowHtml(r, sourceLabels)).join('')} />
+    </table>
+
+    <div class="pr-empty" data-empty hidden>
+      <p class="pr-empty-title" data-empty-title>No papers match.</p>
+      <p data-empty-text>Try fewer words, or take a filter off.</p>
+      <button type="button" class="btn" data-clear>Clear filters</button>
+    </div>
+    <div class="pr-empty" data-error hidden>
+      <p class="pr-empty-title">The full list did not load.</p>
+      <p>The first {PAGE_SIZE} papers are shown above. Check your connection and try again, or read the whole registry as <a href="/api/v2/papers.jsonl">one JSON Lines file</a>.</p>
+      <button type="button" class="btn" data-retry>Try again</button>
+    </div>
+  </div>
+
+  <nav class="pager" aria-label="Pages" data-pager hidden>
+    <a href="?page=1" rel="prev" data-prev>Previous</a>
+    <span data-page-of>Page 1 of {pages}</span>
+    <a href="?page=2" rel="next" data-next>Next</a>
+  </nav>
+
+  <noscript>
+    <p class="pr-nojs">
+      Search and filters need JavaScript. Without it you can read the first {PAGE_SIZE} papers here, or take the whole registry as
+      <a href="/api/v2/papers.jsonl">JSON Lines</a>.
+    </p>
+  </noscript>
+</div>
+
+<script>
+  import { run, buildIndex, fromQuery, toQuery, emptyState, effectiveSort, isFiltered, looksLikeDoi, normDoi, PAGE_SIZE, type Entry, type State } from './engine';
+  import { rowHtml, fmtInt } from './row';
+
+  const root = document.querySelector<HTMLElement>('[data-pindex]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+    const form = $<HTMLFormElement>('[data-form]');
+    const tbody = $<HTMLElement>('[data-rows]');
+    const table = $<HTMLElement>('[data-table]');
+    const count = $<HTMLElement>('[data-count]');
+    const pager = $<HTMLElement>('[data-pager]');
+    const empty = $<HTMLElement>('[data-empty]');
+    const errorBox = $<HTMLElement>('[data-error]');
+    const more = $<HTMLDetailsElement>('[data-more]');
+    const activeN = $<HTMLElement>('[data-active-n]');
+    const clearBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-clear]')];
+    const sourceLabels: Record<string, string> = JSON.parse(root.dataset.sources ?? '{}');
+    const input = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+    const select = (n: string) => form.elements.namedItem(n) as HTMLSelectElement;
+
+    const allowed = Object.fromEntries(
+      (['signal', 'status', 'source', 'decade', 'sort'] as const).map((k) => [k, [...select(k).options].map((o) => o.value).filter(Boolean)]),
+    );
+
+    /* ---- loading the index ---- */
+    let entries: Entry[] | null = null;
+    let loading: Promise<Entry[]> | null = null;
+    const load = () =>
+      (loading ??= fetch('/api/v2/search.json')
+        .then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.json();
+        })
+        .then((j: { rows: Entry['row'][] }) => (entries = buildIndex(j.rows)))
+        .catch((e) => {
+          loading = null;
+          throw e;
+        }));
+
+    /* ---- state <-> form <-> url ---- */
+    let state: State = fromQuery(location.search, allowed);
+
+    const toForm = () => {
+      input('q').value = state.q;
+      select('signal').value = state.signal;
+      select('status').value = state.status;
+      select('source').value = state.source;
+      select('decade').value = state.decade;
+      select('sort').value = effectiveSort(state);
+      input('case').checked = state.kase;
+      input('impact').checked = state.impact;
+    };
+    const fromForm = () => {
+      state.q = input('q').value;
+      state.signal = select('signal').value;
+      state.status = select('status').value;
+      state.source = select('source').value;
+      state.decade = select('decade').value;
+      state.kase = input('case').checked;
+      state.impact = input('impact').checked;
+    };
+
+    const urlFor = (s: State) => `${location.pathname}${toQuery(s)}`;
+
+    /* ---- rendering ---- */
+    let memoKey = '';
+    let memo: ReturnType<typeof run> | null = null;
+
+    const setFacets = (facets: ReturnType<typeof run>['facets']) => {
+      const set = (name: string, counts: Record<string, number>) => {
+        const sel = select(name);
+        for (const o of sel.options) {
+          if (!o.value) continue;
+          const n = counts[o.value] ?? 0;
+          o.textContent = `${o.dataset.label} (${fmtInt(n)})`;
+          o.disabled = n === 0 && sel.value !== o.value;
+        }
+      };
+      set('signal', facets.signal);
+      set('status', facets.status);
+      set('source', facets.source);
+      set('decade', facets.decade);
+      $('[data-n-case]').textContent = `(${fmtInt(facets.kase)})`;
+      $('[data-n-impact]').textContent = `(${fmtInt(facets.impact)})`;
+    };
+
+    const exactDoi = () => {
+      const d = normDoi(state.q);
+      return looksLikeDoi(state.q) ? entries?.find((e) => e.row[1] === d) : undefined;
+    };
+
+    function render(mode: 'push' | 'replace' | 'none') {
+      if (!entries) return;
+      const key = toQuery({ ...state, page: 1 });
+      if (key !== memoKey || !memo) {
+        memo = run(entries, state);
+        memoKey = key;
+      }
+      const { hits, facets } = memo;
+      const pages = Math.max(1, Math.ceil(hits.length / PAGE_SIZE));
+      state.page = Math.min(state.page, pages);
+      const from = (state.page - 1) * PAGE_SIZE;
+      const slice = hits.slice(from, from + PAGE_SIZE);
+
+      tbody.innerHTML = slice.map((e) => rowHtml(e.row, sourceLabels)).join('');
+      table.hidden = hits.length === 0;
+      empty.hidden = hits.length > 0;
+      errorBox.hidden = true;
+      table.removeAttribute('aria-busy');
+      if (!hits.length) {
+        const doi = looksLikeDoi(state.q);
+        $('[data-empty-title]').textContent = doi ? 'No paper with that DOI is in the registry.' : 'No papers match.';
+        $('[data-empty-text]').textContent = doi
+          ? 'That is not a clean bill of health. It only means nobody we follow has reported it. If you know of an anomaly in it, you can submit it.'
+          : 'Try fewer words, or take a filter off.';
+      }
+
+      count.textContent = hits.length
+        ? `Showing ${fmtInt(from + 1)}–${fmtInt(from + slice.length)} of ${fmtInt(hits.length)} ${hits.length === 1 ? 'paper' : 'papers'}`
+        : 'No papers match';
+
+      const filtered = isFiltered(state);
+      clearBtns.forEach((b) => {
+        if (!b.closest('[data-empty]')) b.hidden = !filtered;
+      });
+      const nActive = [state.signal, state.status, state.source, state.decade].filter(Boolean).length + Number(state.kase) + Number(state.impact);
+      activeN.textContent = nActive ? `(${nActive})` : '';
+
+      pager.hidden = pages === 1;
+      const prev = pager.querySelector<HTMLAnchorElement>('[data-prev]')!;
+      const next = pager.querySelector<HTMLAnchorElement>('[data-next]')!;
+      const link = (a: HTMLAnchorElement, page: number, on: boolean) => {
+        a.href = urlFor({ ...state, page });
+        a.dataset.page = String(page);
+        if (on) a.removeAttribute('aria-disabled');
+        else a.setAttribute('aria-disabled', 'true');
+        a.tabIndex = on ? 0 : -1;
+      };
+      link(prev, state.page - 1, state.page > 1);
+      link(next, state.page + 1, state.page < pages);
+      pager.querySelector('[data-page-of]')!.textContent = `Page ${fmtInt(state.page)} of ${fmtInt(pages)}`;
+
+      // Counts of each facet, with every other filter still applied.
+      setFacets(facets);
+      select('sort').querySelector<HTMLOptionElement>('option[value="relevance"]')!.disabled = !state.q.trim();
+      select('sort').value = effectiveSort(state);
+
+      if (mode !== 'none') {
+        const url = urlFor(state);
+        if (url !== location.pathname + location.search) history[mode === 'push' ? 'pushState' : 'replaceState'](null, '', url);
+      }
+    }
+
+    const showLoading = () => {
+      count.textContent = 'Loading the full list…';
+      table.setAttribute('aria-busy', 'true');
+    };
+
+    /** Make sure the index is here, then render. */
+    async function update(mode: 'push' | 'replace' | 'none') {
+      if (!entries) {
+        showLoading();
+        try {
+          await load();
+        } catch {
+          table.removeAttribute('aria-busy');
+          count.textContent = `Showing the first ${PAGE_SIZE} papers only`;
+          errorBox.hidden = false;
+          return;
+        }
+      }
+      render(mode);
+    }
+
+    /* ---- events ---- */
+    let typing: number | undefined;
+    const warm = () => void load().catch(() => {});
+    form.addEventListener('focusin', warm, { once: true });
+    form.addEventListener('pointerover', warm, { once: true });
+
+    form.addEventListener('input', (e) => {
+      const t = e.target as HTMLElement;
+      if (t === input('q')) {
+        clearTimeout(typing);
+        typing = window.setTimeout(() => {
+          fromForm();
+          state.page = 1;
+          void update('replace');
+        }, 140);
+      }
+    });
+    form.addEventListener('change', (e) => {
+      if (e.target === input('q')) return;
+      // "Best match" is the default while searching, "ranked" otherwise: only a deliberate choice is stored.
+      if (e.target === select('sort')) {
+        const v = select('sort').value as State['sort'];
+        state.sort = v === (state.q.trim() ? 'relevance' : 'ranked') ? '' : v;
+      }
+      fromForm();
+      state.page = 1;
+      void update('push');
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearTimeout(typing);
+      fromForm();
+      state.page = 1;
+      await update('push');
+      const hit = exactDoi();
+      if (hit) location.assign(`/papers/${encodeURIComponent(hit.row[0])}/`);
+    });
+    // A pasted DOI or doi.org link that is in the registry opens that paper straight away.
+    input('q').addEventListener('paste', () =>
+      setTimeout(async () => {
+        if (!looksLikeDoi(input('q').value)) return;
+        clearTimeout(typing);
+        fromForm();
+        state.page = 1;
+        await update('push');
+        const hit = exactDoi();
+        if (hit) location.assign(`/papers/${encodeURIComponent(hit.row[0])}/`);
+      }),
+    );
+
+    pager.addEventListener('click', (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-page]');
+      if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      if (a.getAttribute('aria-disabled') === 'true') return;
+      state.page = Number(a.dataset.page);
+      render('push');
+      $('[data-top]').scrollIntoView({ block: 'start' });
+      count.focus({ preventScroll: true });
+    });
+
+    clearBtns.forEach((b) =>
+      b.addEventListener('click', () => {
+        state = emptyState();
+        toForm();
+        void update('push');
+        if (b.closest('[data-empty]')) input('q').focus();
+      }),
+    );
+    root.querySelector('[data-retry]')?.addEventListener('click', () => void update('none'));
+
+    window.addEventListener('popstate', () => {
+      state = fromQuery(location.search, allowed);
+      toForm();
+      void update('none');
+    });
+
+    // On a narrow screen the filters sit behind a disclosure; on a wide one they are always open.
+    const wide = matchMedia('(min-width: 48rem)');
+    const sync = () => {
+      if (wide.matches) more.open = true;
+    };
+    sync();
+    wide.addEventListener('change', sync);
+
+    /* ---- start ---- */
+    toForm();
+    const startsFiltered = isFiltered(state) || state.page > 1 || !!state.sort;
+    if (startsFiltered) {
+      if (state.signal || state.status || state.source || state.decade || state.kase || state.impact) more.open = true;
+      void update('replace');
+    } else {
+      const idle: (f: () => void) => void = (window as any).requestIdleCallback ? (f) => (window as any).requestIdleCallback(f, { timeout: 4000 }) : (f) => setTimeout(f, 2000);
+      const net = (navigator as any).connection;
+      if (!net?.saveData && !/^(slow-2g|2g|3g)$/.test(net?.effectiveType ?? '')) idle(warm);
+    }
+  }
+</script>
+
+<style is:global>
+  /* ---------- Toolbar: the formula bar of the grid ---------- */
+  .pindex .pf {
+    display: none; /* needs JavaScript */
+    background: var(--gutter);
+    border: var(--rule-strong);
+    border-bottom: 0;
+    padding: var(--s-4);
+    gap: var(--s-3);
+  }
+  html.js .pindex .pf {
+    display: grid;
+  }
+  .pindex .pf label {
+    display: grid;
+    gap: var(--s-1);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 85%;
+    color: var(--ink-2);
+  }
+  .pindex .pf input[type='search'],
+  .pindex .pf select {
+    font: inherit;
+    font-size: var(--t-base);
+    font-weight: 400;
+    font-stretch: 100%;
+    color: var(--ink);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-radius: var(--radius);
+    padding: 0.55em 0.75em;
+    width: 100%;
+    min-width: 0;
+    height: 2.75rem;
+    line-height: 1.2;
+  }
+  .pindex .pf input[type='search'] {
+    height: 3.25rem;
+    font-size: var(--t-md);
+  }
+  .pindex .pf .pf-hint {
+    margin: 0;
+    font-size: var(--t-xs);
+    font-weight: 400;
+    font-stretch: 100%;
+    color: var(--ink-2);
+  }
+  .pindex .pf input::placeholder {
+    color: var(--ink-3);
+    font-size: var(--t-base);
+  }
+  .pindex .pf input:focus-visible,
+  .pindex .pf select:focus-visible {
+    outline: var(--select);
+    outline-offset: -1px;
+  }
+  .pindex .pf summary {
+    cursor: pointer;
+    font-weight: 650;
+    font-stretch: 90%;
+    font-size: var(--t-sm);
+    color: var(--ballpoint);
+    padding: var(--s-2) 0;
+    min-height: 2.5rem;
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+  }
+  .pindex .pf-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-3);
+    padding-top: var(--s-2);
+  }
+  .pindex .pf-checks {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-5);
+  }
+  .pindex .pf label.check {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s-2);
+    font-size: var(--t-sm);
+    font-weight: 500;
+    font-stretch: 100%;
+    color: var(--ink);
+    min-height: 2rem;
+    cursor: pointer;
+  }
+  .pindex .pf .check input {
+    width: 1.05rem;
+    height: 1.05rem;
+    margin: 0;
+    flex: none;
+    align-self: center;
+    accent-color: var(--ink);
+  }
+  .pindex .pf .check .mono {
+    color: var(--ink-2);
+    font-size: var(--t-xs);
+  }
+  @media (min-width: 48rem) {
+    .pindex .pf summary {
+      display: none;
+    }
+    .pindex .pf-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      padding-top: 0;
+    }
+  }
+
+  .pindex .pr-bar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s-4);
+    padding: var(--s-2) var(--s-4);
+    min-height: 2.5rem;
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-bottom: 0;
+  }
+  .pindex .pr-count {
+    margin: 0;
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+    color: var(--ink-2);
+  }
+  .pindex .pr-count:focus {
+    outline: none;
+  }
+  .pindex .pr-clear {
+    font: inherit;
+    font-size: var(--t-sm);
+    color: var(--ballpoint);
+    background: none;
+    border: 0;
+    padding: 0.25em 0;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    cursor: pointer;
+  }
+  .pindex .pr-clear[hidden] {
+    display: none;
+  }
+
+  /* ---------- The grid ---------- */
+  .pindex .pr-table {
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  .pindex table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .pindex table[hidden] {
+    display: none;
+  }
+  .pindex th,
+  .pindex td {
+    text-align: left;
+    vertical-align: top;
+    border-bottom: var(--rule);
+    padding: var(--s-3) var(--s-4);
+  }
+  .pindex thead th {
+    background: var(--gutter);
+    font-weight: 650;
+    font-stretch: 80%;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    padding-block: var(--s-2);
+    border-bottom: var(--rule-strong);
+  }
+  .pindex tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .pindex .pr-status {
+    width: 9.5rem;
+  }
+  .pindex .pr-signals {
+    width: 13rem;
+  }
+  .pindex .pr-src {
+    width: 8rem;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .pindex .pr-cites {
+    width: 6.5rem;
+    text-align: right;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .pindex thead .pr-cites {
+    font-family: var(--font-sans);
+    font-size: var(--t-sm);
+  }
+  .pindex tbody tr.pr {
+    position: relative;
+  }
+  .pindex tbody tr.pr:hover td {
+    background: #f7f9fc;
+  }
+  .pindex tbody tr.pr:focus-within td {
+    background: var(--ballpoint-wash);
+  }
+  /* A Seed42 case: the one mark of ours in a list of other people's flags. */
+  .pindex tr.pr--case td:first-child {
+    box-shadow: inset 3px 0 0 var(--ink);
+  }
+  .pindex .pr-case {
+    display: inline-block;
+    margin-bottom: var(--s-1);
+    padding: 0.05em 0.45em;
+    font-size: var(--t-xs);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+  }
+  .pindex .pr-title {
+    display: block;
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    font-weight: 500;
+    font-size: 1.125rem;
+    line-height: 1.3;
+    letter-spacing: -0.006em;
+    color: var(--ink);
+    text-decoration: none;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+  .pindex .pr-title::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .pindex .pr-title:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+  .pindex .pr-title:focus-visible {
+    outline: none;
+  }
+  .pindex tbody tr.pr:has(.pr-title:focus-visible) {
+    outline: var(--select);
+    outline-offset: -2px;
+  }
+  .pindex .pr-meta {
+    display: block;
+    margin-top: var(--s-1);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .pindex .pr-impact {
+    color: var(--ink);
+    font-weight: 600;
+    font-stretch: 90%;
+  }
+  .pindex .pr-signals .signal-mark {
+    margin: 0 var(--s-1) var(--s-1) 0;
+    font-size: var(--t-xs);
+  }
+  .pindex .pr-signals .signal-mark {
+    pointer-events: none;
+  }
+
+  .pindex .pr-empty {
+    padding: var(--s-7) var(--s-5);
+    max-width: 40rem;
+  }
+  .pindex .pr-empty[hidden] {
+    display: none;
+  }
+  .pindex .pr-empty p {
+    color: var(--ink-2);
+  }
+  .pindex .pr-empty-title {
+    font-family: var(--font-serif);
+    font-size: var(--t-lg);
+    line-height: 1.2;
+    color: var(--ink) !important;
+    margin-bottom: var(--s-2);
+  }
+
+  /* ---------- Pager ---------- */
+  .pindex .pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-4);
+    margin-top: var(--s-4);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+  }
+  .pindex .pager[hidden] {
+    display: none;
+  }
+  .pindex .pager a,
+  .pindex .pager a[aria-disabled='true'] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 var(--s-4);
+    color: var(--ink);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-radius: var(--radius);
+    text-decoration: none;
+  }
+  .pindex .pager a:hover {
+    border-color: var(--ink);
+  }
+  .pindex .pager a[aria-disabled='true'] {
+    color: var(--ink-3);
+    background: transparent;
+    border-style: dashed;
+    pointer-events: none;
+  }
+  .pindex .pager span {
+    color: var(--ink-2);
+  }
+  .pindex .pr-nojs {
+    margin-top: var(--s-4);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+
+  /* ---------- Stacked rows on narrow screens ---------- */
+  @media (max-width: 52rem) {
+    .pindex table,
+    .pindex tbody {
+      display: block;
+    }
+    .pindex thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    .pindex tbody tr.pr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--s-2) var(--s-3);
+      padding: var(--s-4);
+      border-bottom: var(--rule);
+    }
+    .pindex tbody tr.pr:last-child {
+      border-bottom: 0;
+    }
+    .pindex tbody tr.pr--case {
+      box-shadow: inset 3px 0 0 var(--ink);
+    }
+    .pindex tr.pr--case td:first-child {
+      box-shadow: none;
+    }
+    .pindex tbody td {
+      display: block;
+      padding: 0;
+      border: 0;
+      width: auto;
+      background: none !important;
+    }
+    .pindex td.pr-status {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .pindex td.pr-cites {
+      grid-column: 2;
+      grid-row: 1;
+      text-align: right;
+      align-self: center;
+    }
+    .pindex td.pr-cites::before {
+      content: attr(data-label) ' ';
+      font-family: var(--font-sans);
+    }
+    .pindex td.pr-paper {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .pindex td.pr-signals {
+      grid-column: 1 / -1;
+      grid-row: 3;
+    }
+    .pindex td.pr-src {
+      grid-column: 1 / -1;
+      grid-row: 4;
+      width: auto;
+    }
+    .pindex td.pr-src::before {
+      content: attr(data-label) ': ';
+    }
+    .pindex .pr-title {
+      font-size: 1.125rem;
+    }
+  }
+</style>

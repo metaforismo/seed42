@@ -1,0 +1,530 @@
+---
+/**
+ * "Check a paper": paste a DOI, a doi.org link, or any article URL that contains a DOI, and learn whether
+ * the paper is in the registry. Runs entirely in the browser against static files, so it stays cheap at any size:
+ *
+ *   1. find the DOI in the input, normalise it (lowercase, no resolver prefix);
+ *   2. sha256 it with crypto.subtle and take the first two hex characters (SHARD_RULE in src/lib/api-v2.ts);
+ *   3. fetch /api/v2/lookup/{xx}.json (one small shard, cached for the session) and read papers[doi].
+ *
+ * Usage:
+ *   <DoiLookup size="hero" papers={2116} sources={2} example="10.1038/s41467-019-13889-6" />
+ *
+ * Props (all optional):
+ *   size     'hero' (large field, visible label) or 'compact' (for a toolbar or a list page). Default 'hero'.
+ *   papers   how many papers the registry holds, used in the "nothing found" sentence.
+ *   sources  how many sources those papers come from (Seed42 counts as one).
+ *   example  a DOI that is in the registry; adds a "try an example" button.
+ *   id       prefix for element ids. Set it if the component appears twice on one page.
+ *
+ * Behaviour: Enter or the button runs the lookup; the last DOI is kept in ?doi= (other query parameters are left
+ * alone) and a page that loads with ?doi= runs the lookup at once, so a result can be shared. Results are announced
+ * through an aria-live region; after a submit, focus moves to the result heading.
+ * Server-passed lookups are never trusted as HTML: every value is written with textContent.
+ */
+import '../marks.css';
+import { STATUSES, SIGNALS } from '../../lib/taxonomy';
+import { FLAG_SOURCES } from '../../lib/flags';
+
+interface Props {
+  size?: 'hero' | 'compact';
+  papers?: number;
+  sources?: number;
+  example?: string;
+  id?: string;
+}
+const { size = 'hero', papers, sources, example, id = 'doi' } = Astro.props;
+
+const dict = {
+  statuses: Object.fromEntries(Object.entries(STATUSES).map(([k, v]) => [k, { label: v.label, explain: v.explain }])),
+  signals: Object.fromEntries(Object.entries(SIGNALS).map(([k, v]) => [k, v.label])),
+  sources: { seed42: 'Seed42', ...Object.fromEntries(Object.values(FLAG_SOURCES).map((s) => [s.id, s.label])) },
+  papers: papers ?? null,
+  sourceCount: sources ?? null,
+};
+---
+
+<section class:list={['lk', `lk--${size}`]} data-lookup aria-label="Check a paper">
+  <form class="lk-form" role="search" method="get" action="" novalidate data-form>
+    <label class="lk-label" for={`${id}-input`}>Paper DOI or link</label>
+    <div class="lk-field">
+      <input
+        class="lk-input"
+        id={`${id}-input`}
+        name="doi"
+        type="text"
+        inputmode="url"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        placeholder="10.1038/s41586-020-2649-2"
+        aria-describedby={`${id}-hint`}
+        data-input
+      />
+      <button class="btn btn-primary lk-go" type="submit">Check paper</button>
+    </div>
+    <p class="lk-hint" id={`${id}-hint`}>
+      Paste a DOI, a doi.org link, or an article link that contains one.
+      {
+        example && (
+          <>
+            {' '}
+            <button class="lk-example" type="button" data-example={example}>
+              Try an example
+            </button>
+          </>
+        )
+      }
+    </p>
+  </form>
+  <div class="lk-out" aria-live="polite" data-out></div>
+  <script type="application/json" data-dict set:html={JSON.stringify(dict).replace(/</g, '\\u003c')} />
+</section>
+
+<script>
+  type Summary = {
+    slug: string;
+    title: string;
+    journal: string | null;
+    year: number | null;
+    status: string;
+    signals: string[];
+    case: string | null;
+    sources: string[];
+    reports: number;
+    retracted: boolean;
+  };
+  type Dict = {
+    statuses: Record<string, { label: string; explain: string }>;
+    signals: Record<string, string>;
+    sources: Record<string, string>;
+    papers: number | null;
+    sourceCount: number | null;
+  };
+
+  const DOI_RE = /10\.\d{4,9}\/[^\s"<>]+/i;
+  const OPENERS: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+  const count = (s: string, c: string) => s.split(c).length - 1;
+
+  /** Pull a normalised DOI out of whatever was pasted, or null. */
+  function extractDoi(raw: string): string | null {
+    let s = raw.trim();
+    if (!s) return null;
+    try {
+      s = decodeURIComponent(s);
+    } catch {
+      /* keep the text as typed */
+    }
+    const isUrl = /^https?:\/\//i.test(s);
+    const m = s.match(DOI_RE);
+    if (!m) return null;
+    let d = m[0];
+    if (isUrl) {
+      d = d.replace(/[?#].*$/, '');
+      d = d.replace(/\/(full|pdf|epdf|abstract|fulltext|figures|references|suppinfo)$/i, '');
+    }
+    // Trailing punctuation from a sentence or a bracket; a closing bracket stays if it is balanced inside the DOI.
+    for (let again = true; again; ) {
+      again = false;
+      const t = d.replace(/[.,;:'"!]+$/, '');
+      if (t !== d) {
+        d = t;
+        again = true;
+      }
+      const last = d.slice(-1);
+      const open = OPENERS[last];
+      if (open && count(d, last) > count(d, open)) {
+        d = d.slice(0, -1);
+        again = true;
+      }
+    }
+    d = d.toLowerCase();
+    return /^10\.\d{4,9}\/\S+$/.test(d) ? d : null;
+  }
+
+  async function shardOf(doi: string): Promise<string> {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(doi));
+    return new Uint8Array(digest)[0].toString(16).padStart(2, '0');
+  }
+
+  const shards = new Map<string, Promise<Record<string, Summary>>>();
+  function loadShard(xx: string) {
+    let p = shards.get(xx);
+    if (!p) {
+      p = (async () => {
+        const r = await fetch(`/api/v2/lookup/${xx}.json`);
+        if (!r.ok) throw new Error(`lookup ${r.status}`);
+        return ((await r.json()) as { papers: Record<string, Summary> }).papers;
+      })();
+      shards.set(xx, p);
+      p.catch(() => shards.delete(xx));
+    }
+    return p;
+  }
+
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  const join = (names: string[]) =>
+    names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
+
+  function init(root: HTMLElement) {
+    const form = root.querySelector<HTMLFormElement>('[data-form]')!;
+    const input = root.querySelector<HTMLInputElement>('[data-input]')!;
+    const out = root.querySelector<HTMLElement>('[data-out]')!;
+    const dict: Dict = JSON.parse(root.querySelector('[data-dict]')!.textContent || '{}');
+    let run = 0;
+
+    const show = (node: HTMLElement | null, focusHeading: boolean) => {
+      out.replaceChildren(...(node ? [node] : []));
+      if (focusHeading) node?.querySelector<HTMLElement>('[data-heading]')?.focus();
+    };
+    const setInvalid = (on: boolean) => {
+      if (on) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    };
+    const remember = (doi: string | null) => {
+      const url = new URL(location.href);
+      if (doi) url.searchParams.set('doi', doi);
+      else url.searchParams.delete('doi');
+      history.replaceState(null, '', url);
+    };
+
+    const heading = (text: string | (string | Node)[]) => {
+      const h = el('h3', 'lk-title');
+      h.tabIndex = -1;
+      h.dataset.heading = '';
+      if (typeof text === 'string') h.textContent = text;
+      else h.append(...text);
+      return h;
+    };
+
+    const note = (title: string, body: string) => {
+      const box = el('div', 'lk-card lk-card--note pencil-box');
+      box.append(heading(title), el('p', 'lk-text', body));
+      return box;
+    };
+
+    function hit(doi: string, s: Summary) {
+      const card = el('article', 'lk-card lk-card--hit');
+      const top = el('div', 'lk-top');
+      top.append(el('span', 'lk-found', 'In the registry'));
+      const st = dict.statuses[s.status];
+      const mark = el('span', `status-mark status-mark--${s.status}`, st?.label ?? s.status);
+      if (st) mark.title = st.explain;
+      top.append(mark);
+      const body = el('div', 'lk-body');
+
+      const sig = el('p', 'lk-sigs');
+      s.signals.forEach((id) => sig.append(el('span', 'signal-mark', dict.signals[id] ?? id)));
+      const h = heading(s.title);
+      const meta = el('p', 'lk-meta');
+      meta.append(...[s.journal, s.year ? String(s.year) : null].filter(Boolean).map((t, i) => el('span', i ? 'lk-year' : 'lk-journal', t!)));
+      meta.append(el('span', 'mono lk-doi', doi));
+
+      const facts = el('p', 'lk-facts');
+      const names = s.sources.map((x) => dict.sources[x] ?? x);
+      if (s.case) {
+        const a = el('a', 'mono', s.case);
+        a.href = `/cases/${s.case.toLowerCase()}/`;
+        facts.append('Seed42 case ', a, '. ');
+      }
+      facts.append(`${plural(s.reports, 'report', 'reports')} from ${join(names)}.`);
+
+      const explain = el('p', 'lk-explain', st?.explain ?? '');
+      const open = el('a', 'btn btn-primary lk-open', 'Open the paper page');
+      open.href = `/papers/${s.slug}/`;
+
+      body.append(h, meta);
+      if (s.signals.length) body.append(sig);
+      body.append(facts);
+      if (st) body.append(explain);
+      body.append(open);
+      card.append(top, body);
+      return card;
+    }
+
+    function miss(doi: string) {
+      const box = el('div', 'lk-card lk-card--note pencil-box');
+      const n = dict.papers;
+      const m = dict.sourceCount;
+      box.append(
+        heading(['Nothing in the registry for ', el('span', 'mono lk-doi', doi), '.']),
+        el(
+          'p',
+          'lk-text',
+          n && m
+            ? `That only means no one has reported it here: Seed42 holds ${n.toLocaleString('en-GB')} papers from ${plural(m, 'source', 'sources')}.`
+            : 'That only means no one has reported it here.',
+        ),
+      );
+      const more = el('p', 'lk-text lk-quiet');
+      const a = el('a', undefined, 'Submit a finding');
+      a.href = '/submit';
+      more.append('Seen something in this paper? ', a, '.');
+      box.append(more);
+      return box;
+    }
+
+    async function lookup(raw: string, fromUser: boolean) {
+      const mine = ++run;
+      const doi = extractDoi(raw);
+      if (!doi) {
+        setInvalid(true);
+        const msg = el('div', 'lk-card lk-card--note pencil-box');
+        msg.append(
+          el('p', 'lk-text', raw.trim() ? 'That doesn’t look like a DOI.' : 'Paste a DOI to check it.'),
+          el('p', 'lk-text lk-quiet', 'Expected a DOI such as 10.1038/s41586-020-2649-2, a doi.org link, or an article link that contains one.'),
+        );
+        msg.firstElementChild!.classList.add('lk-lead');
+        show(msg, false);
+        if (fromUser) input.focus();
+        return;
+      }
+      setInvalid(false);
+      remember(doi);
+      const wait = el('p', 'lk-wait');
+      wait.append('Checking ', el('span', 'mono', doi), '…');
+      show(wait, false);
+      try {
+        const xx = await shardOf(doi);
+        const table = await loadShard(xx);
+        if (mine !== run) return;
+        const found = Object.prototype.hasOwnProperty.call(table, doi) ? table[doi] : undefined;
+        show(found ? hit(doi, found) : miss(doi), fromUser);
+      } catch {
+        if (mine !== run) return;
+        const msg = note('Couldn’t reach the registry.', 'Check your connection and try again. Nothing was found or ruled out.');
+        show(msg, fromUser);
+      }
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      void lookup(input.value, true);
+    });
+    input.addEventListener('input', () => setInvalid(false));
+    root.querySelector<HTMLButtonElement>('[data-example]')?.addEventListener('click', (e) => {
+      input.value = (e.currentTarget as HTMLElement).dataset.example ?? '';
+      void lookup(input.value, true);
+    });
+
+    // A shared link: run it on load, without stealing focus
+    const q = new URL(location.href).searchParams.get('doi');
+    if (q) {
+      input.value = q;
+      void lookup(q, false);
+    }
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-lookup]').forEach(init);
+</script>
+
+<style is:global>
+  .lk {
+    --lk-h: 3.25rem;
+  }
+  .lk--hero {
+    --lk-h: 3.75rem;
+  }
+  .lk-label {
+    display: block;
+    margin-bottom: var(--s-2);
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 88%;
+    color: var(--ink-2);
+  }
+  .lk--compact .lk-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .lk-field {
+    display: flex;
+    align-items: stretch;
+    gap: var(--s-3);
+  }
+  .lk-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: var(--lk-h);
+    padding: 0 var(--s-4);
+    font-family: var(--font-mono);
+    font-size: var(--t-base);
+    font-variant-numeric: tabular-nums slashed-zero;
+    color: var(--ink);
+    background: var(--sheet);
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+  }
+  .lk--hero .lk-input {
+    font-size: 1.1875rem;
+  }
+  .lk-input::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
+  .lk-input[aria-invalid='true'] {
+    border-style: dashed;
+  }
+  .lk-go {
+    flex: none;
+    min-height: var(--lk-h);
+    margin-right: 4px; /* room for the fill handle */
+    padding-inline: 1.5em;
+  }
+  .lk--hero .lk-go {
+    font-size: 1.125rem;
+  }
+  .lk-hint {
+    margin: var(--s-3) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .lk-example {
+    padding: 0;
+    font: inherit;
+    font-weight: 650;
+    color: var(--ballpoint);
+    background: none;
+    border: 0;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    cursor: pointer;
+  }
+  .lk-example:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .lk-out {
+    margin-top: var(--s-4);
+  }
+  .lk-out:empty {
+    display: none;
+  }
+  .lk-wait {
+    margin: 0;
+    padding-block: var(--s-3);
+    color: var(--ink-2);
+    font-size: var(--t-sm);
+    overflow-wrap: anywhere;
+  }
+  .lk-card {
+    background: var(--sheet);
+    border: 1px solid var(--grid-2);
+    animation: lk-in 200ms var(--ease-out) both;
+  }
+  @keyframes lk-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  .lk-card--note {
+    padding: var(--s-4) var(--s-5);
+    border: 1px dashed var(--pencil);
+  }
+  .lk-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    padding: var(--s-2) var(--s-4);
+    background: var(--gutter);
+    border-bottom: 1px solid var(--grid-2);
+  }
+  .lk-found {
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 88%;
+    color: var(--ink-2);
+  }
+  .lk-body {
+    padding: var(--s-5);
+  }
+  .lk-title {
+    font-size: var(--t-lg);
+    line-height: 1.18;
+    margin: 0 0 var(--s-2);
+    overflow-wrap: anywhere;
+  }
+  .lk-card--note .lk-title {
+    font-size: var(--t-md);
+  }
+  .lk-title:focus-visible {
+    outline-offset: 4px;
+  }
+  .lk-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--s-2);
+    margin: 0 0 var(--s-3);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .lk-journal,
+  .lk-year {
+    font-weight: 560;
+  }
+  .lk-journal::after {
+    content: '·';
+    margin-left: var(--s-2);
+    color: var(--ink-3);
+  }
+  .lk-year::after {
+    content: '·';
+    margin-left: var(--s-2);
+    color: var(--ink-3);
+  }
+  .lk-doi {
+    overflow-wrap: anywhere;
+    font-size: 0.9em;
+  }
+  .lk-sigs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    margin: 0 0 var(--s-3);
+  }
+  .lk-facts {
+    margin: 0 0 var(--s-2);
+  }
+  .lk-explain {
+    margin: 0 0 var(--s-4);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    max-width: 56ch;
+  }
+  .lk-text {
+    margin: 0 0 var(--s-2);
+    max-width: 60ch;
+  }
+  .lk-lead {
+    font-weight: 650;
+  }
+  .lk-quiet {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 36rem) {
+    .lk-field {
+      flex-direction: column;
+    }
+    .lk-go {
+      margin-right: 0;
+      justify-content: center;
+    }
+    .lk-body {
+      padding: var(--s-4);
+    }
+  }
+</style>

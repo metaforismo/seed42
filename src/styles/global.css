@@ -311,6 +311,52 @@ svg {
   white-space: nowrap;
 }
 
+/*
+ * Shared utilities for pages that build markup in the browser (where a scoped component style cannot reach).
+ * Status and signal marks built in the browser use .status-mark / .signal-mark from
+ * src/components/marks.css (import it in the component), the same classes <Status> and <SignalTag> use.
+ *
+ *   .src-quote
+ *       An attributed headline from an outside source (a flag's headline). Always a quote, never our voice:
+ *       <blockquote class="src-quote"><p>The source's words.</p><footer>Audit Science, 13 Dec 2026, <a>source report</a></footer></blockquote>
+ *       The quotation marks are drawn by CSS; do not type them.
+ *   .pencil-box
+ *       Dashed pencil outline on a sheet: caveats, innocent explanations, "this only means" notes.
+ */
+.src-quote {
+  margin: 0;
+  padding: 0 0 0 var(--s-4);
+  border-left: 3px solid var(--grid-2);
+}
+.src-quote p {
+  margin: 0 0 var(--s-2);
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: var(--t-md);
+  line-height: 1.3;
+  color: var(--ink);
+}
+.src-quote p::before {
+  content: '\201C';
+}
+.src-quote p::after {
+  content: '\201D';
+}
+.src-quote footer {
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+.pencil-box {
+  padding: var(--s-4) var(--s-5);
+  background: var(--sheet);
+  border: 1px dashed var(--pencil);
+  border-radius: var(--radius);
+}
+.pencil-box > :last-child {
+  margin-bottom: 0;
+}
+
 /* Reduced motion: no delays, no movement. Marks and notes simply appear in their final state. */
 @media (prefers-reduced-motion: reduce) {
   *,

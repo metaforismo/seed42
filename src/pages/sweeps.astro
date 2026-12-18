@@ -5,6 +5,23 @@ import SignalTag from '../components/SignalTag.astro';
 import PageHead from '../components/explain/PageHead.astro';
 import Reservation from '../components/explain/Reservation.astro';
 import { fmtDate, newLeadUrl } from '../lib/taxonomy';
+import { getFlags, FLAG_SOURCES } from '../lib/flags';
+import { papersCounts } from '../lib/api-v2';
+
+const nf = (n: number) => n.toLocaleString('en-GB');
+const counts = await papersCounts();
+const flags = getFlags();
+/** What we hold from each source we import: flags, papers, and when the importer last saw it listed. */
+const imported = Object.values(FLAG_SOURCES).map((src) => {
+  const mine = flags.filter((f) => f.source === src.id);
+  return {
+    ...src,
+    flags: mine.length,
+    papers: counts.by_source[src.id] ?? 0,
+    gone: mine.filter((f) => f.gone).length,
+    checked: mine.reduce((a, f) => (f.checked > a ? f.checked : a), ''),
+  };
+});
 
 const sweeps = (await getCollection('sweeps')).sort((a, b) => b.data.published.valueOf() - a.data.published.valueOf());
 const rendered = await Promise.all(sweeps.map(async (s) => ({ s, Content: (await render(s)).Content })));
@@ -34,40 +51,41 @@ const extras = (data: Record<string, unknown>) =>
 
 // Rows in each card: header, run by, published, signals, scanned, flagged, method, caveat, notes, sources, plus extras.
 const maxExtras = Math.max(0, ...rendered.map(({ s }) => extras(s.data as Record<string, unknown>).length));
-const rowCount = 9 + maxExtras;
+const rowCount = 10 + maxExtras;
 ---
 
-<Base title="Sweeps" description="Large automated scans of the scientific literature, side by side: who ran each, what it checked, what it flagged, and where it can go wrong.">
+<Base title="Sweeps and sources" description="Large automated scans of the scientific literature and the projects behind them: which ones Seed42 imports as flags, which it only lists, and where each can go wrong.">
   <div class="wrap">
     <PageHead>
-      <Fragment slot="title">Sweeps, side by side</Fragment>
-      A sweep is a large automated scan that flags many papers at once. Here is who ran each one, what it checked, what it
-      flagged and where it can go wrong.
+      <Fragment slot="title">Sweeps and sources</Fragment>
+      A sweep is a large automated scan that flags many papers at once. Some we import as flags, and the rest we only list. Either
+      way, a flag means <em>look here</em>, and at this scale some will be wrong.
     </PageHead>
 
-    <ol class="path" aria-label="How a sweep becomes a case">
-      <li>
-        <span class="step mono">1</span>
-        <div>
-          <h2>A sweep scans</h2>
-          <p>Software checks thousands or millions of papers for one pattern.</p>
-        </div>
-      </li>
-      <li>
-        <span class="step mono">2</span>
-        <div>
-          <h2>Its flags are leads</h2>
-          <p>A flag means “look here”. At this scale some flags will be wrong.</p>
-        </div>
-      </li>
-      <li>
-        <span class="step mono">3</span>
-        <div>
-          <h2>A person checks</h2>
-          <p>A flag can become a case once it is tied to one paper and a check anyone can rerun.</p>
-        </div>
-      </li>
-    </ol>
+    <section class="imports" aria-labelledby="imports-h">
+      <h2 id="imports-h">Imported as flags</h2>
+      <ul class="imp-list">
+        {
+          imported.map((src) => (
+            <li class="imp">
+              <p class="imp-name"><a href={src.url} rel="noopener">{src.label}</a></p>
+              <p class="imp-count"><span class="mono num">{nf(src.flags)}</span> flags on {nf(src.papers)} papers</p>
+              <p class="imp-method">{src.method}</p>
+              <p class="imp-meta">
+                Last seen listed {fmtDate(new Date(src.checked))}.{src.gone > 0 && ` ${nf(src.gone)} no longer listed, kept with a note.`}
+                <a href={`/papers?source=${src.id}`}>Browse the papers</a>
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="imp-note">
+        Imported flags are the source’s claims. We show their headline as a quote, link to their report and have not rerun them.{' '}
+        <a href="/principles#flags">How we treat flags</a>
+      </p>
+    </section>
+
+    <h2 class="all-h">All sweeps</h2>
 
     <ul class="cards" style={`--rows:${rowCount}`}>
       {
@@ -98,6 +116,21 @@ const rowCount = 9 + maxExtras;
               <div class="r">
                 <p class="k">Papers flagged</p>
                 <p class="v"><span class="hl">{s.data.flagged}</span></p>
+              </div>
+              <div class="r">
+                <p class="k">In Seed42</p>
+                <p class="v">
+                  {
+                    FLAG_SOURCES[s.id] ? (
+                      <>
+                        <strong>{nf(flags.filter((f) => f.source === s.id).length)} flags imported.</strong>{' '}
+                        <a href={`/papers?source=${s.id}`}>Browse the papers</a>
+                      </>
+                    ) : (
+                      <span class="muted">Listed only. We do not import its findings.</span>
+                    )
+                  }
+                </p>
               </div>
               <div class="r">
                 <p class="k">Method</p>
@@ -172,42 +205,56 @@ const rowCount = 9 + maxExtras;
 </Base>
 
 <style>
-  /* From scan to case */
-  .path {
+  /* Sources we import */
+  .imports {
+    margin-bottom: var(--s-8);
+    max-width: 56rem;
+  }
+  .imports h2,
+  .all-h {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-4);
+  }
+  .imp-list {
     list-style: none;
-    margin: 0 0 var(--s-8);
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    border: var(--rule-strong);
-    background: var(--sheet);
-  }
-  .path li {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: var(--s-4);
-    padding: var(--s-4) var(--s-5);
-    border-left: var(--rule);
-  }
-  .path li:first-child {
-    border-left: 0;
-  }
-  .step {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    font-weight: 500;
-    box-shadow: inset 0 0 0 1.5px var(--ballpoint);
-    color: var(--ballpoint);
-  }
-  .path h2 {
-    font-size: var(--t-md);
-    margin-bottom: var(--s-1);
-  }
-  .path p {
     margin: 0;
+    padding: 0;
+  }
+  .imp {
+    padding: var(--s-4) var(--s-5);
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  .imp p {
+    margin: 0 0 var(--s-2);
     font-size: var(--t-sm);
+  }
+  .imp-name {
+    font-family: var(--font-serif);
+    font-size: var(--t-md) !important;
+    line-height: 1.2;
+  }
+  .imp-count .num {
+    font-size: var(--t-md);
+    font-weight: 500;
+  }
+  .imp-method {
+    color: var(--ink-2);
+    max-width: 62ch;
+  }
+  .imp-meta {
+    color: var(--ink-2);
+    margin: 0 !important;
+  }
+  .imp-meta a {
+    margin-left: var(--s-3);
+  }
+  .imp-note {
+    margin: var(--s-3) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .muted {
     color: var(--ink-2);
   }
 
@@ -330,16 +377,6 @@ const rowCount = 9 + maxExtras;
   }
 
   @media (max-width: 52rem) {
-    .path {
-      grid-template-columns: 1fr;
-    }
-    .path li {
-      border-left: 0;
-      border-top: var(--rule);
-    }
-    .path li:first-child {
-      border-top: 0;
-    }
     .more-grid {
       grid-template-columns: 1fr;
       gap: var(--s-4);

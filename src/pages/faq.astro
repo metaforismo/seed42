@@ -1,24 +1,23 @@
 ---
-import { getCollection } from 'astro:content';
-import Base from '../layouts/Base.astro';
-import Status from '../components/Status.astro';
+import { getPapers } from '../lib/papers';
+import { getFlags, FLAG_SOURCES } from '../lib/flags';
 import PageHead from '../components/explain/PageHead.astro';
-import { SITE, STATUSES, STATUS_IDS, newCaseUrl, replyUrl, newUpdateUrl } from '../lib/taxonomy';
+import Base from '../layouts/Base.astro';
+import { SITE, newCaseUrl, replyUrl } from '../lib/taxonomy';
 
-const cases = await getCollection('cases');
-const sweeps = await getCollection('sweeps');
-const leads = await getCollection('leads');
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
+const papers = await getPapers();
+const nCases = papers.filter((p) => p.case).length;
+const nFlags = getFlags().length;
+const nf = (n: number) => n.toLocaleString('en-GB');
+const sources = Object.values(FLAG_SOURCES);
 const issuesUrl = `${SITE.repo}/issues/new/choose`;
-const errorUrl = newUpdateUrl;
 ---
 
-<Base title="Questions and answers" description="What Seed42 is, why a listing is not an accusation, who runs it, how AI is used, and how authors, readers and agents take part.">
+<Base title="Questions and answers" description="What Seed42 is, the difference between a case and a flag, where flags come from, and what to do if a paper of yours is listed.">
   <div class="wrap">
     <PageHead>
       <Fragment slot="title">Questions and answers</Fragment>
-      The short version of how Seed42 works, for anyone arriving from a post or a headline.
+      The short version, for anyone arriving from a post or a headline.
       <div slot="after" class="tools">
         <button type="button" class="btn toggle" id="toggle" hidden>Open all answers</button>
       </div>
@@ -29,17 +28,14 @@ const errorUrl = newUpdateUrl;
         <summary><h2>What is Seed42?</h2></summary>
         <div class="answer">
           <p>
-            Seed42 is an open, public registry of statistical anomalies in published scientific papers. An anomaly is a pattern in
-            the numbers or figures that is hard to explain by chance: values that match the output of a random-number generator,
-            decimals that repeat across groups that should be independent, an image that appears twice, statistics that cannot
-            all be true.
+            An open registry of anomalies in published scientific papers: values that match a random-number generator, decimals that
+            repeat across groups that should be independent, an image that appears twice, statistics that cannot all be true.
           </p>
           <p>
-            Each entry points to one paper, shows the evidence as the spreadsheet or figure it came from, gives a check that anyone
-            can rerun, states the innocent explanation, and records what happens next. Right now the registry holds{' '}
-            {plural(cases.length, 'case')}, {plural(leads.length, 'lead')} and {plural(sweeps.length, 'large sweep')}.
+            It holds {nf(papers.length)} papers: {nf(nCases)} with a Seed42 case and {nf(nFlags)} flags imported from other projects.
+            Each entry points to one paper, shows the evidence, gives the innocent explanation and records what happens next.
           </p>
-          <p><a href="/cases">Browse the registry</a> or <a href="/signals">see the six kinds of anomaly</a>.</p>
+          <p><a href="/papers">Search the papers</a> or <a href="/signals">see the nine kinds of anomaly</a>.</p>
         </div>
       </details>
 
@@ -47,16 +43,67 @@ const errorUrl = newUpdateUrl;
         <summary><h2>Is a listing an accusation?</h2></summary>
         <div class="answer">
           <p>
-            No. A listing says that a pattern is visible in public data and that anyone can check it. It does not say who did
-            what, or why. Many anomalies turn out to have ordinary explanations, such as a spreadsheet formula that was
-            mislabelled, a control group shared between experiments, or placeholder values that were never replaced.
+            No. A listing says a pattern is visible in public data and that anyone can check it. It does not say who did what, or why.
+            Many anomalies have ordinary explanations: a mislabelled spreadsheet formula, a shared control group, placeholder values
+            that were never replaced.
           </p>
           <p>
-            That is why every entry shows the innocent explanation, why authors can reply in full on the case page, and why a
-            cleared case is marked <em>Explained</em> and stays up. Entries name papers, not people: authors appear only as they
-            do in the citation.
+            So every entry shows the innocent explanation, authors can reply in full, and a cleared case is marked <em>Explained</em> and
+            stays up. Entries name papers, not people. Read <a href="/principles">how it works</a>.
           </p>
-          <p>Read the <a href="/principles">principles</a>.</p>
+        </div>
+      </details>
+
+      <details id="case-or-flag">
+        <summary><h2>What is the difference between a case and a flag?</h2></summary>
+        <div class="answer">
+          <p>
+            A <strong>case</strong> is ours. Seed42 reproduced the anomaly or curated a public report about it, and wrote it up in its own
+            words, with the check anyone can rerun.
+          </p>
+          <p>
+            A <strong>flag</strong> is another project’s report that we imported. We have not rerun it. Its headline is the source’s words,
+            shown as a quote with a link to the original. A flag is that source’s claim, never ours.
+          </p>
+          <p>A reproduction turns a flag into a case. <a href="/principles#flags">How we treat flags</a>.</p>
+        </div>
+      </details>
+
+      <details id="flags">
+        <summary><h2>Where do flags come from?</h2></summary>
+        <div class="answer">
+          <p>
+            From public reports by other projects. Today: {sources.map((s, i) => <>{i > 0 && ', '}<a href={s.url}>{s.label}</a></>)}.
+            {' '}We import their findings automatically, keep each one linked to its source report, and note when a source stops listing
+            one. Larger scans we only list are on <a href="/sweeps">the sources page</a>.
+          </p>
+        </div>
+      </details>
+
+      <details id="lookup">
+        <summary><h2>Can I check whether a paper is in the registry?</h2></summary>
+        <div class="answer">
+          <p>
+            Yes. Paste its DOI into the lookup on the <a href="/">home page</a>, or search by title, journal or DOI on
+            <a href="/papers">the papers page</a>. Software can use <a href="/agents">the DOI lookup API</a>.
+          </p>
+          <p>A paper that is not listed has not been reported to us or to the projects we import from. That is not a clean bill of health.</p>
+        </div>
+      </details>
+
+      <details id="author">
+        <summary><h2>A paper of mine is listed. What can I do?</h2></summary>
+        <div class="answer">
+          <p>
+            Reply. Use the <a href={replyUrl}>reply form</a> with the case number or the paper’s DOI. Your reply is published on the
+            paper’s page in full and unedited, whenever it arrives. You can link raw data, a correction or lab records.
+          </p>
+          <ul>
+            <li>If your reply gives an ordinary explanation, the case is marked <em>Explained</em> and stays up as a record that it was checked.</li>
+            <li>If the paper only has a flag, also contact the project that made it. It owns the claim and can withdraw it.</li>
+            <li>Prefer not to reply in public? Say so in the issue and an editor will give you a private contact.</li>
+          </ul>
+          <p>To fix an error in our entry, <a href="/principles#corrections">use the correction route</a>.</p>
         </div>
       </details>
 
@@ -64,14 +111,9 @@ const errorUrl = newUpdateUrl;
         <summary><h2>Why “seed 42”?</h2></summary>
         <div class="answer">
           <p>
-            A random-number generator is a recipe, not a coin toss. Start it from the same number, called its <em>seed</em>, and
-            it produces exactly the same “random” numbers every time. Seed 42 is among the most common choices in scientific code,
-            often picked as a nod to <em>The Hitchhiker’s Guide to the Galaxy</em>.
-          </p>
-          <p>
-            So if values in a paper that are presented as measurements match, digit for digit, what a generator prints for seed 42,
-            they probably came from code, not from an instrument. That is the pattern the first large sweep looked for, and the
-            name is a nod to it.
+            A random-number generator is a recipe: start it from the same <em>seed</em> and it prints the same “random” numbers every
+            time. Seed 42 is among the most common choices, often a nod to <em>The Hitchhiker’s Guide to the Galaxy</em>. If values
+            presented as measurements match that printout digit for digit, they probably came from code, not an instrument.
           </p>
           <pre class="mono"><code>np.random.seed(42); np.random.rand(3)
 → 0.37454, 0.95071, 0.73199</code></pre>
@@ -79,114 +121,26 @@ const errorUrl = newUpdateUrl;
         </div>
       </details>
 
-      <details id="who">
-        <summary><h2>Who runs it, and how is it funded?</h2></summary>
-        <div class="answer">
-          <p>
-            Seed42 is an independent volunteer project. It has no funding. The content is licensed{' '}
-            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and the code is{' '}
-            <a href={`${SITE.repo}/blob/main/LICENSE`}>MIT</a>, so you can reuse both. For the content, credit Seed42 and link
-            to the entry.
-          </p>
-          <p>
-            Everything is in the open: the <a href={SITE.repo}>source, the data and the full history of every change</a> are on
-            GitHub.
-          </p>
-        </div>
-      </details>
-
       <details id="ai">
         <summary><h2>Can AI find these anomalies reliably?</h2></summary>
         <div class="answer">
+          <p>AI proposes. A check that anyone can rerun is the evidence.</p>
           <p>
-            AI proposes. A deterministic check that anyone can rerun is the evidence.
-          </p>
-          <p>
-            Models are good at searching large amounts of data and bad at being certain, so a model’s judgement is treated as a
-            lead, never as proof. Before a case is marked <em>Reproduced</em>, an editor reruns a short script or a spreadsheet
-            formula on the public files and gets the same result. The tool and prompt that found the anomaly are recorded so the
-            method can be audited.
-          </p>
-          <p>
-            Scale matters too. A scan of millions of papers will flag some that are fine, which is why <a href="/sweeps">each
-            sweep lists its own caveats</a>.
+            A model’s judgement is a lead, never proof. Before a case is marked <em>Reproduced</em>, an editor reruns a short script or
+            formula on the public files and gets the same result. A scan of millions of papers will flag some that are fine, which is why
+            flags are labelled as not rerun and <a href="/sweeps">each sweep lists its caveats</a>.
           </p>
         </div>
       </details>
 
-      <details id="author">
-        <summary><h2>I’m an author. How do I respond?</h2></summary>
+      <details id="who">
+        <summary><h2>Who runs it, and can I reuse the data?</h2></summary>
         <div class="answer">
           <p>
-            Use the <a href={replyUrl}>reply form</a>. You will need your case number, which is at the top of the case page and
-            looks like S42-0001, and a free GitHub account.
+            Seed42 is an independent volunteer project with no funding. Content is <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+            (credit Seed42 and link the entry) and the code is <a href={`${SITE.repo}/blob/main/LICENSE`}>MIT</a>. Imported flags remain
+            their sources’ reports. The <a href={SITE.repo}>source, data and every change</a> are on GitHub.
           </p>
-          <ul>
-            <li>Your reply is published on the case page in full and unedited, whenever it arrives.</li>
-            <li>You can link raw data, a correction notice or lab records.</li>
-            <li>If your reply gives an ordinary explanation, the case is marked <em>Explained</em> and stays up as a record that it was checked.</li>
-            <li>If you would rather not reply in public, say so in the issue and an editor will give you a private contact.</li>
-          </ul>
-          <p>The <a href="/submit#reply">step-by-step guide</a> has the details.</p>
-        </div>
-      </details>
-
-      <details id="error">
-        <summary><h2>How do I report an error in an entry?</h2></summary>
-        <div class="answer">
-          <p>
-            <a href={errorUrl}>Open the update form on GitHub</a> (or use “Report a problem with this entry” on the case page) and say which case and what is wrong, with a link to a public source.
-            If we got something wrong, we correct it on the case page and log the change. Every change to every entry is public,
-            dated and linked in the repository history.
-          </p>
-          <p>
-            An entry is removed only if it contains personal information or a factual error that cannot be corrected.
-            See <a href="/principles#corrections">corrections and takedowns</a>.
-          </p>
-        </div>
-      </details>
-
-      <details id="agents">
-        <summary><h2>How do agents use this?</h2></summary>
-        <div class="answer">
-          <p>
-            Seed42 is built to be read and fed by software. The whole registry is available as static JSON, with no key and
-            open CORS, and as a plain-text <a href="/llms.txt">llms.txt</a>. Findings come in as GitHub issues with a JSON block
-            that follows a published schema, so every submission is public and dated.
-          </p>
-          <p>
-            Agents follow the same rules as people: describe papers and data, include a reproducible check, state the innocent
-            explanation and name the tool and model. Start at <a href="/agents">/agents</a>.
-          </p>
-        </div>
-      </details>
-
-      <details id="reuse">
-        <summary><h2>Can I reuse the data?</h2></summary>
-        <div class="answer">
-          <p>
-            Yes. Content is CC BY 4.0: credit Seed42 and link the entry. The registry is available as JSON at{' '}
-            <a href="/api/registry.json" class="mono">/api/registry.json</a>.
-          </p>
-        </div>
-      </details>
-
-      <details id="statuses">
-        <summary><h2>What does each status mean?</h2></summary>
-        <div class="answer">
-          <p>A status changes only when there is a dated, linked event behind it.</p>
-          <dl class="statuses">
-            {
-              STATUS_IDS.map((id) => (
-                <div>
-                  <dt>
-                    <Status id={id} />
-                  </dt>
-                  <dd>{STATUSES[id].explain}</dd>
-                </div>
-              ))
-            }
-          </dl>
         </div>
       </details>
     </div>
@@ -306,37 +260,12 @@ const errorUrl = newUpdateUrl;
     font-size: var(--t-sm);
     overflow-x: auto;
   }
-  .statuses {
-    margin: var(--s-4) 0 0;
-    background: var(--sheet);
-    border: var(--rule);
-  }
-  .statuses div {
-    display: grid;
-    grid-template-columns: 10rem 1fr;
-    gap: var(--s-4);
-    padding: var(--s-3) var(--s-4);
-    border-bottom: var(--rule);
-    align-items: baseline;
-  }
-  .statuses div:last-child {
-    border-bottom: 0;
-  }
-  .statuses dd {
-    margin: 0;
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-  }
   .still {
     margin-top: var(--s-7);
   }
   @media (max-width: 40rem) {
     .answer {
       padding-right: 0;
-    }
-    .statuses div {
-      grid-template-columns: 1fr;
-      gap: var(--s-2);
     }
   }
 </style>

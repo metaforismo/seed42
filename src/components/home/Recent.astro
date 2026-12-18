@@ -1,0 +1,137 @@
+---
+/**
+ * Recently added to the registry: the newest papers by first report date, a mix of Seed42 cases and flags
+ * imported from other projects. Flags say whose report they are; they are never described in our voice.
+ * The page picks the papers; this component only lays them out.
+ */
+import Status from '../Status.astro';
+import SignalTag from '../SignalTag.astro';
+import { FLAG_SOURCES } from '../../lib/flags';
+import { fmtDate } from '../../lib/taxonomy';
+import type { Paper } from '../../lib/papers';
+
+interface Props {
+  papers: Paper[];
+}
+const { papers } = Astro.props;
+
+const label = (id: string) => (id === 'seed42' ? 'Seed42' : (FLAG_SOURCES[id]?.label ?? id));
+const reportedBy = (p: Paper) => {
+  const others = [...new Set(p.reports.filter((r) => r.kind === 'flag').map((r) => label(r.source)))];
+  return others.join(' and ');
+};
+const when = (iso: string) => fmtDate(new Date(`${iso}T00:00:00Z`));
+---
+
+<ul class="recent">
+  {
+    papers.map((p) => (
+      <li class="rc">
+        <div class="rc-status">
+          <Status id={p.status} size="sm" />
+        </div>
+        <div class="rc-main">
+          <h3 class="rc-title">
+            <a href={p.path}>{p.title}</a>
+          </h3>
+          <p class="rc-meta">
+            {[p.journal, p.year].filter(Boolean).join(', ')}
+            {p.journal || p.year ? ' · ' : ''}
+            {p.case ? (
+              <>
+                Seed42 case <span class="mono">{p.case.id}</span>
+                {reportedBy(p) && <>, also reported by {reportedBy(p)}</>}
+              </>
+            ) : (
+              <>Reported by {reportedBy(p)}</>
+            )}
+            {' · '}
+            <time datetime={p.firstReported}>{when(p.firstReported)}</time>
+          </p>
+        </div>
+        <div class="rc-sig">
+          {p.signals.slice(0, 2).map((id) => (
+            <SignalTag id={id} link={false} />
+          ))}
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .recent {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: var(--rule-strong);
+  }
+  .rc {
+    position: relative;
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr) 13rem;
+    gap: var(--s-5);
+    align-items: baseline;
+    padding: var(--s-4) var(--s-3);
+    margin-inline: calc(-1 * var(--s-3));
+    border-bottom: var(--rule);
+  }
+  .rc:hover {
+    background: var(--sheet);
+  }
+  .rc-title {
+    font-size: var(--t-md);
+    font-weight: 500;
+    line-height: 1.22;
+    letter-spacing: -0.005em;
+    text-wrap: pretty;
+  }
+  .rc-title a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  /* The whole row is the link */
+  .rc-title a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .rc-title a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+  }
+  .rc-title a:focus-visible {
+    outline: none;
+  }
+  .rc:has(a:focus-visible) {
+    outline: var(--select);
+    outline-offset: -2px;
+  }
+  .rc-meta {
+    margin: var(--s-1) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .rc-sig {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--s-1);
+  }
+  .rc-sig :global(.signal) {
+    font-size: var(--t-xs);
+  }
+
+  @media (max-width: 54rem) {
+    .rc {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s-2);
+    }
+    .rc-sig {
+      justify-content: flex-start;
+    }
+    .rc-status {
+      order: -1;
+    }
+  }
+</style>

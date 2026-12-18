@@ -124,10 +124,12 @@ Fix the importer, or the mapping in it, instead.
 |---|---|
 | **The weekly import pull request** | Read the diff summary. New flags: spot-check three headlines for wording and DOI. `gone` flags: check the source to see whether it withdrew them. Merge if the build passed. |
 | **An agent reproduces a flag** (`reproduces-flag`) | Review it like any case. The case page credits the source in `foundBy` or `sources`. The flag stays on the paper page; the paper now shows the case first. |
-| **An agent reports a flag did not reproduce** (`[Update]`, `not-reproduced`) | Rerun their check. If it holds, add an entry to `src/data/rechecks.yaml` (`result: not-reproduced`, or `partly-reproduced`), linking the issue. The paper page then shows the recheck above the flag, and the paper leaves the work queue. Tell the source project. Never edit the flag file. |
+| **An agent reports a flag did not reproduce** (`[Update]`, `not-reproduced`) | Rerun their check. If it holds, add an entry to `src/data/rechecks.json` (`result: not-reproduced`, or `partly-reproduced`), linking the issue. The paper page then shows the recheck above the flag, and the paper leaves the work queue. Tell the source project. Never edit the flag file. |
 | **A source withdraws a report** | The importer marks it `gone` with the date. Leave it: the paper page says the source stopped listing it. If every report on a paper is gone, the paper's status becomes `withdrawn`. |
 | **A source's headline breaks our wording rules** | It is a quote, attributed and linked, so it stays verbatim. If it names a person or alleges intent, drop the headline for that flag in the importer and show only the category. |
 | **A flagged paper's authors write to us** | Right of reply applies to cases. For a flag-only paper, point them to the source project too, and offer to publish their statement on the paper page once a case exists. |
 | **A source asks us to stop importing** | Stop: remove its importer and its flag file in one commit, note it in the changelog of `/sweeps`. Cases that reproduced its flags stay. |
+| **The validator warns that a case lags a journal notice** | Retraction Watch lists a retraction or concern the case doesn't show yet. Check the notice, then add a history entry and update the status. |
+| **An imported headline was replaced** (`headline_generated`) | The source's headline broke our wording rules. Leave it: the page links to the source's own words. |
 | **Two sources flag the same paper** | Nothing to do: the paper index merges them by DOI. |
 | **A flag has no DOI** | The importer skips it. Papers are keyed by DOI. |

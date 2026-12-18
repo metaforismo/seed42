@@ -34,8 +34,10 @@ export const flagSchema = z.strictObject({
   /** The source's severity scale, as published by the source. */
   severity: z.string().optional(),
   impact: z.enum(['changes-outcome', 'undermines-figure']).optional(),
-  /** The source's headline, verbatim. Shown as a quote. */
-  headline: z.string().min(1),
+  /** The source's headline, verbatim, shown as a quote; or, when it broke our wording rules, a neutral line of ours. */
+  headline: z.string().min(1).max(220),
+  /** true when the importer replaced the source's headline (see conformHeadline in scripts/import/lib.mjs). */
+  headline_generated: z.boolean().optional(),
   notices: z.strictObject({ retracted: z.boolean(), corrected: z.boolean(), concern: z.boolean() }),
   pubpeer: z.url().optional(),
   /** When the source published the report. */
@@ -97,4 +99,74 @@ export function getFlags(): Flag[] {
   }
   cache = out;
   return out;
+}
+
+/**
+ * Journal notices on papers the registry holds (retractions, expressions of
+ * concern, corrections, reinstatements), imported by scripts/import/retraction-watch.mjs
+ * into src/data/notices/<source>.json. Facts, not claims: they set a paper's status.
+ */
+export const noticeSchema = z.strictObject({
+  doi: z.string().regex(/^10\.\d{4,9}\/\S+$/),
+  type: z.enum(['retraction', 'concern', 'correction', 'reinstatement']),
+  date: isoDay,
+  /** The notice's own DOI, when it has one. */
+  notice_doi: z.string().optional(),
+  source: z.string(),
+  source_id: z.string(),
+});
+export type Notice = z.infer<typeof noticeSchema>;
+
+export const NOTICE_SOURCES: Record<string, { label: string; url: string }> = {
+  'retraction-watch': { label: 'Retraction Watch Database', url: 'https://retractiondatabase.org/' },
+};
+
+const noticeFiles = import.meta.glob<{ default: unknown }>('../data/notices/*.json', { eager: true });
+let noticeCache: Notice[] | undefined;
+
+export function getNotices(): Notice[] {
+  if (noticeCache) return noticeCache;
+  const out: Notice[] = [];
+  for (const [path, mod] of Object.entries(noticeFiles)) {
+    const rows = mod.default;
+    if (!Array.isArray(rows)) throw new Error(`${path}: expected a JSON array`);
+    rows.forEach((row, i) => {
+      const r = noticeSchema.safeParse(row);
+      if (!r.success) throw new Error(`${path} record ${i}: ${r.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`).join('; ')}`);
+      if (!NOTICE_SOURCES[r.data.source]) throw new Error(`${path} record ${i}: unknown notice source "${r.data.source}"`);
+      out.push(r.data);
+    });
+  }
+  return (noticeCache = out);
+}
+
+/**
+ * Rechecks: independent reruns of imported flags that did not become a case because they did
+ * not hold, or held only in part. Written by editors in src/data/rechecks.json; see docs/TRIAGE.md.
+ */
+export const recheckSchema = z.strictObject({
+  id: z.string().regex(/^R-\d{4}$/),
+  doi: z.string().regex(/^10\.\d{4,9}\/\S+$/),
+  flags: z.array(z.string().regex(/^[a-z0-9-]+:[A-Za-z0-9._-]+$/)).min(1),
+  result: z.enum(['not-reproduced', 'partly-reproduced']),
+  date: isoDay,
+  /** What was rerun, on which files, and what came out. Our words, no names. */
+  note: z.string().min(1),
+  /** The agent or person, with the tool and model. */
+  by: z.string(),
+  /** The issue where the rerun was submitted and reviewed. */
+  url: z.url(),
+  script: z.url().optional(),
+});
+export type Recheck = z.infer<typeof recheckSchema>;
+
+import rechecksFile from '../data/rechecks.json';
+
+export function getRechecks(): Recheck[] {
+  const rows = (rechecksFile as { rechecks: unknown[] }).rechecks;
+  return rows.map((row, i) => {
+    const r = recheckSchema.safeParse(row);
+    if (!r.success) throw new Error(`src/data/rechecks.json record ${i}: ${r.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`).join('; ')}`);
+    return r.data;
+  });
 }

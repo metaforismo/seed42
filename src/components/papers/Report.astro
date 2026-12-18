@@ -1,0 +1,152 @@
+---
+/**
+ * One report about a paper.
+ *
+ * A flag (another project's report) shows its headline as an attributed quote, in the serif, with
+ * quotation marks and a grey rule, and a link back to the source's own report. Seed42's words never get
+ * quotation marks, so the two cannot be mistaken for each other. A Seed42 case that merely involves
+ * this paper (it is the paper's second DOI, not its primary) shows our headline as plain text.
+ */
+import SignalTag from '../SignalTag.astro';
+import { fmtDate } from '../../lib/taxonomy';
+import type { Report } from '../../lib/papers';
+
+interface Props {
+  report: Report;
+  /** Show the signal tag; leave off when the paper has one report and its signal is already in the header. */
+  showSignals?: boolean;
+}
+const { report: r, showSignals = true } = Astro.props;
+const date = new Date(`${r.reported}T00:00:00Z`);
+const ROLE: Record<string, string> = {
+  'earlier-source': 'This paper is where the material in this case first appeared.',
+  'also-affected': 'This paper is also involved in this case.',
+  notice: 'This paper is the notice published about this case.',
+  other: 'This paper is mentioned in this case.',
+};
+const IMPACT = {
+  'changes-outcome': 'The source says this changes a reported outcome.',
+  'undermines-figure': 'The source says this undermines a figure.',
+} as const;
+---
+
+{
+  r.kind === 'flag' ? (
+    <article class="rep">
+      <header class="rep-head">
+        <p class="by">
+          {r.sourceLabel} reported <time datetime={r.reported}>{fmtDate(date)}</time>
+        </p>
+        {showSignals && (
+          <span class="tags">
+            {r.signals.map((s) => <SignalTag id={s} />)}
+          </span>
+        )}
+      </header>
+      <blockquote cite={r.url}>
+        <p>{r.headline}</p>
+      </blockquote>
+      {r.impact && <p class="impact">{IMPACT[r.impact]}</p>}
+      {r.gone && (
+        <p class="gone">
+          No longer listed by the source since <time datetime={r.gone}>{fmtDate(new Date(`${r.gone}T00:00:00Z`))}</time>. We keep the record.
+        </p>
+      )}
+      <p class="links">
+        <a href={r.url}>Read the full report on {r.sourceLabel} <span aria-hidden="true">↗</span></a>
+        {r.pubpeer && (
+          <a href={r.pubpeer}>Discussion on PubPeer <span aria-hidden="true">↗</span></a>
+        )}
+      </p>
+    </article>
+  ) : (
+    <article class="rep rep--case">
+      <header class="rep-head">
+        <p class="by">
+          Seed42 case <span class="mono">{r.id}</span>, <time datetime={r.reported}>{fmtDate(date)}</time>
+        </p>
+      </header>
+      <p class="ours">{r.headline}</p>
+      {r.role && <p class="role">{ROLE[r.role]}</p>}
+      <p class="links"><a href={r.url}>Read the case</a></p>
+    </article>
+  )
+}
+
+<style>
+  .rep {
+    padding-block: var(--s-5);
+    border-top: var(--rule);
+  }
+  .rep:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .rep:last-child {
+    padding-bottom: 0;
+  }
+  .rep-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s-2) var(--s-4);
+    margin-bottom: var(--s-3);
+  }
+  .by {
+    margin: 0;
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 90%;
+    color: var(--ink-2);
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1);
+  }
+  /* A quote: the source's words, set in the serif with quotation marks and a grey rule. */
+  blockquote {
+    margin: 0;
+    padding-left: var(--s-4);
+    border-left: 3px solid var(--grid-2);
+    quotes: '\201C' '\201D';
+  }
+  blockquote p {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    font-size: 1.375rem;
+    line-height: 1.34;
+    letter-spacing: -0.005em;
+    max-width: 54ch;
+    text-indent: -0.42em;
+  }
+  blockquote p::before {
+    content: open-quote;
+  }
+  blockquote p::after {
+    content: close-quote;
+  }
+  /* Our words: plain sans, no quotation marks. */
+  .ours {
+    margin: 0 0 var(--s-2);
+    max-width: 62ch;
+  }
+  .impact,
+  .gone,
+  .role {
+    margin: var(--s-3) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1) var(--s-5);
+    margin: var(--s-3) 0 0;
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+  }
+</style>

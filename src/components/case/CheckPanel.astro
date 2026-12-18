@@ -1,0 +1,434 @@
+---
+/**
+ * "The check": the calculation behind a case, laid out as the spreadsheet row labels it would have.
+ *
+ *   what was compared → the rule tested → published and recomputed side by side
+ *   → how many rows obey → how likely by chance → rerun it yourself
+ *
+ * Built from what a case already carries (`evidence`, `reproduce`) and, for S42-0001, its real data file.
+ * Every step is optional: the panel shows the steps it has the data for, and the page does not render
+ * it at all for a case with neither `evidence` nor `reproduce`.
+ *
+ * Highlighter marks the rows that obey the rule (they are the anomaly). Nothing else on the panel is yellow.
+ */
+import type { CollectionEntry } from 'astro:content';
+import Sheet from '../Sheet.astro';
+import CopyButton from './CopyButton.astro';
+import { RULES, fullDataFor, isCommand, fmtChance, nf, type CheckBlock } from './check';
+import { fmtDate } from '../../lib/taxonomy';
+
+interface Props {
+  data: CollectionEntry<'cases'>['data'];
+  caseId: string;
+  /** Optional structured check (see the report to the architect). */
+  check?: CheckBlock;
+}
+const { data: d, caseId, check } = Astro.props;
+const ev = d.evidence;
+const rep = d.reproduce;
+const full = fullDataFor(caseId);
+
+// The first signal that has a formula wins, so a case tagged decimals + data shows the decimals rule.
+const sig = d.signals.find((s) => RULES[s].formula) ?? d.signals[0];
+const rule = check?.rule ?? RULES[sig].rule;
+const formula = check?.formula ?? RULES[sig].formula;
+const decimalsCheck = d.signals.includes('duplicated-decimals');
+
+// "Published" is every column but the last; the last column is the one we computed. Only when there are three or more.
+const bands =
+  ev && ev.columns.length >= 3
+    ? [
+        { label: 'Published in the paper’s data', span: ev.columns.length - 1 },
+        { label: 'Recomputed by us', span: 1 },
+      ]
+    : undefined;
+
+const grid = full
+  ? full.mice.map((m) => ({ mouse: m, cells: full.days.map((day) => full.pairs.find((p) => p.day === day && p.mouse === m)!) }))
+  : [];
+const missList = full ? full.misses.map((m) => `day ${m.day}, ${m.mouse}`).join(' and ') : '';
+const gridLabel = full
+  ? `One cell for each of the ${full.total} pairs: ${full.days.length} days across, ${full.mice.length} mice down. ${full.same} pairs share their decimals${
+      full.misses.length ? `; the ones that do not are ${missList}` : ''
+    }.`
+  : '';
+---
+
+<section class="check" id="check" aria-labelledby="h-check">
+  <h2 id="h-check">The check</h2>
+
+  <ol class="steps">
+    {
+      ev && (
+        <li class="step">
+          <div class="gut"><span class="n" aria-hidden="true"></span></div>
+          <div class="body">
+            <h3>What we compared</h3>
+            <p>{ev.caption}</p>
+          </div>
+        </li>
+      )
+    }
+
+    <li class="step">
+      <div class="gut"><span class="n" aria-hidden="true"></span></div>
+      <div class="body">
+        <h3>The rule we tested</h3>
+        <p>{rule}</p>
+        {formula && <p class="formula"><code>{formula}</code></p>}
+      </div>
+    </li>
+
+    {
+      ev && (
+        <li class="step step--sheet">
+          <div class="gut"><span class="n" aria-hidden="true"></span></div>
+          <div class="body">
+            <h3>Published, and recomputed</h3>
+            <Sheet columns={ev.columns} rows={ev.rows} caption={ev.caption} bands={bands} verdict={decimalsCheck} hideCaption compact />
+            {full && <p class="note">The {ev.rows.length} rows above are one day. The result below covers every day in the file.</p>}
+          </div>
+        </li>
+      )
+    }
+
+    {
+      full ? (
+        <li class="step">
+          <div class="gut"><span class="n" aria-hidden="true"></span></div>
+          <div class="body">
+            <h3>How many obey the rule</h3>
+            <p class="big">
+              <span class="mono num">{full.same} of {full.total}</span>
+              <span>pairs share all {full.places} decimals.</span>
+            </p>
+            <p>
+              {full.identical} are identical. The other {full.differByWhole} differ by a whole number, from {full.lowestGap} to {full.highestGap}.
+              {full.misses.length > 0 && <> The {full.misses.length === 2 ? 'two' : full.misses.length} that do not: {missList}.</>}
+            </p>
+            <div class="matrix" role="img" aria-label={gridLabel}>
+              <div class="mx-days" aria-hidden="true">
+                <span>Day 1</span>
+                <span>Day {full.days.at(-1)}</span>
+              </div>
+              <div class="mx-grid" style={`--cols:${full.days.length}`} aria-hidden="true">
+                {grid.flatMap((row) => row.cells.map((c) => <i class:list={{ hit: c.match }} title={`Day ${c.day}, ${c.mouse}: ${c.a} and ${c.b}`} />))}
+              </div>
+              <p class="mx-key" aria-hidden="true">
+                <span class="key key--hit"></span> shares its decimals
+                <span class="key key--miss"></span> does not
+              </p>
+            </div>
+          </div>
+        </li>
+      ) : (
+        rep && (
+          <li class="step">
+            <div class="gut"><span class="n" aria-hidden="true"></span></div>
+            <div class="body">
+              <h3>What the rerun found</h3>
+              <p>{rep.result}</p>
+            </div>
+          </li>
+        )
+      )
+    }
+
+    {
+      (full || check?.chance) && (
+        <li class="step">
+          <div class="gut"><span class="n" aria-hidden="true"></span></div>
+          <div class="body">
+            <h3>How likely by chance</h3>
+            <p>
+              {check?.chance
+                ? check.chance.text
+                : `If the two values in a pair were measured independently and recorded to ${full!.places} decimals, a pair would share its decimals about once in ${nf(1 / full!.perPair)}. Across ${full!.total} pairs, that is about ${fmtChance(full!.expected)} expected.`}
+            </p>
+            <dl class="cells">
+              <div>
+                <dt>Expected by chance</dt>
+                <dd class="mono">{check?.chance ? check.chance.expected : fmtChance(full!.expected)}</dd>
+              </div>
+              <div>
+                <dt>Found</dt>
+                <dd class="mono">{check?.chance ? check.chance.observed : full!.same}</dd>
+              </div>
+            </dl>
+          </div>
+        </li>
+      )
+    }
+
+    <li class="step">
+      <div class="gut"><span class="n" aria-hidden="true"></span></div>
+      <div class="body rerun">
+        <h3>Rerun it yourself</h3>
+        {
+          rep ? (
+            <>
+              {isCommand(rep.command) ? (
+                <div class="cmd">
+                  <pre class="mono" tabindex="0"><code>{rep.command}</code></pre>
+                  <CopyButton text={rep.command} label="Copy command" />
+                </div>
+              ) : (
+                <p>{rep.command}.</p>
+              )}
+              <p class="small">
+                <a href={rep.script}>Read the script</a>
+                <span class="muted"> It uses only public files. Checked {fmtDate(rep.date)}.</span>
+              </p>
+            </>
+          ) : (
+            <p class="small muted">There is no script for this check yet. The table above is the data it rests on.</p>
+          )
+        }
+      </div>
+    </li>
+  </ol>
+</section>
+
+<style>
+  .check {
+    min-width: 0;
+  }
+  .check > h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-4);
+  }
+  .steps {
+    list-style: none;
+    counter-reset: step;
+    margin: 0;
+    padding: 0;
+    background: var(--sheet);
+    border: var(--rule-strong);
+    box-shadow: 0 24px 48px -32px rgb(24 38 74 / 0.3);
+  }
+  .step {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    border-top: var(--rule);
+  }
+  .step:first-child {
+    border-top: 0;
+  }
+  .gut {
+    padding: var(--s-4) 0;
+    background: var(--gutter);
+    border-right: var(--rule);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  /* Step numbers are instructions, so they sit in cells outlined in ballpoint, never in highlighter */
+  .n {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    background: var(--sheet);
+    box-shadow: inset 0 0 0 1.5px var(--ballpoint);
+    color: var(--ballpoint);
+    font-family: var(--font-mono);
+    font-size: var(--t-sm);
+  }
+  .n::before {
+    content: counter(step);
+  }
+  .body {
+    padding: var(--s-4) var(--s-5) var(--s-5);
+    min-width: 0;
+  }
+  .body > :global(:last-child) {
+    margin-bottom: 0;
+  }
+  h3 {
+    font-family: var(--font-sans);
+    font-size: var(--t-base);
+    font-weight: 650;
+    font-stretch: 90%;
+    letter-spacing: 0;
+    line-height: 1.3;
+    margin: 0 0 var(--s-2);
+  }
+  .body p {
+    max-width: 62ch;
+  }
+  .muted {
+    color: var(--ink-2);
+  }
+  .small {
+    font-size: var(--t-sm);
+  }
+  .note {
+    margin: var(--s-3) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+
+  /* The rule, as a formula bar */
+  .formula {
+    margin: var(--s-3) 0 0;
+  }
+  .formula code {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0.4em 0.75em;
+    background: var(--paper);
+    border: var(--rule-strong);
+    overflow-wrap: anywhere;
+  }
+  .formula code::before {
+    content: '= ';
+    color: var(--ink-3);
+  }
+
+  /* The sheet sits flush inside its step */
+  .step--sheet .body {
+    padding-bottom: var(--s-4);
+  }
+  .check :global(.sheet-frame) {
+    box-shadow: none;
+  }
+
+  /* The count */
+  .big {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s-1) var(--s-3);
+    margin: 0 0 var(--s-2);
+    font-family: var(--font-serif);
+    font-size: var(--t-md);
+    line-height: 1.2;
+  }
+  .num {
+    font-size: clamp(2rem, 6vw, var(--t-2xl));
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  /* One cell per pair */
+  .matrix {
+    margin-top: var(--s-4);
+    max-width: 19rem;
+  }
+  .mx-days {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: var(--s-1);
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+  }
+  .mx-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: 3px;
+  }
+  .mx-grid i {
+    aspect-ratio: 1.7;
+    background: var(--sheet);
+    outline: 1px dashed var(--ink-3);
+    outline-offset: -1px;
+  }
+  .mx-grid i.hit {
+    background: var(--highlighter);
+    outline: 0;
+  }
+  .mx-key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-1) var(--s-2);
+    margin: var(--s-2) 0 0;
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+  }
+  .key {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.7rem;
+  }
+  .key--hit {
+    background: var(--highlighter);
+  }
+  .key--miss {
+    margin-left: var(--s-3);
+    outline: 1px dashed var(--ink-3);
+    outline-offset: -1px;
+  }
+
+  /* Two cells side by side, like a pair of spreadsheet cells */
+  .cells {
+    display: inline-grid;
+    grid-template-columns: repeat(2, minmax(7rem, auto));
+    margin: var(--s-3) 0 0;
+    border: var(--rule-strong);
+  }
+  .cells > div {
+    display: grid;
+  }
+  .cells > div + div {
+    border-left: var(--rule-strong);
+  }
+  .cells dt {
+    padding: 0.3em 0.8em;
+    background: var(--gutter);
+    border-bottom: var(--rule);
+    font-size: var(--t-xs);
+    font-weight: 650;
+    font-stretch: 85%;
+    color: var(--ink-2);
+  }
+  .cells dd {
+    margin: 0;
+    padding: 0.35em 0.8em;
+    font-size: var(--t-lg);
+    text-align: right;
+  }
+
+  /* Rerun */
+  .cmd {
+    display: flex;
+    gap: var(--s-3);
+    align-items: stretch;
+    flex-wrap: wrap;
+    margin: 0 0 var(--s-3);
+  }
+  .cmd pre {
+    flex: 1 1 18rem;
+    min-width: 0;
+    margin: 0;
+    padding: var(--s-3) var(--s-4);
+    background: var(--ink);
+    color: #e9edf7;
+    font-size: var(--t-sm);
+    overflow-x: auto;
+  }
+  .cmd :global(.copy) {
+    align-self: flex-start;
+  }
+  .rerun p {
+    margin-bottom: var(--s-2);
+  }
+
+  @media (max-width: 40rem) {
+    .step {
+      grid-template-columns: 2.5rem minmax(0, 1fr);
+    }
+    .body {
+      padding: var(--s-3) var(--s-3) var(--s-4);
+    }
+    .gut {
+      padding-top: var(--s-3);
+    }
+    .n {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+  }
+</style>

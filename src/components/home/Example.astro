@@ -1,0 +1,122 @@
+---
+/**
+ * The worked example: what an anomaly looks like, and why it is not an accusation. One screen of explanation
+ * on the left, the evidence desk for case S42-0001 on the right. The numbers match the pen circles on the desk
+ * and come from the paper's own Source Data file (evidence.ts). The innocent explanation comes from taxonomy.ts.
+ */
+import type { CollectionEntry } from 'astro:content';
+import HeroDesk from '../HeroDesk.astro';
+import { SIGNALS } from '../../lib/taxonomy';
+import { total, same, identical, offset } from './evidence';
+
+interface Props {
+  featured?: CollectionEntry<'cases'>;
+}
+const { featured } = Astro.props;
+const innocent = SIGNALS['duplicated-decimals'].innocent;
+const innocentLower = innocent.charAt(0).toLowerCase() + innocent.slice(1);
+---
+
+<section class="section wrap example" aria-labelledby="example-h">
+  <div class="ex-copy">
+    <p class="kicker">A worked example</p>
+    <h2 id="example-h">What an anomaly looks like</h2>
+    <p class="ex-lede">One paper reports body weights from two separate mouse experiments. Their numbers should be unrelated.</p>
+
+    <ol class="ex-steps">
+      <li>
+        <span class="pin" aria-hidden="true">1</span>
+        <p><strong>Two experiments.</strong> Infection in wild-type mice (Fig. 7a) and colitis in <i>Il22</i><sup>−/−</sup> mice (Supp. Fig. 14a).</p>
+      </li>
+      <li>
+        <span class="pin" aria-hidden="true">2</span>
+        <p>
+          <strong>Same digits after the point.</strong> In the paper’s own Source Data file, {same} of {total} pairs share them
+          (highlighted).
+        </p>
+      </li>
+      <li>
+        <span class="pin" aria-hidden="true">3</span>
+        <p>
+          <strong>The gap is a whole number.</strong> {identical} values are identical and {offset} differ by a whole number.
+        </p>
+      </li>
+    </ol>
+
+    <div class="pencil-box ex-safe">
+      <p><strong>A match is not an accusation.</strong></p>
+      <p>
+        Seed42 reports what the numbers do, not why. One possible innocent explanation: {innocentLower} Authors can reply, and
+        replies are published in full. <a href="/principles">How we handle replies</a>
+      </p>
+    </div>
+  </div>
+
+  <div class="ex-desk">
+    <HeroDesk caseId={featured?.id} status={featured?.data.status} />
+  </div>
+</section>
+
+<style>
+  .example {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: var(--s-8);
+    align-items: start;
+  }
+  .example > * {
+    min-width: 0;
+  }
+  h2 {
+    font-size: var(--t-xl);
+    margin-bottom: var(--s-4);
+  }
+  .ex-lede {
+    font-size: var(--t-md);
+    line-height: 1.4;
+    color: var(--ink-2);
+    margin-bottom: var(--s-5);
+    max-width: 30rem;
+  }
+  .ex-steps {
+    list-style: none;
+    margin: 0 0 var(--s-5);
+    padding: 0;
+    display: grid;
+    gap: var(--s-4);
+    max-width: 30rem;
+  }
+  .ex-steps li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--s-3);
+    align-items: start;
+  }
+  .ex-steps p {
+    margin: 0;
+    color: var(--ink-2);
+  }
+  .ex-steps strong {
+    color: var(--ink);
+  }
+  .ex-safe {
+    max-width: 30rem;
+    font-size: var(--t-sm);
+  }
+  .ex-safe p {
+    margin: 0 0 var(--s-2);
+  }
+  .ex-desk {
+    padding-top: 2rem; /* room for the pen note above the slips */
+  }
+
+  @media (max-width: 64rem) {
+    .example {
+      grid-template-columns: 1fr;
+      gap: var(--s-6);
+    }
+    .ex-desk {
+      padding-top: 0;
+    }
+  }
+</style>

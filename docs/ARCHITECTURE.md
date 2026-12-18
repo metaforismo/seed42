@@ -10,8 +10,9 @@ files. There is no server, no account system and no tracking.
                          ▼ editor reruns, opens a PR
  ┌──────────────────────────── repository ────────────────────────────┐
  │ src/content/cases/*.md      Seed42 cases (our words)               │
- │ src/data/rechecks.yaml      reruns of flags that did not hold      │
+ │ src/data/rechecks.json      reruns of flags that did not hold      │
  │ src/data/flags/<src>.json   imported flags (sources' words)  ◀─────┼── scripts/import/<src>.mjs
+ │ src/data/notices/*.json     journal notices on listed papers ◀─────┼── scripts/import/retraction-watch.mjs
  │ src/content/sweeps, src/data/leads.yaml, projects.yaml             │    (weekly, import.yml → PR)
  └──────────────────────────────┬─────────────────────────────────────┘
                                 ▼ astro build
@@ -33,6 +34,10 @@ files. There is no server, no account system and no tracking.
   - **case**: curated or reproduced by Seed42. Its status is the last history entry.
   - **flag**: imported from another project, not rerun. Headline verbatim, link back.
   - **recheck**: our rerun of a flag that did not hold, or held only in part.
+- A **journal notice** (retraction, expression of concern, correction, reinstatement) comes from
+  the Retraction Watch database, imported only for DOIs the registry already holds. Notices are
+  facts: they set `notices` and can make a flag-only paper `retracted` or `concern`. For a paper
+  with a case, the case's status stays authoritative and the validator warns when it lags a notice.
 - A paper's **status** is its case's status if it has a case; otherwise `retracted` or `concern`
   from journal notices; otherwise `flagged`; `withdrawn` if every flag is gone from its source.
 - **Slugs** are the DOI with every character outside `[a-z0-9._-]` replaced by `-`; on a collision
@@ -45,7 +50,7 @@ files. There is no server, no account system and no tracking.
 |---|---|---|
 | Signals, statuses, site constants, form URLs | `src/lib/taxonomy.ts` | Every page, API, schema |
 | Case shape and per-case rules | `src/content.config.ts` | Build (fails on error) |
-| Flag shape, list of flag sources | `src/lib/flags.ts` | Build (fails on error), importers follow it |
+| Flag, notice and recheck shapes; flag and notice sources | `src/lib/flags.ts` | Build (fails on error), importers follow it |
 | How reports merge into papers | `src/lib/papers.ts` | Pages, API v2, sitemaps |
 | JSON served to agents | `src/lib/api-v2.ts` (v2), `src/lib/registry.ts` (v1) | `/api/**`, `/llms.txt` |
 | What agents may submit | `src/pages/api/submission.schema.json.ts` | Agents, `scripts/check-submission.mjs` |
@@ -65,6 +70,11 @@ an entry.
    signals, and skip what does not fit rather than forcing it.
 2. Add `<id>` to `FLAG_SOURCES` in `src/lib/flags.ts`, with a one-sentence method in our words.
 3. Run it, then `npm run verify`. The weekly workflow picks it up automatically.
+
+Imported headlines follow our format: `conformHeadline()` in `scripts/import/lib.mjs` replaces
+any that allege intent, name a person or run past 220 characters with a neutral line in our voice,
+marked `headline_generated` so pages don't present it as a quote. The validator enforces the same
+rule on the built output.
 
 Importer rules: fetch politely (sequential, a delay between pages, a named User-Agent with no
 personal contact); keep only what identifies the paper and the report plus the source's headline;

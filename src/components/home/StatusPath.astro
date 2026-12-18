@@ -1,0 +1,118 @@
+---
+/**
+ * How a paper's status moves, as one compact row. Labels and meanings come from STATUSES in taxonomy.ts;
+ * only the grouping lives here, and any status that is not grouped is appended to the last stage so a new one
+ * can never go missing. The figure under a status is how many papers are in it now.
+ */
+import Status from '../Status.astro';
+import { STATUS_IDS, type StatusId } from '../../lib/taxonomy';
+
+interface Props {
+  byStatus: Record<string, number>;
+}
+const { byStatus } = Astro.props;
+
+const stages: { title: string; hint: string; ids: StatusId[] }[] = [
+  { title: 'Reported', hint: 'Someone publishes an anomaly. Seed42 has not rerun it.', ids: ['flagged'] },
+  { title: 'Checked', hint: 'A Seed42 editor reproduces it from the public data.', ids: ['reproduced'] },
+  { title: 'Answered', hint: 'The authors or the journal react in public.', ids: ['responded', 'concern'] },
+  { title: 'Outcome', hint: 'Where the record ends up.', ids: ['corrected', 'retracted', 'explained', 'withdrawn'] },
+];
+const grouped = new Set(stages.flatMap((s) => s.ids));
+stages[stages.length - 1].ids.push(...STATUS_IDS.filter((id) => !grouped.has(id)));
+const n = (ids: StatusId[]) => ids.reduce((sum, id) => sum + (byStatus[id] ?? 0), 0);
+---
+
+<ol class="path">
+  {
+    stages.map((s, i) => (
+      <li>
+        <p class="path-title">
+          <span class="pin" aria-hidden="true">{i + 1}</span>
+          {s.title}
+        </p>
+        <p class="path-marks">
+          {s.ids.map((id) => (
+            <Status id={id} size="sm" tooltip />
+          ))}
+        </p>
+        <p class="path-hint">{s.hint}</p>
+        <p class="path-count mono">
+          {n(s.ids).toLocaleString('en-GB')} {n(s.ids) === 1 ? 'paper' : 'papers'}
+        </p>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .path {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  .path li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
+    padding: var(--s-4) var(--s-5);
+  }
+  .path li + li {
+    border-left: var(--rule);
+  }
+  .path p {
+    margin: 0;
+  }
+  .path-title {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    font-weight: 650;
+  }
+  .path .pin {
+    --pin: 1.5rem;
+    font-size: 0.8rem;
+  }
+  .path-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    min-height: 2rem;
+    align-items: flex-start;
+  }
+  .path-hint {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    line-height: 1.4;
+  }
+  .path-count {
+    margin-top: auto !important;
+    padding-top: var(--s-2);
+    font-size: var(--t-sm);
+  }
+
+  @media (max-width: 64rem) {
+    .path {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .path li:nth-child(odd) {
+      border-left: 0;
+    }
+    .path li:nth-child(n + 3) {
+      border-top: var(--rule);
+    }
+  }
+  @media (max-width: 36rem) {
+    .path {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .path li + li {
+      border-left: 0;
+      border-top: var(--rule);
+    }
+  }
+</style>

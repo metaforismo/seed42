@@ -155,7 +155,11 @@ for (const p of papers) {
   if (!p.reports.length) err(w, 'no reports');
   for (const r of p.reports) {
     if (r.kind === 'flag') {
-      if (!r.headline_is_quote) err(w, `flag ${r.id} headline must be marked as a quote`);
+      // Imported headlines follow our format too: the importer replaces any that allege intent or name people.
+      if (/\b(fraud\w*|fake[ds]?|faking|fabricat\w*|falsif\w*|misconduct|manipulat\w*|doctored|forged)\b/i.test(r.headline))
+        err(w, `flag ${r.id} headline alleges intent; the importer should have replaced it`);
+      if (/\bet al\b|\b(Dr|Prof)\.? [A-Z]/.test(r.headline)) err(w, `flag ${r.id} headline names a person`);
+      if (!r.headline_is_quote) checkWords(`${w} ${r.id}`, r.headline);
       if (flagIds.has(r.id)) err(w, `flag ${r.id} appears on two papers`);
       flagIds.add(r.id);
       if (r.gone) gone++;
@@ -165,6 +169,9 @@ for (const p of papers) {
     urls(w, [r.url, r.pubpeer]);
   }
   if (p.case && dois.get(p.doi) !== p.case.id) err(w, `case ${p.case.id} does not match the v1 index`);
+  const last = (t) => p.journal_notices?.filter((x) => x.type === t).at(-1);
+  if (p.case && p.notices.retracted && p.case.status !== 'retracted')
+    warn(w, `${p.case.id} is "${p.case.status}" but a retraction notice is on record (${last('retraction')?.date}); file an update`);
 }
 for (const [doi, c] of dois) if (!papers.some((p) => p.doi === doi && p.case?.id === c)) err('v2', `${c} (${doi}) missing from the paper index`);
 if (untitled) warn('v2', `${untitled} paper(s) have no title from any source; pages show the DOI`);

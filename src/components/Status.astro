@@ -8,12 +8,16 @@
  *   responded   circled in blue pen
  *   concern     red pen underline
  *   corrected   blue pen, wavy underline
- *   retracted   struck through in red pen
+ *   retracted   struck through in red pen (bold, red)
  *   explained   dashed pencil box
- *   withdrawn   struck through in pencil
+ *   withdrawn   a pencil box with one diagonal stroke, like a cancelled cell
  *
- * Every mark is different in shape as well as colour, so none of them depends on colour alone.
+ * Every mark differs in shape as well as colour, so none of them depends on colour alone.
+ * Retracted and withdrawn look nothing alike on purpose: one is a line through the word, the
+ * other a crossed-out box. Styles are in marks.css, shared with the paper index
+ * (papers/row.ts builds the same markup in the browser).
  */
+import './marks.css';
 import { STATUSES, type StatusId } from '../lib/taxonomy';
 interface Props {
   id: StatusId;
@@ -26,98 +30,4 @@ const { id, size = 'md', tooltip = true } = Astro.props;
 const s = STATUSES[id];
 ---
 
-<span class:list={['status', `status--${id}`, `status--${size}`]} title={tooltip ? s.explain : undefined}>{s.label}</span>
-
-<style>
-  .status {
-    position: relative;
-    display: inline-block;
-    font-weight: 650;
-    font-size: var(--t-sm);
-    font-stretch: 90%;
-    line-height: 1.2;
-    padding: 0.2em 0.45em;
-    white-space: nowrap;
-    color: var(--ink);
-    vertical-align: baseline;
-  }
-  .status--sm {
-    font-size: var(--t-xs);
-  }
-  .status--lg {
-    font-size: var(--t-base);
-    padding: 0.28em 0.6em;
-  }
-
-  /* Highlighter swipe */
-  .status--flagged {
-    background: var(--highlighter);
-    transform: rotate(-0.6deg);
-  }
-  /* Highlighted, then ticked off by an editor: an ink underline */
-  .status--reproduced {
-    background: var(--highlighter);
-    box-shadow: inset 0 -2px 0 var(--ink);
-  }
-  /* Circled in blue pen */
-  .status--responded {
-    color: var(--ballpoint);
-    border: 1.5px solid var(--ballpoint);
-    border-radius: 50% 45% 52% 48% / 60% 55% 45% 50%;
-    padding-inline: 0.7em;
-  }
-  .status--lg.status--responded {
-    padding-inline: 0.95em;
-  }
-  /* Red pen underline: the journal is warning readers */
-  .status--concern {
-    color: var(--ink);
-    box-shadow: inset 0 -2px 0 var(--redpen);
-    padding-inline: 0.15em;
-  }
-  /* Blue pen, wavy underline: amended */
-  .status--corrected {
-    color: var(--ballpoint);
-    text-decoration: underline wavy var(--ballpoint) 1.5px;
-    text-underline-offset: 0.3em;
-  }
-  /* Struck through in red pen */
-  .status--retracted {
-    color: var(--redpen);
-  }
-  .status--retracted::after,
-  .status--withdrawn::after {
-    content: '';
-    position: absolute;
-    left: -1px;
-    right: -1px;
-    top: 52%;
-    height: 2px;
-    background: var(--redpen);
-    transform: rotate(-3deg);
-  }
-  /* Pencil: cleared, kept for the record */
-  .status--explained {
-    color: var(--ink-2);
-    border: 1px dashed var(--pencil);
-  }
-  /* Struck through in pencil: the flag itself was taken back */
-  .status--withdrawn {
-    color: var(--ink-2);
-  }
-  .status--withdrawn::after {
-    background: var(--pencil);
-    transform: rotate(2deg);
-  }
-
-  @media (forced-colors: active) {
-    .status--flagged,
-    .status--reproduced {
-      border: 1px solid CanvasText;
-    }
-    .status--retracted::after,
-    .status--withdrawn::after {
-      background: CanvasText;
-    }
-  }
-</style>
+<span class:list={['status-mark', `status-mark--${id}`, `status-mark--${size}`]} title={tooltip ? s.explain : undefined}>{s.label}</span>

@@ -1,4 +1,9 @@
 ---
+/**
+ * A signal label as a small gutter-grey cell. Styles are in marks.css, shared with the paper index
+ * (papers/row.ts builds the same markup in the browser).
+ */
+import './marks.css';
 import { SIGNALS, type SignalId } from '../lib/taxonomy';
 interface Props {
   id: SignalId;
@@ -12,29 +17,6 @@ const s = SIGNALS[id];
 const Tag = link ? 'a' : 'span';
 ---
 
-<Tag class="signal" href={link ? `/signals#${id}` : undefined} title={s.explain} aria-label={short ? s.label : undefined}
+<Tag class="signal-mark" href={link ? `/signals#${id}` : undefined} title={s.explain} aria-label={short ? s.label : undefined}
   >{short ? s.short : s.label}</Tag
 >
-
-<style>
-  .signal {
-    position: relative;
-    z-index: 1; /* sits above a stretched row link in the registry */
-    display: inline-block;
-    font-size: var(--t-sm);
-    font-weight: 560;
-    font-stretch: 82%;
-    line-height: 1.2;
-    padding: 0.22em 0.5em;
-    color: var(--ink);
-    background: var(--gutter);
-    border: 1px solid var(--grid-2);
-    border-radius: var(--radius);
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  a.signal:hover {
-    border-color: var(--ink);
-    background: var(--sheet);
-  }
-</style>

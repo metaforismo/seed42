@@ -19,7 +19,7 @@ One record per **paper** (DOI), merging every report about it:
 | --- | --- | --- |
 | **Case** (`S42-0001`) | Reproduced or curated by Seed42, with evidence, a status history and sources | `src/content/cases/*.md` |
 | **Flag** (`audit-science:9407`) | Reported by another project, imported, not rerun by Seed42. Its headline is the source's, quoted | `src/data/flags/<source>.json`, written by `scripts/import/` |
-| **Recheck** (`R-0001`) | An independent rerun of a flag that did not hold | `src/data/rechecks.yaml` |
+| **Recheck** (`R-0001`) | An independent rerun of a flag that did not hold | `src/data/rechecks.json` |
 
 Also: **sweeps** (large scans, `src/content/sweeps/`), **leads** (claims not yet tied to a DOI,
 `src/data/leads.yaml`) and **projects** (others doing this work, `src/data/projects.yaml`).

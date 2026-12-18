@@ -10,8 +10,14 @@ interface Props {
   caption?: string;
   animate?: boolean;
   compact?: boolean;
+  /** Labels that span groups of columns above the header row, e.g. Published over two columns, Recomputed over one. */
+  bands?: { label: string; span: number }[];
+  /** Add a last column that says in words whether the row's first two values share their decimals. */
+  verdict?: boolean;
+  /** Keep the caption for screen readers but do not print it under the sheet (the page already says it). */
+  hideCaption?: boolean;
 }
-const { columns, rows, caption, animate = false, compact = false } = Astro.props;
+const { columns, rows, caption, animate = false, compact = false, bands, verdict = false, hideCaption = false } = Astro.props;
 
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const hasGap = columns.length >= 3;
@@ -28,6 +34,7 @@ const prepared = rows.map((raw) => {
   return { cells: r, a, b, match };
 });
 const matches = prepared.filter((r) => r.match).length;
+const letterCount = columns.length + (verdict ? 1 : 0);
 let markIndex = 0;
 const first = prepared[0] ?? { cells: [''] };
 ---
@@ -49,11 +56,23 @@ const first = prepared[0] ?? { cells: [''] };
         <thead>
           <tr class="sheet-letters" aria-hidden="true">
             <td class="corner"></td>
-            {columns.map((_, i) => <td>{letters[i]}</td>)}
+            {Array.from({ length: letterCount }, (_, i) => <td>{letters[i]}</td>)}
           </tr>
+          {
+            bands && (
+              <tr class="bands">
+                <td class="rownum" aria-hidden="true"></td>
+                {bands.map((b) => (
+                  <th scope="colgroup" colspan={b.span}>{b.label}</th>
+                ))}
+                {verdict && <td aria-hidden="true" class="band-gap"></td>}
+              </tr>
+            )
+          }
           <tr>
             <td class="rownum" aria-hidden="true">1</td>
             {columns.map((c) => <th scope="col">{c}</th>)}
+            {verdict && <th scope="col">Same decimals?</th>}
           </tr>
         </thead>
         <tbody>
@@ -62,7 +81,7 @@ const first = prepared[0] ?? { cells: [''] };
               const n = ri + 2;
               const markStyle = r.match ? `--i:${markIndex++}` : undefined;
               const label = hasGap
-                ? `Row ${n}: ${r.cells[0]} minus ${r.cells[1]} equals ${r.cells[2]}${r.match ? ', decimals match' : ''}`
+                ? `Row ${n}: ${r.cells[0]} minus ${r.cells[1]} equals ${r.cells[2]}${r.match ? ', decimals match' : ', decimals differ'}`
                 : `Row ${n}: ${r.cells.join(', ')}${r.match ? ', decimals match' : ''}`;
               return (
                 <tr
@@ -87,6 +106,7 @@ const first = prepared[0] ?? { cells: [''] };
                     if (ci === 2) return <td class:list={['num', 'gap', { odd: !r.match }]}>{cell}</td>;
                     return <td class="num extra">{cell}</td>;
                   })}
+                  {verdict && <td class:list={['verdict', { yes: r.match }]}>{r.match ? 'Yes' : 'No'}</td>}
                 </tr>
               );
             })
@@ -95,7 +115,7 @@ const first = prepared[0] ?? { cells: [''] };
       </table>
     </div>
   </div>
-  {caption && <figcaption>{caption}</figcaption>}
+  {caption && !hideCaption && <figcaption>{caption}</figcaption>}
 </figure>
 
 <script>
@@ -218,8 +238,10 @@ const first = prepared[0] ?? { cells: [''] };
     color: var(--ink-2);
     position: relative;
   }
+  /* A gap that is not a whole number is the ordinary case: quiet, in italics, not a mark of its own */
   .gap.odd {
-    color: var(--redpen);
+    color: var(--ink-2);
+    font-style: italic;
   }
   tbody tr.is-selected .rownum {
     background: var(--ballpoint-wash);
@@ -274,5 +296,36 @@ const first = prepared[0] ?? { cells: [''] };
 
   .sheet--compact table {
     font-size: var(--t-base);
+  }
+
+  /* Bands: one label over a group of columns */
+  .bands th {
+    padding: 0.3em 0.8em;
+    text-align: left;
+    font-family: var(--font-sans);
+    font-stretch: 85%;
+    font-size: var(--t-xs);
+    font-weight: 650;
+    color: var(--ink-2);
+    background: var(--gutter);
+    white-space: normal;
+  }
+  .bands th + th {
+    border-left: 2px solid var(--grid-2);
+  }
+  .bands .band-gap {
+    background: var(--gutter);
+  }
+  /* The verdict is written out, so it never depends on the highlighter alone */
+  .verdict {
+    font-family: var(--font-sans);
+    font-stretch: 85%;
+    font-size: var(--t-sm);
+    font-weight: 650;
+    text-align: center;
+    color: var(--ink-2);
+  }
+  .verdict.yes {
+    color: var(--ink);
   }
 </style>

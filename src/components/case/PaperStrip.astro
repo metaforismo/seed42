@@ -1,0 +1,125 @@
+---
+/**
+ * The paper this case is about, in one box: title, where it was published, its DOI, and the way across to the
+ * paper's record (which merges every report about it). Optional fields stay out of the way: no authors, no
+ * citations, no flags from other sources.
+ */
+import type { CollectionEntry } from 'astro:content';
+import CopyButton from './CopyButton.astro';
+import { fmtDate } from '../../lib/taxonomy';
+
+interface Props {
+  data: CollectionEntry<'cases'>['data'];
+  /** The paper's page, if the paper index has one. */
+  recordPath?: string;
+  /** Reports about the same paper from other projects. They are the source's claims, not ours. */
+  flags?: { source: string; sourceLabel: string; url: string }[];
+}
+const { data: d, recordPath, flags = [] } = Astro.props;
+const p = d.paper;
+const doiUrl = `https://doi.org/${p.doi}`;
+// Group by source: "Audit Science" once, linking to the report when there is only one.
+const bySource = [...new Map(flags.map((f) => [f.source, f.sourceLabel])).entries()].map(([source, label]) => {
+  const mine = flags.filter((f) => f.source === source);
+  return { label, href: mine.length === 1 ? mine[0].url : recordPath, n: mine.length, external: mine.length === 1 };
+});
+---
+
+<section class="paper" aria-label="The paper">
+  <p class="title"><cite>{p.title}</cite></p>
+  <p class="meta">
+    {p.authors && <span>{p.authors}</span>}
+    <span><cite>{p.journal}</cite>, {p.year}</span>
+    <span>{d.field}</span>
+    {
+      p.citations && (
+        <span>
+          {p.citations.count.toLocaleString('en-GB')} citations <span class="muted">({p.citations.source}, {fmtDate(p.citations.asOf)})</span>
+        </span>
+      )
+    }
+  </p>
+  <p class="line">
+    <span class="muted">DOI</span>
+    <a class="mono doi" href={doiUrl}>{p.doi}</a>
+    <CopyButton text={p.doi} label="Copy DOI" />
+  </p>
+  {
+    (recordPath || bySource.length > 0) && (
+      <p class="line more">
+        {recordPath && <a href={recordPath}>See the paper’s full record</a>}
+        {
+          bySource.map((s) => (
+            <span>
+              Also reported by{' '}
+              {s.href ? (
+                <a href={s.href} rel={s.external ? 'noopener' : undefined}>
+                  {s.label}
+                </a>
+              ) : (
+                s.label
+              )}
+              {s.n > 1 && <span class="muted"> ({s.n} reports)</span>}
+            </span>
+          ))
+        }
+      </p>
+    )
+  }
+</section>
+
+<style>
+  .paper {
+    padding: var(--s-4) var(--s-5);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-left: 4px solid var(--ink);
+  }
+  .paper p {
+    margin: 0;
+  }
+  .title {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    font-size: var(--t-md);
+    line-height: 1.22;
+    letter-spacing: -0.006em;
+    text-wrap: balance;
+    max-width: 52rem;
+  }
+  .title cite {
+    font-style: normal;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--s-5);
+    margin-top: var(--s-2) !important;
+    font-size: var(--t-sm);
+  }
+  .muted {
+    color: var(--ink-2);
+  }
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-1) var(--s-4);
+    margin-top: var(--s-3) !important;
+    font-size: var(--t-sm);
+  }
+  .line.more {
+    margin-top: var(--s-2) !important;
+  }
+  .doi {
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 40rem) {
+    .paper {
+      padding: var(--s-4);
+    }
+    .meta {
+      gap: 0 var(--s-4);
+    }
+  }
+</style>

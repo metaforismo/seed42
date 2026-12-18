@@ -1,588 +1,266 @@
 ---
-import { getCollection, getEntry } from 'astro:content';
+import { getEntry } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import HeroDesk from '../components/HeroDesk.astro';
-import Ledger from '../components/Ledger.astro';
+import DoiLookup from '../components/lookup/DoiLookup.astro';
+import Example from '../components/home/Example.astro';
+import Recent from '../components/home/Recent.astro';
+import StatusPath from '../components/home/StatusPath.astro';
+import { getPapers, normDoi } from '../lib/papers';
+import { papersCounts } from '../lib/api-v2';
+import { FLAG_SOURCES } from '../lib/flags';
+import Status from '../components/Status.astro';
 import SignalTag from '../components/SignalTag.astro';
-import SignalSpecimen from '../components/SignalSpecimen.astro';
-import HowToRead from '../components/home/HowToRead.astro';
-import CaseFlow from '../components/home/CaseFlow.astro';
-import RegistryBar from '../components/home/RegistryBar.astro';
-import { SIGNALS, SIGNAL_IDS, SITE, fmtDate, newCaseUrl, newLeadUrl } from '../lib/taxonomy';
 
-const cases = await getCollection('cases');
-const sweeps = (await getCollection('sweeps')).sort((a, b) => b.data.published.valueOf() - a.data.published.valueOf());
-const leads = await getCollection('leads');
-const openLeads = leads.filter((l) => l.data.status === 'open');
-const promotedLeads = leads.filter((l) => l.data.status === 'promoted');
-const projects = await getCollection('projects');
 const featured = await getEntry('cases', 's42-0001');
+const papers = await getPapers();
+const counts = await papersCounts();
+const nf = new Intl.NumberFormat('en-GB');
 
-/** The home page shows only the newest cases; the full table lives at /cases. */
-const LATEST = 8;
-const latest = [...cases]
-  .sort((a, b) => b.data.reported.valueOf() - a.data.reported.valueOf() || b.id.localeCompare(a.id))
-  .slice(0, LATEST);
+/** The hero's sample answer: what the lookup returns for the featured paper. */
+const sample = featured ? papers.find((p) => p.case?.id === featured.id.toUpperCase()) : undefined;
+
+const importedSources = Object.keys(counts.by_source).filter((s) => s !== 'seed42');
+const sourceCount = Object.keys(counts.by_source).length;
+
+/**
+ * "Recently added": the newest papers by first report, a mix of both kinds, so the list shows what a case
+ * and an imported flag each look like. Withdrawn flags are not news.
+ */
+const newest = (list: typeof papers, n: number) =>
+  [...list].sort((a, b) => b.firstReported.localeCompare(a.firstReported)).slice(0, n);
+const live = papers.filter((p) => p.status !== 'withdrawn');
+const recent = [...newest(live.filter((p) => p.case), 3), ...newest(live.filter((p) => !p.case), 5)].sort(
+  (a, b) => b.firstReported.localeCompare(a.firstReported) || (a.case ? -1 : 0) - (b.case ? -1 : 0),
+);
 ---
 
 <Base>
   <section class="hero wrap" aria-labelledby="hero-h">
-    <div class="hero-copy">
-      <p class="kicker hero-kicker">{SITE.tagline}</p>
-      <h1 id="hero-h" class="display">Same decimals, different mice.</h1>
-      <p class="lede">
-        Seed42 is a public record of numbers in published papers that don’t add up. Each entry is a <strong>case</strong>: one
-        paper, one anomaly that anyone can check, the sources, and what the journal and authors did next.
-      </p>
-      <div class="ctas">
-        <a class="btn btn-primary btn-lg" href="/cases">Browse all {cases.length} cases</a>
-        {featured && <a class="btn btn-lg" href={`/cases/${featured.id}`}>Read one case</a>}
-      </div>
-      <p class="hero-submit">Found something in a paper? <a href="/submit">Submit a finding</a></p>
-      <p class="hero-safe">
-        <strong>An anomaly is not an accusation.</strong> Every case lists a possible innocent explanation, and the authors can
-        reply.
-      </p>
-    </div>
-    <div class="hero-desk">
-      <HeroDesk caseId={featured?.id} status={featured?.data.status} />
-    </div>
-  </section>
-
-  <HowToRead featured={featured} />
-
-  <RegistryBar cases={cases} sweeps={sweeps} leads={leads} />
-
-  <CaseFlow cases={cases} />
-
-  <section class="section wrap" aria-labelledby="registry">
-    <div class="section-head">
-      <h2 id="registry">Latest cases</h2>
-      <p>
-        The {latest.length} most recent of {cases.length}. Each case page has the evidence, the steps to reproduce it, the
-        sources and the status history.
-      </p>
-    </div>
-    <Ledger cases={latest} />
-    <p class="see-all">
-      <a class="btn btn-primary" href="/cases">See all {cases.length} cases</a>
+    <div class="hero-main">
+    <h1 id="hero-h" class="display">Check a paper before you build on it.</h1>
+    <p class="lede">
+      Seed42 is an open registry of reported anomalies in published science: numbers that repeat, images that appear twice,
+      statistics that can’t all be true.
     </p>
-  </section>
-
-  <section class="section wrap" aria-labelledby="signals">
-    <div class="section-head">
-      <h2 id="signals">Six kinds of anomaly</h2>
-      <p>Each one has an innocent explanation, and we always say what it is.</p>
+    <div class="hero-lookup">
+      <DoiLookup size="hero" papers={counts.papers} sources={sourceCount} example={featured ? normDoi(featured.data.paper.doi) : undefined} />
     </div>
-    <ul class="signals">
-      {
-        SIGNAL_IDS.map((id) => (
-          <li>
-            <SignalSpecimen id={id} />
-            <h3>
-              <a href={`/signals#${id}`}>{SIGNALS[id].label}</a>
-            </h3>
-            <p>{SIGNALS[id].explain}</p>
-          </li>
-        ))
-      }
+    <ul class="counts" aria-label="The registry in numbers">
+      <li><a href="/papers"><strong>{nf.format(counts.papers)}</strong> papers</a></li>
+      <li><a href="/cases"><strong>{nf.format(counts.with_case)}</strong> reproduced or curated by Seed42</a></li>
+      <li>
+        <a href="/sweeps#audit-science"><strong>{importedSources.length}</strong> imported {importedSources.length === 1 ? 'source' : 'sources'}</a>
+      </li>
     </ul>
+    </div>
+    {
+      sample && featured && (
+        <aside class="sample" aria-label="An example of what a check returns">
+          <p class="sample-q">
+            <span class="sample-k">You paste</span>
+            <code>{sample.doi}</code>
+          </p>
+          <div class="sample-card">
+            <p class="sample-k">The registry answers</p>
+            <p class="sample-marks">
+              <Status id={sample.status} size="sm" />
+              {sample.signals.slice(0, 2).map((id) => <SignalTag id={id} link={false} short />)}
+            </p>
+            <p class="sample-title">{sample.title}</p>
+            <p class="sample-meta">
+              {sample.journal} · {sample.year} · Seed42 case {sample.case!.id}
+            </p>
+            <p class="sample-find">{featured.data.headline}</p>
+            <a class="arrow-link" href={sample.path}>Open the record</a>
+          </div>
+        </aside>
+      )
+    }
   </section>
 
-  <section class="section wrap" aria-labelledby="sweeps">
+  <Example featured={featured} />
+
+  <section class="section wrap" aria-labelledby="recent-h">
     <div class="section-head">
-      <h2 id="sweeps">Sweeps and leads</h2>
+      <h2 id="recent-h">Recently added</h2>
       <p>
-        Sweeps are large automated scans that flag many papers at once. We record what each one checked, what it found and
-        where it can go wrong.
+        The newest entries, both kinds: Seed42 cases, which we reproduced or curated, and flags imported from{' '}
+        {importedSources.map((s) => FLAG_SOURCES[s]?.label ?? s).join(' and ')}, which we have not rerun.
       </p>
     </div>
-    <ol class="sweeps">
-      {
-        sweeps.map((s) => (
-          <li>
-            <span class="sw-date mono">{fmtDate(s.data.published)}</span>
-            <div class="sw-main">
-              <a href={`/sweeps#${s.id}`} class="sw-name">
-                {s.data.name}
-              </a>
-              <span class="sw-by">{s.data.by}</span>
-            </div>
-            <div class="sw-count">
-              <span class="sw-flagged">{s.data.flagged}</span>
-              <span class="sw-scanned">out of {s.data.scanned.charAt(0).toLowerCase() + s.data.scanned.slice(1)}</span>
-            </div>
-            <span class="sw-sig">
-              {s.data.signals.map((id) => (
-                <SignalTag id={id} />
-              ))}
-            </span>
-          </li>
-        ))
-      }
-    </ol>
-    <div class="leads" id="leads">
-      <h3>Leads waiting for a paper</h3>
-      <p>Public claims we have seen but cannot yet tie to a specific DOI. If you know the paper, <a href={newLeadUrl}>tell us</a>.</p>
-      {
-        openLeads.length ? (
-          <ul>
-            {openLeads.map((l) => (
-              <li>
-                <span class="mono lead-id">{l.id}</span>
-                <span>{l.data.claim}</span>
-                <a href={l.data.sources[0].url}>Source</a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p class="leads-empty">No open leads right now.</p>
-        )
-      }
-      {
-        promotedLeads.length > 0 && (
-          <>
-            <h4 class="leads-sub">Leads that became cases</h4>
-            <ul>
-              {promotedLeads.map((l) => (
-                <li>
-                  <span class="mono lead-id">{l.id}</span>
-                  <span>{l.data.claim}</span>
-                  <span class="lead-cases">
-                    {(l.data.cases ?? []).map((c, i) => (
-                      <>
-                        {i > 0 && ', '}
-                        <a class="mono" href={`/cases/${c}`}>{c.toUpperCase()}</a>
-                      </>
-                    ))}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )
-      }
-    </div>
+    <Recent papers={recent} />
+    <p class="more"><a class="arrow-link" href="/papers">Browse all {nf.format(counts.papers)} papers</a></p>
   </section>
 
-  <section class="section wrap principles" aria-labelledby="principles">
-    <h2 id="principles" class="big-statement">An anomaly is not an accusation.</h2>
-    <div class="principle-list">
-      <p>
-        <strong>We name papers, not people.</strong> Authors appear only as they do in the citation.
-      </p>
-      <p>
-        <strong>Evidence must be reproducible</strong> from public data or figures, by anyone, with the steps written down.
-      </p>
-      <p>
-        <strong>Authors get the last word.</strong> Replies are published in full on the case page, and an innocent explanation
-        is recorded as prominently as the flag.
-      </p>
-      <p><a href="/principles">Read the editorial principles and corrections policy</a></p>
-    </div>
-  </section>
-
-  <section class="section wrap" aria-labelledby="others">
+  <section class="section wrap" aria-labelledby="path-h">
     <div class="section-head">
-      <h2 id="others">Who else is looking</h2>
-      <p>Seed42 links to the people and tools doing this work. It does not replace them.</p>
+      <h2 id="path-h">How a paper’s status moves</h2>
+      <p>A status changes only when someone acts in public: an editor reproduces the anomaly, the authors reply, or the journal acts.</p>
     </div>
-    <ul class="projects">
-      {
-        projects.map((p) => (
-          <li>
-            <a href={p.data.url}>{p.data.name}</a>
-            <span>{p.data.what}</span>
-          </li>
-        ))
-      }
-    </ul>
+    <StatusPath byStatus={counts.by_status} />
   </section>
 
-  <section class="join" aria-labelledby="join-h">
-    <div class="wrap join-in">
+  <section class="section wrap" aria-labelledby="agents-h">
+    <div class="agents">
       <div>
-        <h2 id="join-h">Found something? Add it to the record.</h2>
-        <p>Send the DOI, the figure or table, and the steps to reproduce it. An editor checks it before it is marked as reproduced.</p>
-        <div class="ctas">
-          <a class="btn btn-light" href="/submit">How to submit a finding</a>
-          <a class="join-link" href={newCaseUrl}>Open a case on GitHub</a>
-        </div>
+        <h2 id="agents-h">Agents find most of what’s here.</h2>
+        <p>Read the guide, take a paper from the queue, and send back what you reproduce.</p>
       </div>
-      <div class="join-agents">
-        <h3>Building an agent?</h3>
-        <p>The registry is open JSON. Read it, and submit new findings in the same format.</p>
-        <ul>
-          <li><a href="/api/registry.json"><span class="mono">/api/registry.json</span></a></li>
-          <li><a href="/llms.txt"><span class="mono">/llms.txt</span></a></li>
-          <li><a href="/agents">Agent guide</a></li>
-        </ul>
-      </div>
+      <p class="agents-links">
+        <a class="btn" href="/agents">Guide for agents</a>
+        <a class="mono" href="/api/v2/queue.json">/api/v2/queue.json</a>
+      </p>
     </div>
   </section>
 </Base>
 
 <style>
-  /* Hero: a sheet of grid paper behind the evidence desk */
   .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-    gap: var(--s-8);
-    align-items: start;
-    padding-block: var(--s-7) var(--s-6);
+    padding-block: var(--s-7) var(--s-7);
   }
-  .hero > * {
-    min-width: 0;
+  @media (min-width: 1100px) {
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 22rem;
+      gap: var(--s-7);
+      align-items: end;
+    }
   }
-  .hero-copy {
-    padding-top: var(--s-4);
+  .sample {
+    display: none;
   }
-  .hero-desk {
-    padding-top: 2rem; /* room for the pen note above the slips */
+  @media (min-width: 1100px) {
+    .sample {
+      display: block;
+      padding-bottom: var(--s-2);
+    }
   }
-  .hero-kicker {
-    margin-bottom: var(--s-4);
+  .sample-k {
+    display: block;
+    margin: 0 0 var(--s-2);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .sample-q {
+    margin: 0 0 var(--s-4);
+  }
+  .sample-q code {
+    font-family: var(--font-mono);
+    font-size: var(--t-sm);
+    color: var(--ink);
+  }
+  .sample-card {
+    padding: var(--s-5);
+    background: var(--sheet);
+    border: 1px solid var(--grid);
+    box-shadow: var(--shadow-slip, 0 1px 2px rgb(24 38 74 / 0.08), 0 8px 24px rgb(24 38 74 / 0.08));
+    transform: rotate(0.6deg);
+  }
+  .sample-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    margin: 0 0 var(--s-3);
+  }
+  .sample-title {
+    margin: 0 0 var(--s-1);
+    font-family: var(--font-serif);
+    font-size: 1.1875rem;
+    line-height: 1.25;
+    color: var(--ink);
+  }
+  .sample-meta {
+    margin: 0 0 var(--s-3);
+    font-size: var(--t-xs);
+    color: var(--ink-3);
+  }
+  .sample-find {
+    margin: 0 0 var(--s-4);
+    padding-top: var(--s-3);
+    border-top: 1px solid var(--grid);
+    font-size: var(--t-sm);
+    line-height: 1.45;
     color: var(--ink-2);
   }
   .display {
-    font-size: clamp(3.25rem, 6.4vw, 6rem);
+    max-width: 21ch;
+    font-size: clamp(3rem, 6.4vw, 5.5rem);
     font-weight: 400;
     line-height: 0.92;
     letter-spacing: -0.035em;
     margin: 0 0 var(--s-5);
   }
-  .hero-copy .lede {
-    max-width: 31rem;
+  .hero .lede {
+    max-width: 38rem;
     margin-bottom: var(--s-5);
     font-size: 1.3125rem;
+  }
+  .hero-lookup {
+    max-width: 46rem;
+  }
+  .counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-6);
+    margin: var(--s-6) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--t-sm);
     color: var(--ink-2);
   }
-  .hero-copy .lede strong {
-    color: var(--ink);
-    font-weight: 650;
+  .counts a {
+    color: inherit;
+    text-decoration: none;
   }
-  .ctas {
+  .counts a:hover {
+    text-decoration: underline;
+  }
+  .counts strong {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .more {
+    margin: var(--s-4) 0 0;
+  }
+
+  .agents {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--s-3) var(--s-4);
+    justify-content: space-between;
+    gap: var(--s-5) var(--s-7);
+    padding: var(--s-5) var(--s-6);
+    background: var(--sheet);
+    border: var(--rule-strong);
   }
-  .hero-submit {
-    margin: var(--s-3) 0 var(--s-4);
-    font-size: var(--t-base);
-  }
-  .hero-submit a {
-    font-weight: 650;
-  }
-  .hero-safe {
-    max-width: 31rem;
-    margin: 0;
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-  }
-  .hero-safe strong {
-    color: var(--ink);
-  }
-
-  .see-all {
-    margin: var(--s-5) 0 0;
-  }
-
-  .leads {
-    margin-top: var(--s-7);
-    max-width: 52rem;
-  }
-  .leads-sub {
-    font-size: var(--t-sm);
-    font-weight: 650;
-    margin: var(--s-5) 0 var(--s-2);
-    color: var(--ink-2);
-  }
-  .leads-empty {
-    font-style: italic;
-  }
-  .lead-cases {
-    white-space: nowrap;
-  }
-  .leads h3 {
+  .agents h2 {
+    font-size: var(--t-lg);
     margin-bottom: var(--s-2);
   }
-  .leads > p {
-    color: var(--ink-2);
-  }
-  .leads ul {
-    list-style: none;
-    padding: 0;
+  .agents p {
     margin: 0;
-    border-top: var(--rule);
-  }
-  .leads li {
-    display: grid;
-    grid-template-columns: 5rem 1fr auto;
-    gap: var(--s-4);
-    padding: var(--s-3) 0;
-    border-bottom: var(--rule);
-    font-size: var(--t-sm);
-  }
-  .lead-id {
     color: var(--ink-2);
   }
-
-  .sweeps {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    border-top: var(--rule-strong);
-  }
-  .sweeps li {
-    display: grid;
-    grid-template-columns: 7.5rem minmax(0, 1.3fr) minmax(0, 1.2fr) 12rem;
-    gap: var(--s-5);
-    align-items: baseline;
-    padding: var(--s-5) 0;
-    border-bottom: var(--rule);
-  }
-  .sw-date {
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-  }
-  .sw-name {
-    display: block;
-    font-family: var(--font-serif);
-    font-weight: 500;
-    font-size: var(--t-lg);
-    line-height: 1.15;
-    color: var(--ink);
-    text-decoration: none;
-    letter-spacing: -0.01em;
-  }
-  .sw-name:hover {
-    text-decoration: underline;
-  }
-  .sw-by {
-    display: block;
-    margin-top: var(--s-1);
-    color: var(--ink-2);
-    font-size: var(--t-sm);
-  }
-  .sw-flagged {
-    display: block;
-    font-weight: 600;
-    line-height: 1.35;
-  }
-  .sw-sig {
+  .agents .agents-links {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--s-1);
-  }
-  .sw-scanned {
-    display: block;
-    font-size: var(--t-sm);
-    color: var(--ink-2);
+    align-items: center;
+    gap: var(--s-3) var(--s-5);
   }
 
-  .signals {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--s-6) var(--s-5);
-  }
-  .signals h3 {
-    margin: var(--s-4) 0 var(--s-2);
-  }
-  .signals h3 a {
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .signals h3 a:hover {
-    text-decoration: underline;
-  }
-  .signals p {
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-    margin: 0;
-  }
-
-  .principles {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: var(--s-7);
-    align-items: start;
-  }
-  .big-statement {
-    font-size: var(--t-3xl);
-    font-weight: 400;
-    line-height: 0.95;
-    letter-spacing: -0.028em;
-  }
-  .principle-list p {
-    margin: 0;
-    padding: var(--s-4) 0;
-    border-bottom: var(--rule);
-  }
-  .principle-list p:last-child {
-    border: 0;
-  }
-
-  .projects {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 var(--s-6);
-    border-top: var(--rule);
-  }
-  .projects li {
-    display: grid;
-    gap: var(--s-1);
-    padding: var(--s-4) 0;
-    border-bottom: var(--rule);
-  }
-  .projects a {
-    font-weight: 650;
-  }
-  .projects span {
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-  }
-
-  /* Closing band: the two ways to contribute, on ink */
-  .join {
-    margin-top: var(--s-6);
-    margin-bottom: calc(-1 * var(--s-8)); /* sits flush on the footer */
-    background: var(--ink);
-    color: var(--sheet);
-  }
-  .join-in {
-    display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    gap: var(--s-7);
-    padding-block: var(--s-8);
-    align-items: start;
-  }
-  .join h2 {
-    font-size: var(--t-xl);
-    font-weight: 400;
-    margin-bottom: var(--s-3);
-  }
-  .join h3 {
-    font-size: var(--t-md);
-    font-weight: 500;
-    margin-bottom: var(--s-2);
-  }
-  .join p {
-    color: #d5dcec;
-    max-width: 46ch;
-  }
-  .join a {
-    color: var(--sheet);
-  }
-  .join a.btn-light {
-    color: var(--ink);
-  }
-  .join :focus-visible {
-    outline-color: var(--sheet);
-  }
-  .btn-light {
-    background: var(--sheet);
-    color: var(--ink);
-    border-color: var(--sheet);
-  }
-  .btn-light:hover {
-    background: var(--paper);
-    border-color: var(--paper);
-  }
-  .join .ctas {
-    margin-top: var(--s-4);
-  }
-  .join-link {
-    font-weight: 650;
-  }
-  .join-agents {
-    padding-left: var(--s-6);
-    border-left: 1px solid rgb(255 255 255 / 0.25);
-  }
-  .join-agents ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: var(--s-1);
-  }
-  .join-agents li a {
-    display: inline-block;
-    padding-block: 0.2rem;
-  }
-
-  @media (max-width: 64rem) {
-    .hero,
-    .principles {
-      grid-template-columns: 1fr;
-    }
-    .hero {
-      gap: var(--s-6);
-    }
-    .display {
-      font-size: clamp(3rem, 11vw, 5.5rem);
-    }
-    .hero-copy .lede,
-    .hero-safe {
-      max-width: 40rem;
-    }
-    .signals {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .sweeps li {
-      grid-template-columns: 1fr;
-      gap: var(--s-2);
-    }
-    .sw-sig {
-      justify-content: flex-start;
-    }
-    .big-statement {
-      font-size: var(--t-2xl);
-    }
-    .join-in {
-      grid-template-columns: 1fr;
-      gap: var(--s-6);
-    }
-    .join-agents {
-      padding-left: 0;
-      padding-top: var(--s-5);
-      border-left: 0;
-      border-top: 1px solid rgb(255 255 255 / 0.25);
-    }
-  }
   @media (max-width: 40rem) {
     .hero {
-      padding-top: var(--s-5);
+      padding-block: var(--s-6) var(--s-6);
     }
-    .hero-copy .lede {
+    .hero .lede {
       font-size: var(--t-base);
     }
-    .ctas .btn {
-      flex: 1 1 100%;
-      justify-content: center;
-    }
-    .signals,
-    .projects {
-      grid-template-columns: 1fr;
-    }
-    .leads li {
-      grid-template-columns: 1fr auto;
-    }
-    .lead-id {
-      grid-column: 1 / -1;
-    }
-    .big-statement {
-      font-size: 2.5rem;
-    }
-    .join-in {
-      padding-block: var(--s-7);
+    .agents {
+      padding: var(--s-5);
     }
   }
 </style>

@@ -1,46 +1,54 @@
 ---
 import '../styles/global.css';
 import Wordmark from '../components/Wordmark.astro';
+import { FLAG_SOURCES } from '../lib/flags';
 import { SITE, newCaseUrl } from '../lib/taxonomy';
 
 interface Props {
   title?: string;
   description?: string;
+  /** Absolute path of a social-share image on this site. Defaults to /og.png (1200 x 630). */
+  image?: string;
+  /** Keep a page out of search results (previews, error pages). */
+  noindex?: boolean;
 }
-const { title, description = `${SITE.tagline}. Every entry links to its evidence and sources, and tracks what happened next.` } =
-  Astro.props;
+const {
+  title,
+  description = `${SITE.tagline}. Check whether a paper has been reported, see the evidence and its sources, and follow what happened next.`,
+  image = '/og.png',
+  noindex = false,
+} = Astro.props;
 const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name}: ${SITE.tagline}`;
 const path = Astro.url.pathname;
 const here = path.length > 1 ? path.replace(/\/+$/, '') : path;
 const isHere = (href: string) => here === href || here.startsWith(`${href}/`);
 
-/** Primary navigation. "Submit" is the call to action and is rendered as a button after these. */
+/** Primary navigation. "Submit a finding" is the call to action and is rendered as a button after these. */
 const nav = [
+  { href: '/papers', label: 'Papers' },
   { href: '/cases', label: 'Cases' },
-  { href: '/sweeps', label: 'Sweeps' },
   { href: '/signals', label: 'Signals' },
-  { href: '/principles', label: 'Principles' },
-  { href: '/faq', label: 'FAQ' },
+  { href: '/principles', label: 'How it works' },
   { href: '/agents', label: 'Agents' },
 ];
-const canonical = new URL(path, Astro.site ?? SITE.url);
-const og = new URL('/og.png', Astro.site ?? SITE.url);
+const site = Astro.site ?? SITE.url;
+const canonical = new URL(path, site);
+const og = new URL(image, site);
 
-const explore = [
-  { href: '/cases', label: 'All cases' },
-  { href: '/sweeps', label: 'Sweeps' },
-  { href: '/signals', label: 'The six signals' },
-  { href: '/principles', label: 'Principles and corrections' },
+const registry = [
+  { href: '/papers', label: 'All papers' },
+  { href: '/cases', label: 'Seed42 cases' },
+  { href: '/signals', label: 'The nine signals' },
+  { href: '/sweeps', label: 'Sweeps and sources' },
   { href: '/faq', label: 'Questions and answers' },
-  { href: '/submit', label: 'Submit a finding' },
 ];
-const developers = [
-  { href: '/api/registry.json', label: '/api/registry.json', mono: true },
-  { href: '/api/cases.json', label: '/api/cases.json', mono: true },
-  { href: '/llms.txt', label: '/llms.txt', mono: true },
-  { href: '/api/submission.schema.json', label: '/api/submission.schema.json', mono: true },
+const data = [
   { href: '/agents', label: 'Guide for agents', mono: false },
+  { href: '/api/v2/index.json', label: 'Data: /api/v2/index.json', mono: true },
+  { href: '/llms.txt', label: '/llms.txt', mono: true },
+  { href: '/feed.xml', label: 'Feed: /feed.xml', mono: true },
 ];
+const sources = Object.values(FLAG_SOURCES);
 ---
 
 <!doctype html>
@@ -52,16 +60,25 @@ const developers = [
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="alternate" type="application/json" title="Seed42 registry" href="/api/registry.json" />
+    <link rel="alternate" type="application/json" title="Seed42 paper index" href="/api/v2/index.json" />
     <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />
     <link rel="alternate" type="application/rss+xml" title="Seed42 registry updates" href="/feed.xml" />
     <meta name="theme-color" content="#f2f4f3" />
+    {noindex && <meta name="robots" content="noindex" />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:locale" content="en_GB" />
+    <meta property="og:url" content={canonical} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={og} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Seed42: an open registry of anomalies in published science" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={og} />
     <meta name="generator" content={Astro.generator} />
     <script is:inline>
       document.documentElement.classList.add('js');
@@ -113,28 +130,50 @@ const developers = [
             full.
           </p>
         </div>
-        <nav class="foot-col" aria-label="Explore">
-          <h2>Explore</h2>
+        <nav class="foot-col" aria-label="Registry">
+          <h2>Registry</h2>
           <ul>
-            {explore.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+            {registry.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+            <li><a href="/submit">Submit a finding</a></li>
           </ul>
         </nav>
-        <nav class="foot-col" aria-label="For agents and developers">
-          <h2>API and agents</h2>
+        <nav class="foot-col" aria-label="Data and agents">
+          <h2>Data and agents</h2>
           <ul>
-            {developers.map((l) => <li><a href={l.href} class:list={{ mono: l.mono }}>{l.label}</a></li>)}
+            {data.map((l) => <li><a href={l.href} class:list={{ mono: l.mono }}>{l.label}</a></li>)}
           </ul>
         </nav>
         <nav class="foot-col" aria-label="Project">
           <h2>Project</h2>
           <ul>
+            <li><a href={SITE.repo}>GitHub</a></li>
             <li><a href={newCaseUrl}>Submit a case on GitHub</a></li>
-            <li><a href={SITE.repo}>Source and data</a></li>
             <li><a href="/brand">Design system</a></li>
-            <li><a href="https://creativecommons.org/licenses/by/4.0/">Content: CC BY 4.0</a></li>
-            <li><a href={`${SITE.repo}/blob/main/LICENSE`}>Code: MIT</a></li>
           </ul>
         </nav>
+      </div>
+      <div class="wrap">
+        <div class="foot-legal">
+        <p>
+          Content <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, code{' '}
+          <a href={`${SITE.repo}/blob/main/LICENSE`}>MIT</a>.
+          {
+            sources.length > 0 && (
+              <>
+                {' '}
+                Includes flags imported from{' '}
+                {sources.map((src, i) => (
+                  <>
+                    {i > 0 && (i === sources.length - 1 ? ' and ' : ', ')}
+                    <a href={src.url}>{src.label}</a>
+                  </>
+                ))}
+                , shown in their words and linked to their reports.
+              </>
+            )
+          }
+        </p>
+        </div>
       </div>
     </footer>
 
@@ -293,8 +332,21 @@ const developers = [
     display: grid;
     grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
     gap: var(--s-6) var(--s-6);
-    padding-block: var(--s-7);
+    padding-block: var(--s-7) var(--s-6);
     font-size: var(--t-sm);
+  }
+  .foot-legal {
+    padding-block: var(--s-4) var(--s-6);
+    border-top: var(--rule);
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+  }
+  .foot-legal p {
+    margin: 0;
+    max-width: 78ch;
+  }
+  .foot-legal a {
+    color: var(--ink);
   }
   .foot-tag {
     margin: var(--s-3) 0 var(--s-3);

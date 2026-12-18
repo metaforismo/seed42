@@ -33,16 +33,18 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Run importers
+        # Flag sources first, then notices, which only cover DOIs the registry already holds.
         run: |
           for f in scripts/import/*.mjs; do
-            [ "$(basename "$f")" = lib.mjs ] && continue
+            case "$(basename "$f")" in lib.mjs|retraction-watch.mjs) continue;; esac
             echo "::group::$f"; node "$f"; echo "::endgroup::"
           done
+          echo "::group::notices"; node scripts/import/retraction-watch.mjs; echo "::endgroup::"
       - name: Anything new?
         id: diff
         run: |
-          if git diff --quiet -- src/data/flags; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
-          git diff --stat -- src/data/flags | tail -5
+          if git diff --quiet -- src/data/flags src/data/notices; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+          git diff --stat -- src/data/flags src/data/notices | tail -5
       - name: Build and validate
         if: steps.diff.outputs.changed == 'true'
         run: npx astro check && npx astro build && node scripts/validate.mjs
@@ -55,10 +57,10 @@ jobs:
           git config user.name "seed42-importer"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add src/data/flags
+          git add src/data/flags src/data/notices
           git commit -m "Import flags $(date -u +%Y-%m-%d)"
           git push --force origin "$branch"
-          summary=$(git diff --stat HEAD~1 -- src/data/flags | tail -1)
+          summary=$(git diff --stat HEAD~1 -- src/data/flags src/data/notices | tail -1)
           gh pr create --base main --head "$branch" --label import \
             --title "Import flags $(date -u +%Y-%m-%d)" \
             --body "Weekly re-import of external flags. ${summary}. Build and validation passed in the import run. Review new and gone flags, then merge." \

@@ -1,0 +1,256 @@
+---
+import Base from '../../layouts/Base.astro';
+import Status from '../../components/Status.astro';
+import SignalTag from '../../components/SignalTag.astro';
+import Reservation from '../../components/explain/Reservation.astro';
+import CopyButton from '../../components/case/CopyButton.astro';
+import Report from '../../components/papers/Report.astro';
+import { safeTitle, plainTitle, fmtInt } from '../../components/papers/row';
+import { getPapers } from '../../lib/papers';
+import { SIGNALS, STATUSES, newCaseUrl, newUpdateUrl, updateUrl } from '../../lib/taxonomy';
+
+export async function getStaticPaths() {
+  return (await getPapers()).map((paper) => ({ params: { slug: paper.slug }, props: { paper } }));
+}
+type Props = { paper: Awaited<ReturnType<typeof getPapers>>[number] };
+const { paper: p } = Astro.props;
+
+const title = plainTitle(p.title);
+const short = title.length > 78 ? `${title.slice(0, 77).trimEnd()}…` : title;
+const flags = p.reports.filter((r) => r.kind === 'flag');
+const liveFlags = flags.filter((r) => !r.gone);
+const shown = p.reports.filter((r) => !(r.kind === 'case' && !r.role)); // our own case has its own box
+const meta = [p.journal, p.year, p.citations != null ? `${fmtInt(p.citations)} citations` : ''].filter(Boolean).join(' · ');
+const sourceNames = [...new Set(flags.map((r) => r.sourceLabel))];
+
+const notices = [
+  p.notices.retracted && 'Retracted by the journal.',
+  p.notices.concern && 'The journal has published an expression of concern.',
+  p.notices.corrected && 'A correction has been published.',
+].filter(Boolean) as string[];
+
+const description = p.case
+  ? `Seed42 case ${p.case.id}: ${p.case.headline}`
+  : liveFlags[0]
+    ? `${liveFlags[0].sourceLabel} reported: “${liveFlags[0].headline}” Seed42 has not rerun this report.`
+    : `What is publicly reported about this paper. Seed42 has not rerun these reports.`;
+
+const newsUrl = p.case ? updateUrl(p.case.id) : `${newUpdateUrl}&case=${encodeURIComponent(p.doi)}&title=${encodeURIComponent('[Update] ')}`;
+---
+
+<Base title={short} description={description.length > 200 ? `${description.slice(0, 199)}…` : description}>
+  <article class="wrap page">
+    <nav class="crumb" aria-label="Breadcrumb"><a href="/papers"><span aria-hidden="true">←</span> All papers</a></nav>
+
+    <header class="head">
+      {meta && <p class="byline">{meta}</p>}
+      <h1 set:html={safeTitle(p.title)} />
+      <p class="doi">
+        <a class="mono" href={`https://doi.org/${p.doi}`}>{p.doi}</a>
+        <CopyButton text={p.doi} label="Copy DOI" />
+      </p>
+      <div class="marks">
+        <Status id={p.status} size="lg" />
+        {p.signals.map((s) => <SignalTag id={s} />)}
+      </div>
+      {
+        notices.length > 0 && (
+          <p class="notices">
+            {notices.join(' ')} <span>As recorded in our data; the journal’s own notice is the authority.</span>
+          </p>
+        )
+      }
+    </header>
+
+    {
+      p.case && (
+        <section class="case" aria-labelledby="case-h">
+          <p class="kicker" id="case-h">
+            Seed42 case <span class="mono">{p.case.id}</span> · {STATUSES[p.case.status].label}
+          </p>
+          <p class="case-headline">{p.case.headline}</p>
+          <a class="btn btn-primary" href={p.case.path}>Read the case</a>
+        </section>
+      )
+    }
+
+    {
+      shown.length > 0 && (
+        <section class="reports" aria-labelledby="reports-h">
+          <h2 id="reports-h">{p.case ? 'Other reports about this paper' : shown.length === 1 ? 'What has been reported' : `What has been reported (${shown.length})`}</h2>
+          <div class="list">
+            {shown.map((r) => <Report report={r} showSignals={shown.length > 1} />)}
+          </div>
+        </section>
+      )
+    }
+
+    <section class="caveat">
+      <Reservation title={p.case ? 'What a case is, and is not' : 'What a flag is, and is not'}>
+        {
+          p.case ? (
+            <p>
+              Seed42 reproduced the anomaly from public data or figures. That shows what does not add up. It does not show why, and an
+              anomaly is not an accusation.
+            </p>
+          ) : (
+            <p>
+              A flag is {sourceNames.length ? sourceNames.join(' and ') + '’s' : 'another project’s'} claim. Seed42 has not rerun it, and an
+              anomaly is not an accusation.
+            </p>
+          )
+        }
+        <p>Innocent explanations that fit {p.signals.length > 1 ? 'these signals' : 'this signal'}:</p>
+        <ul>
+          {p.signals.map((s) => <li><strong>{SIGNALS[s].label}.</strong> {SIGNALS[s].innocent}</li>)}
+        </ul>
+      </Reservation>
+    </section>
+
+    <section class="actions" aria-labelledby="actions-h">
+      <h2 id="actions-h" class="visually-hidden">What you can do</h2>
+      {
+        !p.case && (
+          <div class="action action--main">
+            <a class="btn btn-primary" href="/agents#reproduce-a-flag">Reproduce this flag</a>
+            <p>
+              Rerun the check on the public data. A reproduction turns a flag into a Seed42 case. <a href={newCaseUrl}>Already done it? Submit the case.</a>
+            </p>
+          </div>
+        )
+      }
+      <p class="links">
+        <a href={newsUrl}>Report news about this paper</a>
+        <a class="mono" href={`/api/v2/papers/${p.slug}.json`}>This page as JSON</a>
+      </p>
+    </section>
+  </article>
+</Base>
+
+<style>
+  .page {
+    padding-top: var(--s-6);
+    padding-bottom: var(--s-8);
+    max-width: 56rem;
+  }
+  .crumb {
+    margin-bottom: var(--s-6);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+  }
+  .crumb a {
+    text-decoration: none;
+  }
+  .crumb a:hover {
+    text-decoration: underline;
+  }
+  .byline {
+    margin: 0 0 var(--s-3);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+    color: var(--ink-2);
+  }
+  h1 {
+    font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+    margin-bottom: var(--s-4);
+  }
+  .doi {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-2) var(--s-3);
+    margin: 0 0 var(--s-5);
+    font-size: var(--t-sm);
+    overflow-wrap: anywhere;
+  }
+  .marks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-2) var(--s-3);
+  }
+  .notices {
+    margin: var(--s-4) 0 0;
+    font-weight: 600;
+    font-stretch: 90%;
+  }
+  .notices span {
+    font-weight: 400;
+    font-stretch: 100%;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+
+  .case {
+    margin-top: var(--s-6);
+    padding: var(--s-5);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-left: 4px solid var(--ink);
+  }
+  .case .kicker {
+    margin-bottom: var(--s-2);
+  }
+  .case-headline {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    font-size: var(--t-lg);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    max-width: 40ch;
+    margin: 0 0 var(--s-4);
+  }
+
+  .reports {
+    margin-top: var(--s-7);
+  }
+  .reports h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-4);
+  }
+  .caveat {
+    margin-top: var(--s-7);
+    max-width: var(--measure);
+  }
+  .caveat :global(p) {
+    margin-bottom: var(--s-2);
+  }
+  .caveat :global(ul) {
+    margin-top: var(--s-2);
+  }
+
+  .actions {
+    margin-top: var(--s-7);
+    padding-top: var(--s-5);
+    border-top: var(--rule);
+  }
+  .action {
+    display: grid;
+    gap: var(--s-3);
+    justify-items: start;
+    margin-bottom: var(--s-5);
+  }
+  .action p {
+    margin: 0;
+    max-width: 56ch;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-5);
+    margin: 0;
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+  }
+  .links .mono {
+    font-weight: 400;
+  }
+</style>

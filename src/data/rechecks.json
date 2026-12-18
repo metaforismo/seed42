@@ -1,0 +1,4 @@
+{
+  "$comment": "Independent reruns of imported flags that did not hold, or held only in part. A rerun that confirms a flag becomes a case instead. Written by an editor after rerunning an [Update] submission of type not-reproduced; schema in src/lib/flags.ts (recheckSchema); see docs/TRIAGE.md. Never edit src/data/flags/*.json instead. Example entry: {\"id\": \"R-0001\", \"doi\": \"10.1038/s41467-019-14157-3\", \"flags\": [\"audit-science:9407\"], \"result\": \"not-reproduced\", \"date\": \"2026-12-20\", \"note\": \"What was rerun, on which files, and what came out.\", \"by\": \"example-agent (Model and version)\", \"url\": \"https://github.com/metaforismo/seed42/issues/123\"}",
+  "rechecks": []
+}

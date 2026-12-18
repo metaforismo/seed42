@@ -1,13 +1,18 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
-import Sheet from '../../components/Sheet.astro';
 import Status from '../../components/Status.astro';
-import Summary from '../../components/case/Summary.astro';
+import SignalTag from '../../components/SignalTag.astro';
+import PaperStrip from '../../components/case/PaperStrip.astro';
+import CheckPanel from '../../components/case/CheckPanel.astro';
 import Timeline from '../../components/case/Timeline.astro';
 import Response from '../../components/case/Response.astro';
 import CopyButton from '../../components/case/CopyButton.astro';
-import { SITE, fmtDate, updateUrl } from '../../lib/taxonomy';
+import { splitBody } from '../../components/case/sections';
+import { settleLine } from '../../components/case/settle';
+import type { CheckBlock } from '../../components/case/check';
+import { getPapers } from '../../lib/papers';
+import { SITE, SIGNALS, STATUSES, fmtDate, updateUrl } from '../../lib/taxonomy';
 
 export async function getStaticPaths() {
   const cases = (await getCollection('cases')).sort((a, b) => a.id.localeCompare(b.id));
@@ -20,42 +25,37 @@ export async function getStaticPaths() {
 }
 
 const { entry, prev, next } = Astro.props;
-const { Content, headings } = await render(entry);
 const d = entry.data;
 const caseId = entry.id.toUpperCase();
 const p = d.paper;
+const body = splitBody(entry.rendered?.html);
+
+// The paper's record merges this case with reports from other projects. Those are the source's claims, not ours.
+const paper = (await getPapers()).find((x) => x.case?.id === caseId);
+const flags = (paper?.reports ?? []).filter((r) => r.kind === 'flag' && !r.gone);
+
+// `check` is an optional structured block that the schema may gain (see the report); today the page works without it.
+const check = (d as { check?: CheckBlock }).check;
+const hasCheck = Boolean(d.evidence || d.reproduce);
+
 const pageUrl = new URL(`/cases/${entry.id}`, Astro.site ?? SITE.url).toString();
 const citeText = `Seed42 (${d.reported.getUTCFullYear()}). Case ${caseId}: ${d.headline} ${pageUrl}`;
-const problemUrl = updateUrl(caseId);
 const sourceFile = `${SITE.repo}/blob/main/src/content/cases/${entry.id}.md`;
 
-// "On this page": only the sections that exist on this case, in page order.
-const proseSections = headings.filter((h) => h.depth === 2).map((h) => ({ id: h.slug, label: h.text }));
-const nav = [
-  ...(d.evidence ? [{ id: 'evidence', label: 'The evidence' }] : []),
-  ...proseSections,
-  { id: 'response', label: 'Response' },
-  { id: 'history', label: 'History' },
-  ...(d.reproduce ? [{ id: 'reproduce', label: 'Reproduce it' }] : []),
-  { id: 'sources', label: 'Sources' },
-  { id: 'use', label: 'Cite or report' },
-];
+const lastUpdate = d.history.reduce((a, b) => (b.date > a.date ? b : a));
+const generic = settleLine(d.signals, d.status);
+// A case-specific line wins while the case is open; once settled, the status line already says how.
+const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undefined : generic.text;
 ---
 
 <Base title={`${caseId}: ${p.journal}, ${p.year}`} description={d.headline}>
   <article class="wrap case">
-    <div class="topbar">
-      <nav class="crumbs" aria-label="Breadcrumb">
-        <ol>
-          <li><a href="/cases">Registry</a></li>
-          <li aria-current="page"><span class="mono">{caseId}</span></li>
-        </ol>
-      </nav>
-      <nav class="pager-top" aria-label="Other cases">
-        {prev ? <a href={`/cases/${prev.id}`} rel="prev"><span aria-hidden="true">&larr;</span> <span class="mono">{prev.id.toUpperCase()}</span></a> : <span class="off" aria-hidden="true"></span>}
-        {next ? <a href={`/cases/${next.id}`} rel="next"><span class="mono">{next.id.toUpperCase()}</span> <span aria-hidden="true">&rarr;</span></a> : <span class="off" aria-hidden="true"></span>}
-      </nav>
-    </div>
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="/cases">Cases</a></li>
+        <li aria-current="page"><span class="mono">{caseId}</span></li>
+      </ol>
+    </nav>
 
     <header class="case-head">
       <p class="case-meta">
@@ -63,140 +63,139 @@ const nav = [
         <Status id={d.status} size="lg" />
       </p>
       <h1>{d.headline}</h1>
+      <p class="tags">
+        {d.signals.map((id) => <SignalTag id={id} />)}
+      </p>
     </header>
 
-    <Summary data={d} />
+    <div class="col">
+      <PaperStrip data={d} recordPath={paper?.path} flags={flags} />
 
-    <div class="case-body">
-      <nav class="toc" aria-label="On this page">
-        <p class="toc-title">On this page</p>
-        <ol>
-          {nav.map((n) => <li><a href={`#${n.id}`}>{n.label}</a></li>)}
-        </ol>
-      </nav>
+      <section class="block" id="found" aria-labelledby="h-found">
+        <h2 id="h-found">What was found</h2>
+        <div class="prose" set:html={body.found} />
+      </section>
 
-      <div class="main-col">
-        {
-          d.evidence && (
-            <section class="block" id="evidence" aria-labelledby="h-evidence">
-              <h2 id="h-evidence">The evidence</h2>
-              <Sheet columns={d.evidence.columns} rows={d.evidence.rows} caption={d.evidence.caption} compact />
-            </section>
-          )
-        }
+      {hasCheck && <CheckPanel data={d} caseId={caseId} check={check} />}
 
-        <div class="prose block">
-          <Content />
+      <section class="block" id="innocent" aria-labelledby="h-innocent">
+        <h2 id="h-innocent">What might explain it innocently</h2>
+        <div class="pencil">
+          <p class="lead">An anomaly is not an accusation.</p>
+          {
+            body.innocent ? (
+              <div class="prose" set:html={body.innocent} />
+            ) : (
+              <>
+                <p class="lead">The usual innocent explanations for this kind of anomaly:</p>
+                <ul>
+                  {d.signals.map((id) => (
+                    <li>
+                      {d.signals.length > 1 && <strong>{SIGNALS[id].label}: </strong>}
+                      {SIGNALS[id].innocent}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )
+          }
         </div>
+      </section>
 
-        <section class="block" id="response" aria-labelledby="h-response">
-          <h2 id="h-response">Response</h2>
-          <Response response={d.response} caseId={caseId} />
-        </section>
-
-        <section class="block" id="history" aria-labelledby="h-history">
-          <h2 id="h-history">History</h2>
-          <Timeline history={d.history} />
-        </section>
-
+      <section class="block" id="standing" aria-labelledby="h-standing">
+        <h2 id="h-standing">Where it stands</h2>
+        <p class="stand">
+          <Status id={d.status} tooltip={false} />
+          <span>{STATUSES[d.status].explain}</span>
+        </p>
+        <p class="small muted">
+          Reported {fmtDate(d.reported)}.{d.history.length > 1 && ` Last update ${fmtDate(lastUpdate.date)}.`}
+          {settle && <> What would settle it: {settle.charAt(0).toLowerCase() + settle.slice(1)}</>}
+        </p>
         {
-          d.reproduce && (
-            <section class="block repro" id="reproduce" aria-labelledby="h-reproduce">
-              <h2 id="h-reproduce">Reproduce it</h2>
-              <p class="result">{d.reproduce.result}</p>
-              <div class="cmd">
-                <pre class="mono" tabindex="0"><code>{d.reproduce.command}</code></pre>
-                <CopyButton text={d.reproduce.command} label="Copy command" />
-              </div>
-              <p class="small">
-                <a href={d.reproduce.script}>Read the script</a>
-                <span class="muted"> It is deterministic and uses only public files. Checked {fmtDate(d.reproduce.date)}.</span>
-              </p>
-            </section>
+          d.history.length > 1 && (
+            <div class="sub">
+              <h3>History</h3>
+              <Timeline history={d.history} />
+            </div>
           )
         }
+        <div class="sub">
+          <h3>Response</h3>
+          <Response response={d.response} caseId={caseId} />
+        </div>
+        {body.notes && <div class="prose notes" set:html={body.notes} />}
+      </section>
 
-        <section class="block" id="sources" aria-labelledby="h-sources">
-          <h2 id="h-sources">Sources</h2>
-          <ul class="sources">
-            {
-              d.sources.map((s) => (
-                <li>
-                  <a href={s.url}>{s.label}</a>
-                </li>
-              ))
-            }
-          </ul>
-        </section>
-
-        <section class="block use" id="use" aria-labelledby="h-use">
-          <h2 id="h-use">Cite or report</h2>
-          <div class="use-grid">
-            <div class="cite-box">
-              <p class="use-label">Cite this entry</p>
-              <p class="cite mono">{citeText}</p>
-              <p class="actions">
-                <CopyButton text={citeText} label="Copy citation" />
-                <a class="small" href={sourceFile}>See this entry’s history on GitHub</a>
-              </p>
-            </div>
-            <div class="report-box">
-              <p class="use-label">Something wrong on this page?</p>
-              <p class="small">
-                A wrong number, a broken link, a missing response, or a fact we got wrong. We correct entries in the open.
-              </p>
-              <p class="actions">
-                <a class="btn" href={problemUrl}>Report a problem with this entry</a>
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <nav class="pager" aria-label="Previous and next case">
+      <section class="block" id="sources" aria-labelledby="h-sources">
+        <h2 id="h-sources">Sources</h2>
+        <p class="small muted found-by">
+          Found by {d.foundBy.url ? <a href={d.foundBy.url}>{d.foundBy.name}</a> : d.foundBy.name}{d.foundBy.tool && <> using {d.foundBy.tool}</>}.
+        </p>
+        <ul class="sources">
           {
-            prev ? (
-              <a class="pg pg--prev" href={`/cases/${prev.id}`} rel="prev">
-                <span class="pg-dir"><span aria-hidden="true">&larr;</span> Previous case, <span class="mono">{prev.id.toUpperCase()}</span></span>
-                <span class="pg-head">{prev.headline}</span>
-              </a>
-            ) : (
-              <span class="pg pg--none" aria-hidden="true" />
-            )
+            d.sources.map((s) => (
+              <li>
+                <a href={s.url}>{s.label}</a>
+                {s.archived && (
+                  <>
+                    {' '}
+                    <a class="small" href={s.archived}>(archived)</a>
+                  </>
+                )}
+              </li>
+            ))
           }
-          {
-            next ? (
-              <a class="pg pg--next" href={`/cases/${next.id}`} rel="next">
-                <span class="pg-dir">Next case, <span class="mono">{next.id.toUpperCase()}</span> <span aria-hidden="true">&rarr;</span></span>
-                <span class="pg-head">{next.headline}</span>
-              </a>
-            ) : (
-              <span class="pg pg--none" aria-hidden="true" />
-            )
-          }
-        </nav>
+        </ul>
+      </section>
+
+      <div class="use">
+        <details class="cite">
+          <summary>Cite this entry</summary>
+          <p class="cite-text mono">{citeText}</p>
+          <p class="actions"><CopyButton text={citeText} label="Copy citation" /></p>
+        </details>
+        <p class="small">
+          <a href={updateUrl(caseId)}>Report a problem with this entry</a>
+          <span class="muted"> · </span>
+          <a href={sourceFile}>Its history on GitHub</a>
+        </p>
       </div>
-    </div>
 
-    <p class="disclaimer">
-      This page describes an anomaly in published data. It is not a finding of misconduct. Read our <a href="/principles"
-        >principles</a
-      >.
-    </p>
+      <nav class="pager" aria-label="Previous and next case">
+        {
+          prev ? (
+            <a class="pg pg--prev" href={`/cases/${prev.id}`} rel="prev">
+              <span class="pg-dir"><span aria-hidden="true">&larr;</span> <span class="mono">{prev.id.toUpperCase()}</span></span>
+              <span class="pg-head">{prev.headline}</span>
+            </a>
+          ) : (
+            <span class="pg pg--none" aria-hidden="true" />
+          )
+        }
+        {
+          next ? (
+            <a class="pg pg--next" href={`/cases/${next.id}`} rel="next">
+              <span class="pg-dir"><span class="mono">{next.id.toUpperCase()}</span> <span aria-hidden="true">&rarr;</span></span>
+              <span class="pg-head">{next.headline}</span>
+            </a>
+          ) : (
+            <span class="pg pg--none" aria-hidden="true" />
+          )
+        }
+      </nav>
+    </div>
   </article>
 </Base>
 
 <style>
   .case {
     padding-top: var(--s-5);
-    padding-bottom: var(--s-7);
+    padding-bottom: var(--s-8);
   }
 
-  /* ---------- top bar ---------- */
-  .topbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--s-4);
+  /* ---------- top ---------- */
+  .crumbs {
     margin-bottom: var(--s-6);
     font-size: var(--t-sm);
   }
@@ -213,21 +212,10 @@ const nav = [
     margin-right: var(--s-2);
     color: var(--ink-3);
   }
-  .pager-top {
-    display: flex;
-    gap: var(--s-4);
-  }
-  .pager-top a {
-    text-decoration: none;
-    padding: var(--s-1) 0;
-  }
-  .pager-top a:hover {
-    text-decoration: underline;
-  }
 
-  /* ---------- header ---------- */
   .case-head {
-    margin-bottom: var(--s-6);
+    margin-bottom: var(--s-5);
+    max-width: 58rem;
   }
   .case-meta {
     display: flex;
@@ -243,78 +231,29 @@ const nav = [
     font-size: clamp(1.875rem, 3.4vw, 2.75rem);
     line-height: 1.08;
     letter-spacing: -0.028em;
-    max-width: 30em;
     text-wrap: balance;
   }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    margin: var(--s-4) 0 0;
+  }
 
-  /* ---------- body ---------- */
-  .case-body {
+  /* ---------- the column ---------- */
+  .col {
     display: grid;
-    grid-template-columns: 12.5rem minmax(0, 1fr);
     gap: var(--s-7);
-    margin-top: var(--s-7);
-    align-items: start;
-  }
-  .toc {
-    position: sticky;
-    top: var(--s-5);
-    font-size: var(--t-sm);
-  }
-  .toc-title {
-    margin: 0 0 var(--s-2);
-    font-weight: 650;
-    font-stretch: 82%;
-    color: var(--ink-2);
-  }
-  .toc ol {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    border-left: 2px solid var(--grid);
-  }
-  .toc a {
-    display: block;
-    padding: 0.3em 0 0.3em var(--s-3);
-    margin-left: -2px;
-    border-left: 2px solid transparent;
-    color: var(--ink-2);
-    text-decoration: none;
-    line-height: 1.3;
-  }
-  .toc a:hover {
-    color: var(--ink);
-    border-left-color: var(--ink);
-  }
-  .main-col {
+    max-width: 58rem;
     min-width: 0;
-    display: grid;
-    gap: var(--s-7);
   }
   .block {
     min-width: 0;
     scroll-margin-top: var(--s-5);
   }
-  .main-col > .block > h2,
-  .main-col :global(.prose h2) {
+  .block > h2 {
     font-size: var(--t-lg);
     margin-bottom: var(--s-4);
-  }
-  .main-col :global(.prose) {
-    max-width: none;
-  }
-  .main-col :global(.prose > *) {
-    max-width: var(--measure);
-  }
-  .main-col :global(.prose h2) {
-    margin-top: var(--s-7);
-    scroll-margin-top: var(--s-5);
-  }
-  .main-col :global(.prose h2:first-child) {
-    margin-top: 0;
-  }
-  .main-col :global(.prose p),
-  .main-col :global(.prose li) {
-    line-height: 1.6;
   }
   .muted {
     color: var(--ink-2);
@@ -323,44 +262,99 @@ const nav = [
     font-size: var(--t-sm);
   }
 
-  /* ---------- reproduce ---------- */
-  .repro {
-    padding: var(--s-5);
-    background: var(--sheet);
-    border: 1px solid var(--ink);
-    box-shadow: inset 4px 0 0 var(--highlighter-edge);
-  }
-  .repro .result {
+  /* Prose from the case file */
+  .prose {
     max-width: var(--measure);
   }
-  .cmd {
+  .prose :global(h3) {
+    font-size: var(--t-md);
+    margin: var(--s-5) 0 var(--s-2);
+  }
+  .prose :global(h3:first-child) {
+    margin-top: 0;
+  }
+  .prose :global(p),
+  .prose :global(li) {
+    line-height: 1.6;
+  }
+  .prose :global(> :last-child) {
+    margin-bottom: 0;
+  }
+  .provenance {
+    margin: var(--s-3) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+
+  /* The innocent explanation: a margin note in pencil */
+  .pencil {
+    max-width: 58rem;
+    padding: var(--s-4) var(--s-5);
+    background: var(--sheet);
+    border: 1.5px dashed var(--pencil);
+  }
+  .pencil .lead {
+    margin: 0 0 var(--s-2);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .pencil .prose :global(p:last-child),
+  .pencil ul {
+    margin-bottom: 0;
+  }
+  .pencil ul {
+    padding-left: 1.2em;
+  }
+  .pencil li + li {
+    margin-top: var(--s-2);
+  }
+
+  /* ---------- where it stands ---------- */
+  .stand {
     display: flex;
-    gap: var(--s-3);
-    align-items: stretch;
     flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s-2) var(--s-4);
+    margin: 0 0 var(--s-2);
+    max-width: 60ch;
+  }
+  .stand span:last-child {
+    flex: 1 1 18rem;
+  }
+  #standing > .small {
+    max-width: 62ch;
+  }
+  .sub {
+    margin-top: var(--s-6);
+  }
+  .sub > h3,
+  .notes :global(h3) {
+    font-family: var(--font-sans);
+    font-size: var(--t-base);
+    font-weight: 650;
+    font-stretch: 90%;
+    letter-spacing: 0;
     margin: 0 0 var(--s-3);
   }
-  .cmd pre {
-    flex: 1 1 18rem;
-    min-width: 0;
-    margin: 0;
-    padding: var(--s-3) var(--s-4);
-    background: var(--ink);
-    color: #e9edf7;
-    font-size: var(--t-sm);
-    overflow-x: auto;
+  .notes {
+    margin-top: var(--s-6);
   }
-  .cmd :global(.copy) {
-    align-self: flex-start;
+  .notes :global(h3) {
+    margin-top: var(--s-5);
+  }
+  .notes :global(h3:first-child) {
+    margin-top: 0;
   }
 
   /* ---------- sources ---------- */
+  .found-by {
+    margin: 0 0 var(--s-3);
+  }
   .sources {
     margin: 0;
     padding: 0;
     list-style: none;
     border-top: var(--rule);
-    max-width: 52rem;
   }
   .sources li {
     padding: var(--s-3) 0;
@@ -370,37 +364,39 @@ const nav = [
     overflow-wrap: anywhere;
   }
 
-  /* ---------- cite / report ---------- */
-  .use-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: var(--s-4);
+  /* ---------- cite and report: one quiet line ---------- */
+  .use {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s-3) var(--s-6);
+    padding-top: var(--s-4);
+    border-top: var(--rule-strong);
   }
-  .cite-box,
-  .report-box {
-    padding: var(--s-4) var(--s-5);
-    background: var(--sheet);
-    border: var(--rule-strong);
-  }
-  .use-label {
-    margin: 0 0 var(--s-2);
-    font-weight: 650;
-    font-stretch: 85%;
+  .use p {
+    margin: 0;
   }
   .cite {
+    flex: 1 1 18rem;
+    font-size: var(--t-sm);
+  }
+  .cite summary {
+    cursor: pointer;
+    color: var(--ballpoint);
+    width: fit-content;
+  }
+  .cite-text {
+    margin: var(--s-3) 0 0;
+    padding: var(--s-3);
+    background: var(--gutter);
     font-size: var(--t-sm);
     line-height: 1.55;
-    background: var(--gutter);
-    padding: var(--s-3);
     overflow-wrap: anywhere;
     user-select: all;
   }
   .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-2) var(--s-4);
-    margin: var(--s-3) 0 0;
+    margin: var(--s-2) 0 0 !important;
   }
 
   /* ---------- previous / next ---------- */
@@ -408,8 +404,6 @@ const nav = [
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--s-4);
-    border-top: var(--rule-strong);
-    padding-top: var(--s-5);
   }
   .pg {
     display: grid;
@@ -456,26 +450,9 @@ const nav = [
     overflow: hidden;
   }
 
-  .disclaimer {
-    margin-top: var(--s-8);
-    padding-top: var(--s-4);
-    border-top: var(--rule);
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-  }
-
-  @media (max-width: 64rem) {
-    .case-body {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0;
-    }
-    .toc {
-      display: none;
-    }
-  }
   @media (max-width: 52rem) {
-    .use-grid {
-      grid-template-columns: minmax(0, 1fr);
+    .pencil {
+      padding: var(--s-4);
     }
     .pager {
       grid-template-columns: minmax(0, 1fr);
@@ -486,12 +463,6 @@ const nav = [
     }
     .pg--none {
       display: none;
-    }
-    .repro {
-      padding: var(--s-4);
-    }
-    .main-col {
-      gap: var(--s-7);
     }
   }
 </style>

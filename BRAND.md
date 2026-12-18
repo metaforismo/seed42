@@ -72,6 +72,8 @@ Statuses are pen marks, so the registry can be scanned without reading.
 | Corrected | Blue pen, wavy underline |
 | Retracted | Struck through in red pen |
 | Explained | Dashed pencil box |
+| Withdrawn | A pencil box with one diagonal stroke, like a cancelled cell |
+| Expression of concern | Red pen underline |
 
 ## Components
 
@@ -81,8 +83,14 @@ Statuses are pen marks, so the registry can be scanned without reading.
 - **Evidence sheet** (`Sheet.astro`): evidence shown as the spreadsheet it came from, with row and column headers and a
   formula bar that follows the hovered or focused row. Matching digits get the highlighter. On the home page the
   highlighter swipes in once, row by row: the site's only unprompted animation.
-- **Ledger** (`Ledger.astro`): the registry table, filterable by signal, status and free text, with the filters kept
+- **Ledger** (`Ledger.astro`): the cases table, filterable by signal, status and free text, with the filters kept
   in the URL.
+- **Paper index** (`papers/PaperIndex.astro`): every paper, server-rendered first page, then client-side search over
+  `/api/v2/search.json` with live facet counts.
+- **Lookup** (`lookup/DoiLookup.astro`): paste a DOI or a link, get the paper's record from one lookup shard.
+- **Source quotes** (`.src-quote`): a flag's headline is another project's words, set as an attributed quote with a
+  link back, never in our voice.
+- **Marks** (`marks.css`): status and signal marks, shared by server components and markup built in the browser.
 - **Signal specimens** (`SignalSpecimen.astro`): a tiny real example of each signal. The RNG values are genuinely
   `np.random.seed(42); np.random.rand(3)`.
 - **Buttons:** square cells. The primary button carries the fill handle. One primary action per screen.

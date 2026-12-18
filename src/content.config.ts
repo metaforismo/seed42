@@ -85,6 +85,18 @@ const cases = defineCollection({
       })
       .optional(),
     sources: z.array(source).min(1),
+    /** Optional structure for "The check" on the case page, when evidence and reproduce do not say it. */
+    check: z
+      .object({
+        /** One sentence: the rule that was tested. */
+        rule: z.string().optional(),
+        /** e.g. "replicate 3 = (replicate 1 + replicate 2) ÷ 2" */
+        formula: z.string().optional(),
+        chance: z.object({ text: z.string(), expected: z.string(), observed: z.string() }).optional(),
+      })
+      .optional(),
+    /** Ids of imported flags this case reproduces, e.g. "audit-science:9407". */
+    reproduces: z.array(z.string().regex(/^[a-z0-9-]+:[A-Za-z0-9._-]+$/)).optional(),
     /** What specific evidence would resolve this case. Falls back to a generic line per signal. */
     settle: z.string().optional(),
     /** Corrections to this entry itself (not to the paper). Never rewrite history silently. */
@@ -154,24 +166,6 @@ const leads = defineCollection({
 });
 
 /**
- * A recheck is an independent rerun of an imported flag that did not become a case:
- * it did not hold, or held only in part. See src/data/rechecks.yaml.
- */
-const rechecks = defineCollection({
-  loader: file('./src/data/rechecks.yaml'),
-  schema: z.object({
-    doi: z.string().regex(/^10\.\d{4,9}\/\S+$/),
-    flags: z.array(z.string().regex(/^[a-z0-9-]+:[A-Za-z0-9._-]+$/)).min(1),
-    result: z.enum(['not-reproduced', 'partly-reproduced']),
-    date: z.coerce.date(),
-    note: z.string().min(1),
-    by: z.string(),
-    url: z.url(),
-    script: z.url().optional(),
-  }),
-});
-
-/**
  * Other projects doing this work. Seed42 links to them; it does not replace them.
  */
 const projects = defineCollection({
@@ -183,4 +177,4 @@ const projects = defineCollection({
   }),
 });
 
-export const collections = { cases, sweeps, leads, projects, rechecks };
+export const collections = { cases, sweeps, leads, projects };
