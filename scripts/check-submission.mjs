@@ -16,6 +16,15 @@ const title = process.env.ISSUE_TITLE ?? '';
 const body = process.env.ISSUE_BODY ?? '';
 const load = (p) => JSON.parse(readFileSync(`dist/${p}`, 'utf8'));
 
+/**
+ * Anything taken from the issue and echoed back in the bot's comment goes through safe(): short,
+ * no backticks, wrapped in inline code. Inline code cannot carry @mentions, links or formatting.
+ */
+const safe = (v, max = 40) => {
+  const str = String(v).replace(/[`\r\n]/g, '').slice(0, max);
+  return `\`${str || ' '}\``;
+};
+
 const problems = [];
 const notes = [];
 const labels = new Set();
@@ -54,7 +63,9 @@ let sub;
 try {
   sub = JSON.parse(blocks[0]);
 } catch (e) {
-  problems.push(`The JSON block does not parse: ${e.message}`);
+  // Parser messages quote the input; report only the position.
+  const pos = String(e.message).match(/position (\d+)/)?.[1];
+  problems.push(`The JSON block does not parse${pos ? ` (near character ${pos})` : ''}. Check it with any JSON validator.`);
   labels.add('invalid-submission');
   out(false, titleKind);
 }
@@ -66,10 +77,14 @@ if (!validate(sub)) {
   const branch = `#/$defs/${sub?.kind}`;
   const relevant = validate.errors.filter((e) => e.schemaPath.startsWith(branch));
   for (const e of (relevant.length ? relevant : validate.errors).slice(0, 15))
-    problems.push(`${e.instancePath || '(root)'} ${e.message}${e.params?.allowedValues ? `: ${e.params.allowedValues.join(', ')}` : ''}${e.params?.additionalProperty ? `: ${e.params.additionalProperty}` : ''}`);
+    problems.push(
+      `${safe(e.instancePath || '(root)', 60)} ${e.message}` +
+        (e.params?.allowedValues ? `: ${e.params.allowedValues.map((v) => safe(v)).join(', ')}` : '') +
+        (e.params?.additionalProperty ? `: ${safe(e.params.additionalProperty)}` : ''),
+    );
 }
 
-if (sub?.kind && sub.kind !== titleKind) problems.push(`Title says [${t[1]}] but the JSON says kind "${sub.kind}".`);
+if (sub?.kind && sub.kind !== titleKind) problems.push(`The title prefix says ${safe(titleKind)} but the JSON field ${safe('kind')} says ${safe(sub.kind, 20)}.`);
 
 const index = load('api/doi-index.json');
 const caseIds = new Set(load('api/cases.json').map((c) => c.id));
@@ -83,8 +98,8 @@ if (sub?.kind === 'case' && sub.doi) {
   }
 }
 if (sub?.kind === 'update') {
-  if (sub.case && !caseIds.has(sub.case)) problems.push(`${sub.case} is not a case in the registry.`);
-  if (titleCase && sub.case && titleCase !== sub.case) problems.push(`Title names ${titleCase} but the JSON names ${sub.case}.`);
+  if (sub.case && !caseIds.has(sub.case)) problems.push(`${safe(sub.case, 20)} is not a case in the registry.`);
+  if (titleCase && sub.case && titleCase !== sub.case) problems.push(`The title names ${safe(titleCase)} but the JSON names ${safe(sub.case, 20)}.`);
 }
 if (sub?.kind === 'case') labels.add('needs-reproduction');
 if (sub?.kind === 'update') labels.add('needs-review');
@@ -96,4 +111,4 @@ if (!ok) {
   labels.delete('needs-review');
 }
 else notes.push('Structure checks passed. An editor will now try to reproduce it.');
-out(ok, sub?.kind ?? titleKind);
+out(ok, ['case', 'lead', 'update', 'sweep'].includes(sub?.kind) ? sub.kind : titleKind);
