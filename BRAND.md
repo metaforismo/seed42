@@ -37,6 +37,13 @@ value down a column. The fill handle is the signature, and it shows up again on 
 
 The highlighter is the brand's one loud element. If it appears on something that isn't evidence or a flag, take it off.
 
+Two marks that are easy to get wrong:
+
+- **The pencil box** (a dashed `--pencil` outline on `--sheet`) holds caveats and innocent explanations. It reads as a
+  margin note: considered, not alarming. Never put a caveat on a highlighter wash.
+- **Step numbers** sit in cells outlined in `--ballpoint`, not filled with the highlighter. A step is an instruction,
+  not an anomaly.
+
 ## Type
 
 Three voices, each with one job:
@@ -82,8 +89,8 @@ Statuses are pen marks, so the registry can be scanned without reading.
 
 ## Voice
 
-Plain, exact, unexcited. We say *anomaly*, *match*, *flagged*, *reproduced*, *explained*. We don't say *fraud*, *fake*,
-*caught* or *exposed*, unless we are quoting a journal, an institution or a court. Numbers always come with their
+Plain, exact, unexcited. We say *anomaly*, *match*, *flagged*, *reproduced*, *explained*. We don't use words that name a motive or hand down a
+verdict, nor *caught* or *exposed*, unless we are quoting a journal, an institution or a court. Numbers always come with their
 source. Nothing about people's motives.
 
 ## Motion

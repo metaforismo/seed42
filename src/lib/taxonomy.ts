@@ -116,6 +116,8 @@ export const SITE = {
 export const newCaseUrl = `${SITE.repo}/issues/new?template=case.yml`;
 export const newLeadUrl = `${SITE.repo}/issues/new?template=lead.yml`;
 export const replyUrl = `${SITE.repo}/issues/new?template=right-of-reply.yml`;
+/** The update form, for news about a case or an error in its entry. */
+export const newUpdateUrl = `${SITE.repo}/issues/new?template=update.yml`;
 export const newSweepUrl = `${SITE.repo}/issues/new?template=sweep.yml`;
 /** Update form prefilled for one case: news about the paper, or an error in the entry. id like "S42-0001". */
 export const updateUrl = (id: string) =>

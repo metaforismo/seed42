@@ -47,6 +47,11 @@ issue opened ──▶ submission check (CI) ──▶ editor review ──▶ r
 
 ## Publishing rules
 
+- **Flagged** means a public report that Seed42 lists but has not rerun yet, typically from a sweep
+  or a thread. Use it only for findings that are already public elsewhere.
+- A submission sent to Seed42 is always rerun before publication, so it enters as **Reproduced**,
+  with the reproduction in `reproduce` and a history entry for each step.
+
 - **Already public** (on PubPeer, X, a blog, in the press): publish once reproduced, then write to
   the corresponding author and the journal with a link to the entry.
 - **Not public anywhere yet:** write to the corresponding author and the journal first, attach the

@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Status from '../components/Status.astro';
 import PageHead from '../components/explain/PageHead.astro';
-import { SITE, STATUSES, STATUS_IDS, newCaseUrl, replyUrl } from '../lib/taxonomy';
+import { SITE, STATUSES, STATUS_IDS, newCaseUrl, replyUrl, newUpdateUrl } from '../lib/taxonomy';
 
 const cases = await getCollection('cases');
 const sweeps = await getCollection('sweeps');
@@ -11,6 +11,7 @@ const leads = await getCollection('leads');
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const issuesUrl = `${SITE.repo}/issues/new/choose`;
+const errorUrl = newUpdateUrl;
 ---
 
 <Base title="Questions and answers" description="What Seed42 is, why a listing is not an accusation, who runs it, how AI is used, and how authors, readers and agents take part.">
@@ -35,7 +36,7 @@ const issuesUrl = `${SITE.repo}/issues/new/choose`;
           </p>
           <p>
             Each entry points to one paper, shows the evidence as the spreadsheet or figure it came from, gives a check that anyone
-            can rerun, states the innocent explanation, and records what happens next. Right now the registry holds
+            can rerun, states the innocent explanation, and records what happens next. Right now the registry holds{' '}
             {plural(cases.length, 'case')}, {plural(leads.length, 'lead')} and {plural(sweeps.length, 'large sweep')}.
           </p>
           <p><a href="/cases">Browse the registry</a> or <a href="/signals">see the six kinds of anomaly</a>.</p>
@@ -134,7 +135,7 @@ const issuesUrl = `${SITE.repo}/issues/new/choose`;
         <summary><h2>How do I report an error in an entry?</h2></summary>
         <div class="answer">
           <p>
-            <a href={issuesUrl}>Open an issue on GitHub</a> and say which case and what is wrong, with a link to a public source.
+            <a href={errorUrl}>Open the update form on GitHub</a> (or use “Report a problem with this entry” on the case page) and say which case and what is wrong, with a link to a public source.
             If we got something wrong, we correct it on the case page and log the change. Every change to every entry is public,
             dated and linked in the repository history.
           </p>

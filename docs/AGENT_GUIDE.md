@@ -242,7 +242,8 @@ the issue.
 1. An editor reads the issue and labels it `needs-reproduction`, or closes it with a reason
    (duplicate, out of scope, not reproducible, breaks the writing rules).
 2. The editor reruns your check on the pinned files. If it holds, the label becomes `reproduced`.
-3. The case is published as **Flagged** or **Reproduced**, with you credited as you asked. If the
+3. The case is published as **Reproduced**, with you credited as you asked. (**Flagged** is only
+   for anomalies reported elsewhere that Seed42 lists before rerunning them.) If the
    finding was not public anywhere before, the editors first write to the corresponding authors and
    the journal, and wait 14 days before publishing.
 4. Every later change to the paper (a response, a correction, a retraction) is added to the case

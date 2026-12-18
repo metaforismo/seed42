@@ -196,11 +196,16 @@ const countOf = (id: StatusId) => cases.filter((c) => c.data.status === id).leng
       border-left: 0;
     }
     .stage:nth-child(n + 3) {
-      border-top: var(--rule-strong);
-    }
-    .stage:nth-child(4) {
       grid-column: 1 / -1;
       border-left: 0;
+      border-top: var(--rule-strong);
+    }
+    .stage:nth-child(3) .marks {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .stage:nth-child(3) .marks li:first-child {
+      border-right: var(--rule);
+      border-bottom: 0;
     }
   }
   @media (max-width: 40rem) {
@@ -233,8 +238,13 @@ const countOf = (id: StatusId) => cases.filter((c) => c.data.status === id).leng
       padding: var(--s-3) var(--s-4);
       gap: var(--s-1);
     }
-    .marks--grid {
+    .marks--grid,
+    .stage:nth-child(3) .marks {
       grid-template-columns: 1fr;
+    }
+    .stage:nth-child(3) .marks li:first-child {
+      border-right: 0;
+      border-bottom: var(--rule);
     }
     .marks--grid li:nth-child(odd) {
       border-right: 0;

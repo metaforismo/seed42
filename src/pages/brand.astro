@@ -4,6 +4,9 @@ import Wordmark from '../components/Wordmark.astro';
 import Status from '../components/Status.astro';
 import SignalTag from '../components/SignalTag.astro';
 import Sheet from '../components/Sheet.astro';
+import SignalSpecimen from '../components/SignalSpecimen.astro';
+import Reservation from '../components/explain/Reservation.astro';
+import PenNote from '../components/explain/PenNote.astro';
 import { STATUS_IDS, SIGNAL_IDS } from '../lib/taxonomy';
 
 const colors = [
@@ -40,8 +43,8 @@ const scale = [
     <section class="block" aria-labelledby="logo">
       <h2 id="logo">Wordmark</h2>
       <p class="note">
-        “seed” is set in Archivo at its widest. “42” sits in a selected spreadsheet cell, and the cell’s fill handle, the square
-        you drag to copy a value down a column, is the signature. The name points to <code>seed(42)</code>, the most common
+        “seed” is set in Newsreader at weight 600, tracked tight. “42” sits in a selected spreadsheet cell, and the cell’s fill
+        handle, the square you drag to copy a value down a column, is the signature. The name points to <code>seed(42)</code>, the most common
         random seed in scientific code and the fingerprint behind the first large sweep.
       </p>
       <div class="logos">
@@ -137,6 +140,45 @@ const scale = [
       </div>
     </section>
 
+    <section class="block" aria-labelledby="explain">
+      <h2 id="explain">Explaining a signal</h2>
+      <p class="note">
+        Each signal has a small specimen: the spreadsheet or page where it would show up. The random-number values and the
+        duplicated decimals are real; the other four are drawn, and their captions say so. Pen notes appear only on the large
+        version, so a grid of specimens never carries more than the two notes per screen the brand allows.
+      </p>
+      <div class="specimens">
+        {SIGNAL_IDS.map((id) => <SignalSpecimen id={id} />)}
+      </div>
+      <h3 class="sub">Large, with caption and pen note</h3>
+      <div class="spec-lg"><SignalSpecimen id="rng-fingerprint" size="lg" caption /></div>
+      <h3 class="sub">The pencil box</h3>
+      <p class="note">
+        A dashed pencil outline, the same mark as the Explained status. It holds anything the reader is owed as a reservation:
+        the innocent explanation, a sweep’s caveat, the limits of a method. Never the highlighter, because nothing in it is an
+        anomaly.
+      </p>
+      <div class="res-demo">
+        <Reservation title="Innocent explanations: rule these out first">
+          <ul>
+            <li>Placeholder values that were never replaced.</li>
+            <li>A simulation that was not labelled as one.</li>
+          </ul>
+        </Reservation>
+      </div>
+      <h3 class="sub">Pen notes and numbered steps</h3>
+      <p class="note">
+        Steps are numbered in ballpoint-outlined cells, never in the highlighter. A pen note is handwritten in ballpoint blue and
+        repeats something the text already says.
+      </p>
+      <div class="row">
+        <span class="step-demo mono">1</span>
+        <span class="step-demo mono">2</span>
+        <span class="step-demo mono">3</span>
+        <PenNote>same 15 digits</PenNote>
+      </div>
+    </section>
+
     <section class="block" aria-labelledby="voice">
       <h2 id="voice">Voice</h2>
       <div class="voice">
@@ -151,7 +193,7 @@ const scale = [
         <div>
           <h3 class="sub">We don’t write</h3>
           <ul>
-            <li>“Fraud exposed”, “fake”, “caught”.</li>
+            <li>Headlines that hand down a verdict, or words like “caught” and “exposed”.</li>
             <li>Anything about a person’s motives.</li>
             <li>All-caps labels, exclamation marks, “shocking”.</li>
           </ul>
@@ -288,6 +330,27 @@ const scale = [
     max-width: 40rem;
     margin-top: var(--s-5);
   }
+  .specimens {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-4);
+    margin: var(--s-5) 0;
+  }
+  .spec-lg,
+  .res-demo {
+    max-width: 28rem;
+  }
+  .res-demo {
+    max-width: 40rem;
+  }
+  .step-demo {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    color: var(--ballpoint);
+    box-shadow: inset 0 0 0 1.5px var(--ballpoint);
+  }
   .voice {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -300,7 +363,8 @@ const scale = [
   }
   @media (max-width: 52rem) {
     .logos,
-    .voice {
+    .voice,
+    .specimens {
       grid-template-columns: 1fr;
     }
     .logo-tile:first-child {
