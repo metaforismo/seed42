@@ -63,6 +63,7 @@ export const STATUS_IDS = [
   'flagged',
   'reproduced',
   'responded',
+  'concern',
   'corrected',
   'retracted',
   'explained',
@@ -82,6 +83,10 @@ export const STATUSES: Record<StatusId, { label: string; explain: string }> = {
     label: 'Authors responded',
     explain: 'The authors have replied. Their response is quoted on the case page.',
   },
+  concern: {
+    label: 'Expression of concern',
+    explain: 'The journal has published an expression of concern, warning readers while it investigates.',
+  },
   corrected: {
     label: 'Corrected',
     explain: 'The journal has published a correction.',
@@ -100,7 +105,7 @@ export const SITE = {
   name: 'Seed42',
   tagline: 'An open registry of anomalies in published science',
   repo: 'https://github.com/metaforismo/seed42',
-  url: 'https://seed42.org',
+  url: 'https://seed42.vercel.app',
 };
 
 export const newCaseUrl = `${SITE.repo}/issues/new?template=case.yml`;

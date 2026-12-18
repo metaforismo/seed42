@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: Read the principles
-    url: https://seed42.org/principles
+    url: https://seed42.vercel.app/principles
     about: What Seed42 publishes, what it doesn't, and how cases move.

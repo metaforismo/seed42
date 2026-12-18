@@ -35,7 +35,7 @@ const citeText = `Seed42 (${d.reported.getUTCFullYear()}). Case ${caseId}: ${d.h
       <dl class="paper">
         <div>
           <dt>Paper</dt>
-          <dd>{p.title}</dd>
+          <dd>{p.title}{p.authors && <span class="authors">{p.authors}</span>}</dd>
         </div>
         <div>
           <dt>Journal</dt>
@@ -129,15 +129,30 @@ const citeText = `Seed42 (${d.reported.getUTCFullYear()}). Case ${caseId}: ${d.h
         }
 
         <section class="box reply">
-          <h2>Authors’ response</h2>
+          <h2>Response</h2>
           {
             d.response ? (
-              <blockquote>
-                <p>{d.response.text}</p>
-                <footer class="mono small">
-                  {fmtDate(d.response.date)} {d.response.url && <a href={d.response.url}>Original</a>}
-                </footer>
-              </blockquote>
+              <>
+                <p class="resp-meta small">
+                  {d.response.by}, {fmtDate(d.response.date)}.{' '}
+                  {d.response.kind === 'quote' ? 'In their words:' : 'Our summary of the linked source, not a quote:'}
+                </p>
+                {d.response.kind === 'quote' ? (
+                  <blockquote class="resp-quote">
+                    <p>“{d.response.text}”</p>
+                  </blockquote>
+                ) : (
+                  <p>{d.response.text}</p>
+                )}
+                {d.response.url && (
+                  <p class="small">
+                    <a href={d.response.url}>Read the original</a>
+                  </p>
+                )}
+                <p class="small muted">
+                  Are you an author? <a href={replyUrl}>Send your own reply</a>, published here in full.
+                </p>
+              </>
             ) : (
               <p>
                 No response recorded yet. If you are an author of this paper, <a href={replyUrl}>send a reply</a>. It will be
@@ -350,6 +365,22 @@ const citeText = `Seed42 (${d.reported.getUTCFullYear()}). Case ${caseId}: ${d.h
   }
   blockquote {
     margin: 0;
+  }
+  .resp-quote p {
+    font-family: var(--font-serif);
+    font-size: var(--t-base);
+    line-height: 1.45;
+  }
+  .resp-meta {
+    color: var(--ink-2);
+    margin-bottom: var(--s-2);
+  }
+  .authors {
+    display: block;
+    margin-top: var(--s-1);
+    font-weight: 400;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
   }
   .sources {
     margin: 0;

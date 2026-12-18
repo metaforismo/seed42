@@ -23,6 +23,7 @@ export async function casesJson() {
         field: d.field,
         paper: {
           title: d.paper.title,
+          authors: d.paper.authors ?? null,
           journal: d.paper.journal,
           year: d.paper.year,
           doi: d.paper.doi,
@@ -35,7 +36,9 @@ export async function casesJson() {
         reported: iso(d.reported),
         updated: iso(d.history.at(-1)!.date),
         history: d.history.map((h) => ({ date: iso(h.date), status: h.status, note: h.note, url: h.url ?? null })),
-        response: d.response ? { date: iso(d.response.date), text: d.response.text, url: d.response.url ?? null } : null,
+        response: d.response
+          ? { date: iso(d.response.date), by: d.response.by, kind: d.response.kind, text: d.response.text, url: d.response.url ?? null }
+          : null,
         reproduce: d.reproduce ? { ...d.reproduce, date: iso(d.reproduce.date) } : null,
         sources: d.sources,
         source_file: `${SITE.repo}/blob/main/src/content/cases/${c.id}.md`,

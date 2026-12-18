@@ -18,6 +18,7 @@ const cases = defineCollection({
     headline: z.string().describe('One plain sentence: what does not add up.'),
     paper: z.object({
       title: z.string(),
+      authors: z.string().optional().describe('As in a citation: "Lesné S. et al."'),
       journal: z.string(),
       year: z.number().int(),
       doi: z.string(),
@@ -52,7 +53,13 @@ const cases = defineCollection({
       })
       .optional(),
     response: z
-      .object({ date: z.coerce.date(), text: z.string(), url: z.url().optional() })
+      .object({
+        date: z.coerce.date(),
+        by: z.string().describe('Who responded, by role: "Senior author", "The journal"'),
+        kind: z.enum(['quote', 'summary']).describe('quote = verbatim; summary = our paraphrase of a linked source'),
+        text: z.string(),
+        url: z.url().optional(),
+      })
       .optional(),
     /** A deterministic check anyone can rerun on the public files. */
     reproduce: z

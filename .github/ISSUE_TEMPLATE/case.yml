@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Please read the [principles](https://seed42.org/principles) first.
+        Thanks for reporting. Please read the [principles](https://seed42.vercel.app/principles) first.
         Describe the paper and the data, not the people. Submissions about individuals rather than papers are closed.
   - type: input
     id: doi
