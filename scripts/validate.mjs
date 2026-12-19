@@ -7,9 +7,10 @@
  *
  * Errors fail the run (exit 1). Warnings are printed and do not.
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
+import { problemsFor } from './editorial/rules.mjs';
 
 const dist = resolve(process.argv[2] ?? 'dist');
 const read = (p) => JSON.parse(readFileSync(resolve(dist, p), 'utf8'));
@@ -142,6 +143,7 @@ const slugs = new Set();
 const flagIds = new Set();
 let untitled = 0;
 let gone = 0;
+let writtenUp = 0;
 for (const p of papers) {
   const w = `paper ${p.doi}`;
   if (!/^10\.\d{4,9}\/\S+$/.test(p.doi)) err(w, 'malformed DOI');
@@ -163,6 +165,15 @@ for (const p of papers) {
       if (flagIds.has(r.id)) err(w, `flag ${r.id} appears on two papers`);
       flagIds.add(r.id);
       if (r.gone) gone++;
+      if (r.writeup) {
+        // A write-up is our voice: the editorial rules apply to every field.
+        writtenUp++;
+        if (r.headline_is_quote) err(w, `flag ${r.id} has a write-up but its headline is marked as a quote`);
+        const e = { id: r.id, headline: r.headline, signals: r.signals, ...r.writeup };
+        delete e.reviewed;
+        for (const m of problemsFor(e)) err(w, `write-up ${m}`);
+        checkWords(`${w} ${r.id}`, [r.headline, r.writeup.where, r.writeup.summary, r.writeup.why_it_matters, r.writeup.innocent, r.writeup.settle].join('\n'));
+      }
     } else {
       checkWords(`${w} ${r.id}`, r.headline);
     }
@@ -176,6 +187,23 @@ for (const p of papers) {
 for (const [doi, c] of dois) if (!papers.some((p) => p.doi === doi && p.case?.id === c)) err('v2', `${c} (${doi}) missing from the paper index`);
 if (untitled) warn('v2', `${untitled} paper(s) have no title from any source; pages show the DOI`);
 if (gone) warn('v2', `${gone} flag(s) are no longer listed by their source`);
+
+// Every write-up must belong to a flag the registry holds; flags without one show the source's quote.
+const editorialDir = resolve('src/data/editorial');
+if (existsSync(editorialDir)) {
+  for (const name of readdirSync(editorialDir).filter((n) => n.endsWith('.json'))) {
+    const doc = JSON.parse(readFileSync(resolve(editorialDir, name), 'utf8'));
+    const flagFile = resolve('src/data/flags', name);
+    const headlines = existsSync(flagFile) ? new Map(JSON.parse(readFileSync(flagFile, 'utf8')).map((f) => [f.id, f.headline])) : new Map();
+    let stale = 0;
+    for (const [id, e] of Object.entries(doc.entries ?? {})) {
+      if (!flagIds.has(id)) err(`editorial/${name}`, `${id} is not a flag in the registry`);
+      else if (headlines.has(id) && e.source_sha !== createHash('sha256').update(headlines.get(id)).digest('hex').slice(0, 12)) stale++;
+    }
+    if (stale) warn(`editorial/${name}`, `${stale} write-up(s) predate the source's current report and are not shown; run scripts/editorial/prepare.mjs`);
+  }
+}
+if (flagIds.size && writtenUp < flagIds.size) warn('v2', `${flagIds.size - writtenUp} of ${flagIds.size} flags have no Seed42 write-up yet; they show the source's headline as a quote`);
 
 for (const w of warnings) console.warn(`warn  ${w}`);
 for (const e of errors) console.error(`error ${e}`);

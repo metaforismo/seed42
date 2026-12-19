@@ -63,5 +63,5 @@ jobs:
           summary=$(git diff --stat HEAD~1 -- src/data/flags src/data/notices | tail -1)
           gh pr create --base main --head "$branch" --label import \
             --title "Import flags $(date -u +%Y-%m-%d)" \
-            --body "Weekly re-import of external flags. ${summary}. Build and validation passed in the import run. Review new and gone flags, then merge." \
+            --body "Weekly re-import of external flags. ${summary}. Build and validation passed in the import run. Review new and gone flags, then merge. New or revised flags show the source quote until written up: run node scripts/editorial/prepare.mjs (docs/TRIAGE.md)." \
           || echo "Could not open a pull request (see the note at the top of this workflow). Branch: $branch" >> "$GITHUB_STEP_SUMMARY"

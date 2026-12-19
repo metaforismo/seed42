@@ -29,11 +29,32 @@ const notices = [
   p.notices.corrected && 'A correction has been published.',
 ].filter(Boolean) as string[];
 
+// A written-up flag has our own headline (no quotes). Every other flag is the source's quote.
+const writtenUp = liveFlags.filter((r) => r.writeup);
+const allWrittenUp = liveFlags.length > 0 && writtenUp.length === liveFlags.length;
+const first = liveFlags[0];
+
+/** Our headline, then the provenance, trimmed to a meta description's length at a word boundary. */
+function writeupDescription(headline: string) {
+  const tail = ' Not yet rerun by Seed42.';
+  const room = 200 - tail.length;
+  if (headline.length <= room) return headline + tail;
+  const cut = headline.slice(0, room - 1);
+  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:–—-]$/, '')}…${tail}`;
+}
+
 const description = p.case
   ? `Seed42 case ${p.case.id}: ${p.case.headline}`
-  : liveFlags[0]
-    ? `${liveFlags[0].sourceLabel} reported: “${liveFlags[0].headline}” Seed42 has not rerun this report.`
-    : `What is publicly reported about this paper. Seed42 has not rerun these reports.`;
+  : first?.writeup
+    ? writeupDescription(first.headline)
+    : first
+      ? `${first.sourceLabel} reported: “${first.headline}” Seed42 has not rerun this report.`
+      : `What is publicly reported about this paper. Seed42 has not rerun these reports.`;
+
+// What the primary action says depends on whether the flags can be rerun from public files.
+// A flag without a write-up is assumed rerunnable, as before; only a write-up can say "no".
+const canRerun = liveFlags.some((r) => !r.writeup || r.writeup.checkable !== 'no');
+const onlyPartly = canRerun && liveFlags.every((r) => r.writeup?.checkable === 'partly');
 
 const newsUrl = p.case ? updateUrl(p.case.id) : `${newUpdateUrl}&case=${encodeURIComponent(p.doi)}&title=${encodeURIComponent('[Update] ')}`;
 ---
@@ -95,26 +116,43 @@ const newsUrl = p.case ? updateUrl(p.case.id) : `${newUpdateUrl}&case=${encodeUR
             </p>
           ) : (
             <p>
-              A flag is {sourceNames.length ? sourceNames.join(' and ') + '’s' : 'another project’s'} claim. Seed42 has not rerun it, and an
-              anomaly is not an accusation.
+              A flag is {sourceNames.length ? sourceNames.join(' and ') + '’s' : 'another project’s'} claim
+              {allWrittenUp ? ', restated here in our words' : ''}. Seed42 has not rerun it, and an anomaly is not an accusation.
             </p>
           )
         }
-        <p>Innocent explanations that fit {p.signals.length > 1 ? 'these signals' : 'this signal'}:</p>
-        <ul>
-          {p.signals.map((s) => <li><strong>{SIGNALS[s].label}.</strong> {SIGNALS[s].innocent}</li>)}
-        </ul>
+        {
+          !allWrittenUp && (
+            <>
+              <p>Innocent explanations that fit {p.signals.length > 1 ? 'these signals' : 'this signal'}:</p>
+              <ul>
+                {p.signals.map((s) => <li><strong>{SIGNALS[s].label}.</strong> {SIGNALS[s].innocent}</li>)}
+              </ul>
+            </>
+          )
+        }
       </Reservation>
     </section>
 
     <section class="actions" aria-labelledby="actions-h">
       <h2 id="actions-h" class="visually-hidden">What you can do</h2>
       {
-        !p.case && (
+        !p.case && canRerun && (
           <div class="action action--main">
             <a class="btn btn-primary" href="/agents#reproduce-a-flag">Reproduce this flag</a>
             <p>
-              Rerun the check on the public data. A reproduction turns a flag into a Seed42 case. <a href={newCaseUrl}>Already done it? Submit the case.</a>
+              {onlyPartly ? 'Part of the check can be rerun on public files. ' : 'Rerun the check on the public data. '}A reproduction turns a flag into a Seed42 case.{' '}
+              <a href={newCaseUrl}>Already done it? Submit the case.</a>
+            </p>
+          </div>
+        )
+      }
+      {
+        !p.case && !canRerun && liveFlags.length > 0 && (
+          <div class="action">
+            <p>
+              The check needs data that is not public, so it cannot be rerun from here: the data would have to come from the paper’s authors.
+              If you have them, <a href={newCaseUrl}>submit what you find</a>.
             </p>
           </div>
         )

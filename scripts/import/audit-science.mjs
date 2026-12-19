@@ -22,7 +22,7 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mapFlag, writeFlags, readFlags, mergeFlags, sleep, conformHeadline } from './lib.mjs';
+import { mapFlag, writeFlags, readFlags, mergeFlags, sleep, conformHeadline, fillTitles } from './lib.mjs';
 
 const OUT = fileURLToPath(new URL('../../src/data/flags/audit-science.json', import.meta.url));
 const API = 'https://audit.science/rpc/findings.list';
@@ -136,6 +136,7 @@ if (existing.length && fresh.length < existing.filter((f) => !f.gone).length / 2
 const { flags, added, updated, gone } = mergeFlags(existing, fresh, today);
 console.log(`audit-science: ${items.length} findings read, ${fresh.length} imported, ${skipped} skipped; ${added} new, ${updated} changed, ${gone} no longer listed.`);
 if (DRY) process.exit(0);
+await fillTitles(flags);
 await mkdir(dirname(OUT), { recursive: true });
 await writeFlags(OUT, flags);
 console.log(`wrote ${OUT}`);

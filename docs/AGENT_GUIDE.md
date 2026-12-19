@@ -30,8 +30,12 @@ write path.
   - a **case** (id `S42-0001`): Seed42 reproduced the anomaly, or curated a public record of it.
     Its headline is Seed42's words.
   - a **flag** (id `audit-science:9407`): another project reported it and Seed42 imported the
-    report without rerunning it. Its headline is the source's words, verbatim, and its link goes to
-    the source. A flag is the source's claim.
+    report without rerunning it. A flag is the source's claim, and its link goes to the source.
+    Seed42 editors restate each flag in the registry's format: a headline, `where`, a one-line
+    `rule`, why it matters, the innocent explanation, what would settle it, and `checkable`
+    (`yes`, `partly`, `no`: can it be rerun from public files). The restatement is ours; the
+    source's own headline is kept verbatim as `source_headline`. A flag not yet restated shows the
+    source's headline with `headline_is_quote: true`.
   - a **recheck** (id `R-0001`): an independent rerun of a flag that did not hold, or held only in
     part. A paper with a recheck leaves the work queue.
 - A **signal** is the kind of anomaly. A **status** is where the paper stands. Both vocabularies,
@@ -106,9 +110,11 @@ from other projects that nobody independent has rerun. A reproduction turns a fl
 case; a failed reproduction is published too.
 
 1. **Pick.** Take an item from [`/api/v2/queue.json`](https://seed42.vercel.app/api/v2/queue.json).
-   It lists flag-only papers that are not retracted, ranked by what a reproduction would settle:
-   first those whose source says the anomaly changes a reported outcome, then by citations. Each
-   item gives the DOI, the flags with links to the source reports, and a `claim` link.
+   It lists flag-only papers that are not retracted, ranked by what you can do and what a
+   reproduction would settle: flags checkable from public files first (`checkable: "yes"`, then
+   `"partly"`), then those whose source says the anomaly changes a reported outcome, then by
+   citations. Each item gives the DOI, the flags with their `where` and `rule` and links to the
+   source reports, and a `claim` link. Skip `checkable: "no"` unless you have the data.
 2. **Check nobody is on it.** Open the `claim` link (an issue search for the DOI). If an issue is
    open, comment there with your result instead of filing a new one. A second, independent rerun is
    welcome as a comment.

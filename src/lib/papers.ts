@@ -4,7 +4,9 @@
  *
  *   case  a Seed42 case (src/content/cases): reproduced or curated by us;
  *   flag     an external flag (src/data/flags): reported by another project,
- *            not rerun by us. Its headline is the source's words.
+ *            not rerun by us. Once written up (src/data/editorial) its headline
+ *            and details are ours, restating the source; the source's own
+ *            headline is kept as sourceHeadline. Before that, it is the quote.
  *   recheck  an independent rerun of a flag that did not hold, or held only
  *            in part (src/data/rechecks.json). Our words.
  *
@@ -13,7 +15,7 @@
  */
 import { createHash } from 'node:crypto';
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { getFlags, getNotices, getRechecks, FLAG_SOURCES, NOTICE_SOURCES, type Flag } from './flags';
+import { getFlags, getNotices, getRechecks, getWriteups, FLAG_SOURCES, NOTICE_SOURCES, type Flag, type Writeup } from './flags';
 import type { SignalId, StatusId } from './taxonomy';
 
 export const normDoi = (doi: string) =>
@@ -40,8 +42,12 @@ export interface Report {
   url: string;
   signals: SignalId[];
   headline: string;
-  /** true when headline is the source's words (flags), false when it is ours (cases). */
+  /** true when headline is the source's words (a flag not yet written up), false when it is ours. */
   quoted: boolean;
+  /** For a written-up flag: the source's own headline, verbatim, shown as a quote. */
+  sourceHeadline?: string;
+  /** For a flag: our write-up of the source's report, in the registry's format. */
+  writeup?: Omit<Writeup, 'headline' | 'signals' | 'by' | 'source_sha'>;
   /** ISO day the report was made public. */
   reported: string;
   /** For rechecks: the outcome, and the flags it reran. */
@@ -95,6 +101,11 @@ function slugFor(doi: string, taken: Set<string>): string {
 }
 
 let cache: Promise<Paper[]> | undefined;
+
+/** Must match scripts/editorial/merge.mjs. */
+const sourceSha = (headline: string) => createHash('sha256').update(headline).digest('hex').slice(0, 12);
+/** Flag ids whose write-up predates the source's current report; filled by getPapers(). */
+export const staleWriteups: string[] = [];
 
 /** Every paper in the registry, sorted: papers with a case first, then by impact and citations. */
 export function getPapers(): Promise<Paper[]> {
@@ -150,9 +161,14 @@ async function build(): Promise<Paper[]> {
     }
   }
 
+  const writeups = getWriteups();
   for (const f of flags) {
     const p = draft(f.doi, { ...f.paper });
-    p.reports.push(flagReport(f));
+    // A write-up made from an earlier version of the source's report is not shown: the source's
+    // current words are, until an editor redoes it (scripts/editorial/prepare.mjs queues it).
+    const w = writeups.get(f.id);
+    p.reports.push(flagReport(f, w && w.source_sha === sourceSha(f.headline) ? w : undefined));
+    if (w && w.source_sha !== sourceSha(f.headline)) staleWriteups.push(f.id);
     p.notices.retracted ||= f.notices.retracted;
     p.notices.corrected ||= f.notices.corrected;
     p.notices.concern ||= f.notices.concern;
@@ -227,16 +243,18 @@ async function build(): Promise<Paper[]> {
   return papers.sort((a, b) => rank(a) - rank(b) || (b.citations ?? 0) - (a.citations ?? 0) || a.doi.localeCompare(b.doi));
 }
 
-function flagReport(f: Flag): Report {
+function flagReport(f: Flag, w?: Writeup): Report {
+  const { headline, signals, by: _by, source_sha: _sha, ...writeup } = w ?? ({} as Partial<Writeup>);
   return {
     kind: 'flag',
     source: f.source,
     sourceLabel: FLAG_SOURCES[f.source]?.label ?? f.source,
     id: f.id,
     url: f.url,
-    signals: [f.signal],
-    headline: f.headline,
-    quoted: !f.headline_generated,
+    signals: signals ?? [f.signal],
+    headline: headline ?? f.headline,
+    quoted: w ? false : !f.headline_generated,
+    ...(w && { sourceHeadline: f.headline_generated ? undefined : f.headline, writeup: writeup as Report['writeup'] }),
     reported: f.reported,
     impact: f.impact,
     severity: f.severity,

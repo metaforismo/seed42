@@ -73,6 +73,8 @@ export function mapFlag(f) {
           .replace(/&amp;/g, '&')
           .replace(/\s+/g, ' ')
           .trim()
+          // A source may serialise a missing value as text; treat it as missing so pages fall back to the DOI.
+          .replace(/^(undefined|null|none|n\/a)$/i, '') || undefined
       : s;
   return prune({
     id: `${f.source}:${f.source_id}`,
@@ -201,4 +203,32 @@ export async function registryDois(root) {
     for (const x of JSON.parse(await readFile(new URL(f, flagsDir), 'utf8'))) dois.add(x.doi);
   }
   return dois;
+}
+
+/**
+ * Fill missing paper titles from Crossref, politely (sequential, one request a second, named
+ * User-Agent, no personal contact). Mutates and returns the flags; a failed lookup leaves the gap.
+ */
+export async function fillTitles(flags, { log = console.log } = {}) {
+  const missing = flags.filter((f) => !f.paper?.title);
+  for (const f of missing) {
+    try {
+      const res = await fetch(`https://api.crossref.org/works/${encodeURIComponent(f.doi)}`, {
+        headers: { 'User-Agent': 'seed42-registry-importer (+https://github.com/metaforismo/seed42)' },
+      });
+      if (res.ok) {
+        const m = (await res.json()).message ?? {};
+        const title = mapFlag({ ...f, source_id: '0', paper: { title: m.title?.[0] } }).paper?.title;
+        if (title) {
+          f.paper = { title, ...f.paper, title };
+          if (!f.paper.journal && m['container-title']?.[0]) f.paper.journal = m['container-title'][0];
+          log(`title for ${f.doi} filled from Crossref`);
+        }
+      }
+    } catch {
+      /* leave the gap; pages fall back to the DOI */
+    }
+    await sleep(1000);
+  }
+  return flags;
 }

@@ -25,8 +25,10 @@ npm run import:dry # what a re-import of external flags would change
   `src/content/**` or `src/data/**` unless you are correcting a verified error. If you do, add a
   `changelog` entry to that case.
 - **Never hand-edit `src/data/flags/*.json`.** Importers write them and the next import overwrites
-  your edit. Change the importer in `scripts/import/` instead. Flag headlines are the source's
-  words: show them as attributed quotes (`.src-quote`), never in our voice.
+  your edit. Change the importer in `scripts/import/` instead. A flag's own headline is the
+  source's words: show it as an attributed quote (`.src-quote`), never in our voice.
+- **Write-ups of flags** live in `src/data/editorial/<source>.json` and are ours. Write them only
+  through the pipeline in `docs/EDITORIAL.md` (`scripts/editorial/`): restate, never claim a rerun.
 - **Papers come from `getPapers()`** in `src/lib/papers.ts`. Don't re-merge cases and flags in a
   component. Pages must not embed the whole paper list: use `/api/v2/search.json` lazily.
 - **Wording.** Never write "fraud", "fake" or "fabricated" in the site's own voice; the validator

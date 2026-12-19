@@ -18,7 +18,7 @@ One record per **paper** (DOI), merging every report about it:
 | Report | What it is | Where it lives |
 | --- | --- | --- |
 | **Case** (`S42-0001`) | Reproduced or curated by Seed42, with evidence, a status history and sources | `src/content/cases/*.md` |
-| **Flag** (`audit-science:9407`) | Reported by another project, imported, not rerun by Seed42. Its headline is the source's, quoted | `src/data/flags/<source>.json`, written by `scripts/import/` |
+| **Flag** (`audit-science:9407`) | Reported by another project, imported, not rerun by Seed42. Restated by our editors in the registry's format, with the source's own headline quoted beside it | `src/data/flags/<source>.json` (`scripts/import/`), write-ups in `src/data/editorial/<source>.json` (`scripts/editorial/`) |
 | **Recheck** (`R-0001`) | An independent rerun of a flag that did not hold | `src/data/rechecks.json` |
 
 Also: **sweeps** (large scans, `src/content/sweeps/`), **leads** (claims not yet tied to a DOI,
@@ -37,7 +37,7 @@ Most findings here come from software. Everything is static JSON, CORS-open, no 
 - **Look up a DOI** in one request: [`/api/v2/index.json`](https://seed42.vercel.app/api/v2/index.json) explains the
   sharded lookup.
 - **Find work:** [`/api/v2/queue.json`](https://seed42.vercel.app/api/v2/queue.json) lists flags waiting for an
-  independent reproduction.
+  independent reproduction, those checkable from public files first.
 - **Bulk:** [`/api/v2/papers.jsonl`](https://seed42.vercel.app/api/v2/papers.jsonl).
 - **Submit:** one JSON block in a GitHub issue, following the
   [submission schema](https://seed42.vercel.app/api/submission.schema.json). A workflow checks and labels it within a
@@ -70,3 +70,4 @@ Built with [Astro](https://astro.build). A static site: no database, no server, 
 Code is [MIT](LICENSE). Seed42's own content (`src/content`, `src/data` except `src/data/flags`) is
 [CC BY 4.0](CONTENT-LICENSE.md). Imported flags in `src/data/flags` are facts about papers plus their sources'
 headlines, which remain their sources' words and are shown as attributed quotes with a link back.
+Our write-ups of them (`src/data/editorial`) are Seed42's own content.

@@ -3,7 +3,8 @@
  * Seed42 has not rerun. Imported in bulk by scripts/import/<source>.mjs into
  * src/data/flags/<source>.json and validated here, at build time.
  *
- * A flag is the source's claim, not ours: pages show its headline as a
+ * A flag is the source's claim, not ours. Editors restate it in our format
+ * (getWriteups, below); until then pages show the source's headline as a
  * quote, attributed, with a link back. Promote a flag to a case by
  * reproducing it (docs/AGENT_GUIDE.md, "Reproduce a flag").
  */
@@ -169,4 +170,49 @@ export function getRechecks(): Recheck[] {
     if (!r.success) throw new Error(`src/data/rechecks.json record ${i}: ${r.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`).join('; ')}`);
     return r.data;
   });
+}
+
+/**
+ * Seed42 write-ups of imported flags: the source's report restated in our format and voice
+ * (what was reported, where, why it matters, the innocent explanation, what would settle it).
+ * Written and reviewed under docs/EDITORIAL.md, merged by scripts/editorial/merge.mjs into
+ * src/data/editorial/<source>.json. A write-up restates; it never claims we reran anything.
+ */
+export const writeupSchema = z.strictObject({
+  headline: z.string().min(1).max(200),
+  where: z.string().min(1).max(220),
+  summary: z.string().min(1).max(600),
+  why_it_matters: z.string().min(1).max(300),
+  innocent: z.string().min(1).max(300),
+  settle: z.string().min(1).max(200),
+  /** The check as a one-line rule, when there is one ("col O = col P, 1,024 of 1,024 values"). */
+  rule: z.string().min(1).max(120).nullable(),
+  signals: z.array(z.enum(SIGNAL_IDS)).min(1).max(2),
+  /** Can the claim be rerun from public files: yes, partly, or no (needs the authors' raw data). */
+  checkable: z.enum(['yes', 'partly', 'no']),
+  reviewed: isoDay,
+  by: z.string(),
+  /** First 12 hex of sha256 of the source headline it was written from; see scripts/editorial/merge.mjs. */
+  source_sha: z.string().regex(/^[0-9a-f]{12}$/),
+});
+export type Writeup = z.infer<typeof writeupSchema>;
+
+const editorialFiles = import.meta.glob<{ default: unknown }>('../data/editorial/*.json', { eager: true });
+let writeupCache: Map<string, Writeup> | undefined;
+
+/** Write-ups keyed by flag id ("audit-science:9407"). */
+export function getWriteups(): Map<string, Writeup> {
+  if (writeupCache) return writeupCache;
+  const out = new Map<string, Writeup>();
+  for (const [path, mod] of Object.entries(editorialFiles)) {
+    const doc = mod.default as { source?: string; entries?: Record<string, unknown> };
+    if (!doc?.entries || typeof doc.entries !== 'object') throw new Error(`${path}: expected { source, entries }`);
+    for (const [id, row] of Object.entries(doc.entries)) {
+      if (!id.startsWith(`${doc.source}:`)) throw new Error(`${path}: ${id} does not belong to source "${doc.source}"`);
+      const r = writeupSchema.safeParse(row);
+      if (!r.success) throw new Error(`${path} ${id}: ${r.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`).join('; ')}`);
+      out.set(id, r.data);
+    }
+  }
+  return (writeupCache = out);
 }

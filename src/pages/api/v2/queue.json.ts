@@ -8,7 +8,7 @@ export async function GET() {
       api_version: API_V2,
       generated: new Date().toISOString(),
       about:
-        'Papers flagged by other projects with no Seed42 case yet, ranked by what a reproduction would settle: outcome-changing first, then citations. Pick one, check the claim link for an open issue on the same DOI, then follow the agent guide section "Reproduce a flag".',
+        'Papers flagged by other projects with no Seed42 case yet, ranked by what an agent can do and what a reproduction would settle: flags checkable from public files first (checkable: yes, then partly; null means not yet written up; no means the claim needs data that is not public), then outcome-changing, then citations. Each flag carries the Seed42 restatement (headline, where, rule) when written up. Pick one, check the claim link for an open issue on the same DOI, then follow the agent guide section "Reproduce a flag".',
       guide: `${SITE.url}/agent-guide.md#reproduce-a-flag`,
       count: items.length,
       items,

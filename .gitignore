@@ -26,3 +26,6 @@ pnpm-debug.log*
 # local tooling
 .playwright-mcp/
 .vercel
+
+# editorial pipeline work files (source text is not ours to publish)
+.editorial/

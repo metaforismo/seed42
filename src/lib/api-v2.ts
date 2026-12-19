@@ -81,6 +81,19 @@ export function paperJson(p: Paper) {
       signals: r.signals,
       headline: r.headline,
       headline_is_quote: r.quoted,
+      source_headline: r.sourceHeadline ?? null,
+      writeup: r.writeup
+        ? {
+            where: r.writeup.where,
+            summary: r.writeup.summary,
+            why_it_matters: r.writeup.why_it_matters,
+            innocent: r.writeup.innocent,
+            settle: r.writeup.settle,
+            rule: r.writeup.rule,
+            checkable: r.writeup.checkable,
+            reviewed: r.writeup.reviewed,
+          }
+        : null,
       reported: r.reported,
       status: r.status ?? null,
       role: r.role ?? 'primary',
@@ -115,28 +128,43 @@ export async function papersCounts() {
     with_case: papers.filter((p) => p.case).length,
     flags_only: papers.filter((p) => !p.case).length,
     reports: papers.reduce((n, p) => n + p.reports.length, 0),
+    flags: papers.reduce((n, p) => n + p.reports.filter((r) => r.kind === 'flag').length, 0),
+    flags_written_up: papers.reduce((n, p) => n + p.reports.filter((r) => r.kind === 'flag' && r.writeup).length, 0),
     by_status: tally((p) => [p.status]),
     by_signal: tally((p) => p.signals),
     by_source: tally((p) => [...new Set(p.reports.map((r) => r.source))]),
   };
 }
 
+/** The most reproducible live flag on a paper: yes, partly, no, or null when none is written up. */
+const CHECKABLE_RANK = { yes: 0, partly: 1, null: 2, no: 3 } as const;
+function checkable(p: Paper): 'yes' | 'partly' | 'no' | null {
+  const vals = p.reports.filter((r) => r.kind === 'flag' && !r.gone).map((r) => r.writeup?.checkable ?? null);
+  return vals.sort((a, b) => CHECKABLE_RANK[String(a) as keyof typeof CHECKABLE_RANK] - CHECKABLE_RANK[String(b) as keyof typeof CHECKABLE_RANK])[0] ?? null;
+}
+
 /**
  * Work for agents: papers flagged elsewhere that have no Seed42 case yet.
- * Ranked by what a reproduction would settle: outcome-changing first, then
- * reach (citations). Retracted papers and withdrawn flags are left out.
+ * Ranked by what an agent can do and what a reproduction would settle:
+ * flags checkable from public files first, then outcome-changing, then reach
+ * (citations). Retracted papers and withdrawn flags are left out.
  */
 export async function queue(limit = 500) {
   const papers = await getPapers();
+  const impactRank = (p: Paper) => (p.impact === 'changes-outcome' ? 0 : p.impact ? 1 : 2);
   return papers
     .filter((p) => !p.case && !p.notices.retracted && p.status === 'flagged' && !p.reports.some((r) => r.kind === 'recheck'))
-    .sort((a, b) => (a.impact === b.impact ? 0 : a.impact === 'changes-outcome' ? -1 : b.impact === 'changes-outcome' ? 1 : 0) || (b.citations ?? 0) - (a.citations ?? 0))
+    .map((p) => ({ p, c: checkable(p) }))
+    .sort((a, b) => CHECKABLE_RANK[String(a.c) as keyof typeof CHECKABLE_RANK] - CHECKABLE_RANK[String(b.c) as keyof typeof CHECKABLE_RANK] || impactRank(a.p) - impactRank(b.p) || (b.p.citations ?? 0) - (a.p.citations ?? 0))
     .slice(0, limit)
-    .map((p) => ({
+    .map(({ p, c }) => ({
       doi: p.doi,
       ...paperSummary(p),
       citations: p.citations ?? null,
-      flags: p.reports.filter((r) => r.kind === 'flag' && !r.gone).map((r) => ({ source: r.source, url: r.url, signal: r.signals[0], headline: r.headline })),
+      checkable: c,
+      flags: p.reports
+        .filter((r) => r.kind === 'flag' && !r.gone)
+        .map((r) => ({ id: r.id, source: r.source, url: r.url, signals: r.signals, headline: r.headline, headline_is_quote: r.quoted, rule: r.writeup?.rule ?? null, where: r.writeup?.where ?? null, checkable: r.writeup?.checkable ?? null })),
       claim: `${SITE.repo}/issues?q=${encodeURIComponent(`"${p.doi}" in:body`)}`,
     }));
 }

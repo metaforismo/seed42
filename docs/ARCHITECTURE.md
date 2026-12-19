@@ -12,6 +12,7 @@ files. There is no server, no account system and no tracking.
  │ src/content/cases/*.md      Seed42 cases (our words)               │
  │ src/data/rechecks.json      reruns of flags that did not hold      │
  │ src/data/flags/<src>.json   imported flags (sources' words)  ◀─────┼── scripts/import/<src>.mjs
+ │ src/data/editorial/<src>.json  our write-ups of those flags ◀──────┼── scripts/editorial/* (reviewed)
  │ src/data/notices/*.json     journal notices on listed papers ◀─────┼── scripts/import/retraction-watch.mjs
  │ src/content/sweeps, src/data/leads.yaml, projects.yaml             │    (weekly, import.yml → PR)
  └──────────────────────────────┬─────────────────────────────────────┘
@@ -32,7 +33,12 @@ files. There is no server, no account system and no tracking.
 - A **paper** is one normalised DOI. It is never stored; `getPapers()` derives it at build time.
 - A **report** is one thing someone said about a paper:
   - **case**: curated or reproduced by Seed42. Its status is the last history entry.
-  - **flag**: imported from another project, not rerun. Headline verbatim, link back.
+  - **flag**: imported from another project, not rerun. Link back to the source's report.
+    Each flag gets a Seed42 **write-up** (`src/data/editorial/<src>.json`): the source's report
+    restated in our format and voice, with the exact location, a one-line rule, why it matters,
+    the specific innocent explanation, what would settle it, and whether it can be rerun from
+    public files (`checkable`). The source's own headline is kept verbatim beside it. A flag
+    without a current write-up shows the source's headline as a quote.
   - **recheck**: our rerun of a flag that did not hold, or held only in part.
 - A **journal notice** (retraction, expression of concern, correction, reinstatement) comes from
   the Retraction Watch database, imported only for DOIs the registry already holds. Notices are
@@ -50,7 +56,8 @@ files. There is no server, no account system and no tracking.
 |---|---|---|
 | Signals, statuses, site constants, form URLs | `src/lib/taxonomy.ts` | Every page, API, schema |
 | Case shape and per-case rules | `src/content.config.ts` | Build (fails on error) |
-| Flag, notice and recheck shapes; flag and notice sources | `src/lib/flags.ts` | Build (fails on error), importers follow it |
+| Flag, write-up, notice and recheck shapes; flag and notice sources | `src/lib/flags.ts` | Build (fails on error), importers follow it |
+| Write-up voice and fields | `docs/EDITORIAL.md`, enforced by `scripts/editorial/rules.mjs` | Editors, reviewer agents, validator |
 | How reports merge into papers | `src/lib/papers.ts` | Pages, API v2, sitemaps |
 | JSON served to agents | `src/lib/api-v2.ts` (v2), `src/lib/registry.ts` (v1) | `/api/**`, `/llms.txt` |
 | What agents may submit | `src/pages/api/submission.schema.json.ts` | Agents, `scripts/check-submission.mjs` |
@@ -76,6 +83,23 @@ any that allege intent, name a person or run past 220 characters with a neutral 
 marked `headline_generated` so pages don't present it as a quote. The validator enforces the same
 rule on the built output.
 
+## Write-ups of flags
+
+Imported flags are restated in our format before they read as part of the registry:
+
+1. `node scripts/editorial/prepare.mjs` lists flags with no current write-up, fetches the source's
+   own text for them into `.editorial/` (gitignored: the source's prose is input, never published)
+   and writes batches to `.editorial/in/`.
+2. Writers (people or agents) follow `docs/EDITORIAL.md` and write `.editorial/out/batch-NNN.json`;
+   `node scripts/editorial/check.mjs <file>` must report 0 problems.
+3. A reviewer rereads each write-up against the source text; then
+   `node scripts/editorial/merge.mjs --by "<who>"` merges what passes the rules into
+   `src/data/editorial/<src>.json`, with the review date and a hash of the source headline.
+4. If the source later revises its report, the hash stops matching: the page falls back to the
+   source's current words, the validator warns, and step 1 picks the flag up again.
+
+A write-up restates. It never says Seed42 reran anything; only a case or a recheck can.
+
 Importer rules: fetch politely (sequential, a delay between pages, a named User-Agent with no
 personal contact); keep only what identifies the paper and the report plus the source's headline;
 never delete a flag (mark it `gone`); refuse to write when a source returns under half of what we
@@ -92,9 +116,10 @@ hold; key everything by normalised DOI and skip records without one.
      and never name people; no banned words outside quotes; https everywhere; no future dates;
    - API v2: row counts agree across `index.json`, `search.json`, `papers.jsonl` and the 256
      lookup shards; every DOI sits in the right shard; slugs are unique and safe; every paper has
-     its page and JSON; flag headlines are marked as quotes; no flag sits on two papers;
+     its page and JSON; no flag sits on two papers; flag headlines never allege intent or name
+     people; every write-up passes the editorial rules and belongs to a flag we hold;
    - warnings: stale citation counts, social sources without an archive, untitled papers, flags
-     gone from their source.
+     gone from their source, flags without a write-up, write-ups older than the source's report.
 4. **`scripts/test-guide-examples.mjs`**. Every JSON example in the guide validates.
 5. **`submission-check.yml`** (on issues). Schema, title, duplicates against the v2 lookup, flag
    ids in `reproduces` and `flag`. It parses JSON only and never runs anything from an issue; text

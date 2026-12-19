@@ -2,10 +2,17 @@
 /**
  * One report about a paper.
  *
- * A flag (another project's report) shows its headline as an attributed quote, in the serif, with
- * quotation marks and a grey rule, and a link back to the source's own report. Seed42's words never get
- * quotation marks, so the two cannot be mistaken for each other. A Seed42 case that merely involves
- * this paper (it is the paper's second DOI, not its primary) shows our headline as plain text.
+ * A flag is another project's report, which Seed42 has not rerun. It comes in two forms:
+ *
+ *   written up   Seed42 editors restated it in our format (docs/EDITORIAL.md): our headline (no quotation marks),
+ *                where the anomaly is, the check as one line, what it means, the innocent explanation for this
+ *                finding, and what would settle it. The source's own headline survives as a secondary, attributed
+ *                quote. The provenance line says plainly that the report is the source's and has not been rerun.
+ *   not yet      the source's headline, as an attributed quote with a link back, in the serif with quotation marks
+ *                and a grey rule. Seed42's words never get quotation marks, so the two cannot be mistaken.
+ *
+ * A Seed42 case that merely involves this paper (it is the paper's second DOI, not its primary) shows our headline
+ * as plain text. Highlighter appears once, on the check of a written-up flag: that line is the evidence.
  */
 import SignalTag from '../SignalTag.astro';
 import { fmtDate } from '../../lib/taxonomy';
@@ -17,7 +24,9 @@ interface Props {
   showSignals?: boolean;
 }
 const { report: r, showSignals = true } = Astro.props;
+const day = (iso: string) => fmtDate(new Date(`${iso}T00:00:00Z`));
 const date = new Date(`${r.reported}T00:00:00Z`);
+const w = r.writeup;
 const ROLE: Record<string, string> = {
   'earlier-source': 'This paper is where the material in this case first appeared.',
   'also-affected': 'This paper is also involved in this case.',
@@ -28,14 +37,19 @@ const IMPACT = {
   'changes-outcome': 'The source says this changes a reported outcome.',
   'undermines-figure': 'The source says this undermines a figure.',
 } as const;
+const CHECKABLE = {
+  yes: 'Can be rerun from public files.',
+  partly: 'Partly: some of the check can be rerun from public files.',
+  no: 'Needs data that is not public.',
+} as const;
 ---
 
 {
-  r.kind === 'flag' ? (
-    <article class="rep">
+  r.kind === 'flag' && w ? (
+    <article class="rep rep--wu">
       <header class="rep-head">
         <p class="by">
-          {r.sourceLabel} reported <time datetime={r.reported}>{fmtDate(date)}</time>
+          Reported by {r.sourceLabel} · <time datetime={r.reported}>{day(r.reported)}</time> · <span class="norerun">not yet rerun by Seed42</span>
         </p>
         {showSignals && (
           <span class="tags">
@@ -43,13 +57,95 @@ const IMPACT = {
           </span>
         )}
       </header>
-      <blockquote cite={r.url}>
+
+      {r.gone && (
+        <p class="gone">
+          No longer listed by the source since <time datetime={r.gone}>{day(r.gone)}</time>. We keep the record.
+        </p>
+      )}
+
+      <h3 class="ours">{r.headline}</h3>
+
+      <dl class="check" aria-label="The check">
+        <div class="row">
+          <dt>Where</dt>
+          <dd>{w.where}</dd>
+        </div>
+        {w.rule && (
+          <div class="row">
+            <dt>The check</dt>
+            <dd>
+              <code class="rule"><span class="hl">{w.rule}</span></code>
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      <div class="text">
+        <p>{w.summary}</p>
+        <p class="why">
+          <strong>Why it matters.</strong> {w.why_it_matters}
+        </p>
+      </div>
+
+      <div class="pencil-box innocent">
+        <p class="pb-title">An innocent explanation that fits</p>
+        <p>{w.innocent}</p>
+        <p class="settle">
+          <strong>What would settle it.</strong> {w.settle}
+        </p>
+      </div>
+
+      <p class="cue" data-checkable={w.checkable}>
+        <span class={`cell cell--${w.checkable}`} aria-hidden="true" />
+        <span>
+          {CHECKABLE[w.checkable]}
+          {w.checkable !== 'no' && (
+            <>
+              {' '}
+              <a href="/agents#reproduce-a-flag">How to rerun a flag</a>
+            </>
+          )}
+        </span>
+      </p>
+
+      <footer class="src">
+        {r.sourceHeadline && (
+          <blockquote class="src-quote" cite={r.url}>
+            <p>{r.sourceHeadline}</p>
+            <footer>
+              In {r.sourceLabel}’s words, {day(r.reported)}
+            </footer>
+          </blockquote>
+        )}
+        <p class="links">
+          <a href={r.url}>Read the full report on {r.sourceLabel} <span aria-hidden="true">↗</span></a>
+          {r.pubpeer && (
+            <a href={r.pubpeer}>Discussion on PubPeer <span aria-hidden="true">↗</span></a>
+          )}
+        </p>
+        <p class="restated">Restated in our words by Seed42 editors, {day(w.reviewed)}.</p>
+      </footer>
+    </article>
+  ) : r.kind === 'flag' ? (
+    <article class="rep">
+      <header class="rep-head">
+        <p class="by">
+          Reported by {r.sourceLabel} · <time datetime={r.reported}>{day(r.reported)}</time> · <span class="norerun">not yet rerun by Seed42</span>
+        </p>
+        {showSignals && (
+          <span class="tags">
+            {r.signals.map((s) => <SignalTag id={s} />)}
+          </span>
+        )}
+      </header>
+      <blockquote class="src-quote src-quote--lead" cite={r.url}>
         <p>{r.headline}</p>
       </blockquote>
       {r.impact && <p class="impact">{IMPACT[r.impact]}</p>}
       {r.gone && (
         <p class="gone">
-          No longer listed by the source since <time datetime={r.gone}>{fmtDate(new Date(`${r.gone}T00:00:00Z`))}</time>. We keep the record.
+          No longer listed by the source since <time datetime={r.gone}>{day(r.gone)}</time>. We keep the record.
         </p>
       )}
       <p class="links">
@@ -66,7 +162,7 @@ const IMPACT = {
           Seed42 case <span class="mono">{r.id}</span>, <time datetime={r.reported}>{fmtDate(date)}</time>
         </p>
       </header>
-      <p class="ours">{r.headline}</p>
+      <p class="ours-plain">{r.headline}</p>
       {r.role && <p class="role">{ROLE[r.role]}</p>}
       <p class="links"><a href={r.url}>Read the case</a></p>
     </article>
@@ -75,7 +171,7 @@ const IMPACT = {
 
 <style>
   .rep {
-    padding-block: var(--s-5);
+    padding-block: var(--s-6);
     border-top: var(--rule);
   }
   .rep:first-child {
@@ -100,45 +196,165 @@ const IMPACT = {
     font-stretch: 90%;
     color: var(--ink-2);
   }
+  .norerun {
+    font-weight: 500;
+  }
   .tags {
     display: flex;
     flex-wrap: wrap;
     gap: var(--s-1);
   }
-  /* A quote: the source's words, set in the serif with quotation marks and a grey rule. */
-  blockquote {
-    margin: 0;
-    padding-left: var(--s-4);
-    border-left: 3px solid var(--grid-2);
-    quotes: '\201C' '\201D';
-  }
-  blockquote p {
-    margin: 0;
-    font-family: var(--font-serif);
-    font-optical-sizing: auto;
+
+  /* Not yet written up: the source's words, a quote in the serif with a grey rule. */
+  .src-quote.src-quote--lead p {
     font-size: 1.375rem;
     line-height: 1.34;
     letter-spacing: -0.005em;
     max-width: 54ch;
-    text-indent: -0.42em;
+    margin: 0;
   }
-  blockquote p::before {
-    content: open-quote;
-  }
-  blockquote p::after {
-    content: close-quote;
-  }
-  /* Our words: plain sans, no quotation marks. */
+
+  /* Written up: our headline, plain, no quotation marks */
   .ours {
+    margin: 0 0 var(--s-5);
+    max-width: 46ch;
+    font-size: clamp(1.375rem, 2.6vw, var(--t-lg));
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    overflow-wrap: break-word;
+  }
+  .ours-plain {
     margin: 0 0 var(--s-2);
     max-width: 62ch;
   }
+
+  /* The check, laid out as spreadsheet rows: gutter cell for the label, sheet cell for the value */
+  .check {
+    max-width: 62ch;
+    margin: 0 0 var(--s-5);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-left: 4px solid var(--ink);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+  .row + .row {
+    border-top: var(--rule);
+  }
+  dt {
+    padding: var(--s-3) var(--s-3);
+    background: var(--gutter);
+    border-right: var(--rule);
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 85%;
+    color: var(--ink-2);
+  }
+  dd {
+    margin: 0;
+    padding: var(--s-3) var(--s-4);
+    min-width: 0;
+    font-size: var(--t-base);
+    overflow-wrap: anywhere;
+  }
+  .rule {
+    font-size: 0.95rem;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+
+  .text {
+    max-width: 62ch;
+    margin-bottom: var(--s-5);
+  }
+  .text p {
+    margin: 0 0 var(--s-3);
+  }
+  .text p:last-child {
+    margin-bottom: 0;
+  }
+  strong {
+    font-weight: 650;
+    font-stretch: 92%;
+  }
+
+  /* The innocent explanation for this finding: a margin note in pencil */
+  .innocent {
+    max-width: 62ch;
+  }
+  .innocent p {
+    margin: 0 0 var(--s-2);
+  }
+  .pb-title {
+    font-weight: 650;
+    font-stretch: 90%;
+  }
+  .settle {
+    margin-top: var(--s-3) !important;
+    padding-top: var(--s-3);
+    border-top: 1px dashed var(--grid-2);
+  }
+
+  /* Can this be rerun from public files: a small cell that fills with the answer, plus plain words */
+  .cue {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s-2);
+    margin: var(--s-5) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .cell {
+    flex: none;
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 1.5px solid var(--ink-2);
+    background: var(--sheet);
+    translate: 0 0.1em;
+  }
+  .cell--yes {
+    background: var(--ink-2);
+  }
+  .cell--partly {
+    background: linear-gradient(90deg, var(--ink-2) 50%, var(--sheet) 50%);
+  }
+
+  /* The source: attributed quote, then links, then how this write-up came about */
+  .src {
+    margin-top: var(--s-5);
+    padding-top: var(--s-4);
+    border-top: var(--rule);
+  }
+  .src .src-quote {
+    margin-bottom: var(--s-3);
+  }
+  .src .src-quote p {
+    font-size: var(--t-base);
+    line-height: 1.4;
+    color: var(--ink-2);
+    max-width: 62ch;
+  }
+  .src .src-quote footer {
+    font-size: var(--t-xs);
+    color: var(--ink-3);
+  }
+  .restated {
+    margin: var(--s-3) 0 0;
+    font-size: var(--t-xs);
+    color: var(--ink-3);
+  }
+
   .impact,
   .gone,
   .role {
     margin: var(--s-3) 0 0;
     font-size: var(--t-sm);
     color: var(--ink-2);
+  }
+  .rep--wu .gone {
+    margin: 0 0 var(--s-3);
   }
   .links {
     display: flex;
@@ -148,5 +364,25 @@ const IMPACT = {
     font-size: var(--t-sm);
     font-weight: 600;
     font-stretch: 90%;
+  }
+  .src .links {
+    margin-top: 0;
+  }
+
+  @media (max-width: 34rem) {
+    .row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    dt {
+      padding-block: var(--s-1);
+      border-right: 0;
+      border-bottom: var(--rule);
+    }
+    dd {
+      padding-inline: var(--s-3);
+    }
+    .innocent {
+      padding-inline: var(--s-4);
+    }
   }
 </style>

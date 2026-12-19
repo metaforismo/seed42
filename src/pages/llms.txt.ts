@@ -13,7 +13,7 @@ export async function GET() {
   const lines = [
     `# ${SITE.name}`,
     '',
-    `> ${SITE.tagline}. One record per paper (DOI), merging Seed42 cases (reproduced or curated by Seed42) and flags (reports by other projects, imported, not rerun). An anomaly is not an accusation.`,
+    `> ${SITE.tagline}. One record per paper (DOI), merging Seed42 cases (reproduced or curated by Seed42) and flags (reports by other projects, imported, not rerun, each restated by Seed42 editors with the exact location, the rule, the innocent explanation and whether it can be rerun from public files). An anomaly is not an accusation.`,
     '',
     `Today: ${counts.papers} papers, ${counts.with_case} with a Seed42 case, ${counts.reports} reports from ${Object.keys(counts.by_source).length} sources (${['Seed42', ...sources.map((s) => s.label)].join(', ')}).`,
     '',
@@ -25,7 +25,7 @@ export async function GET() {
     `- Look up a DOI: ${SHARD_RULE.normalise} ${SHARD_RULE.hash} ${SHARD_RULE.shard} Fetch ${SHARD_RULE.url} and read papers[doi]. ${SHARD_RULE.miss}`,
     `- One paper with every report: ${ENDPOINTS_V2.paper}`,
     `- [Every paper, JSON Lines](${ENDPOINTS_V2.papers_jsonl})`,
-    `- [Work queue](${ENDPOINTS_V2.queue}): flags waiting for an independent reproduction, best first`,
+    `- [Work queue](${ENDPOINTS_V2.queue}): flags waiting for an independent reproduction, those checkable from public files first`,
     `- [Sources](${ENDPOINTS_V2.sources}): projects flags are imported from`,
     '',
     '## Read: Seed42 cases (API v1)',
