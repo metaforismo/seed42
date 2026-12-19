@@ -34,6 +34,14 @@ const labels = (t) =>
   );
 const GENERIC = /^(a |an )?(transcription|clerical|copy|data entry|labelling|labeling) (error|mistake)\.?$/i;
 
+// Stock text: a field whose opening is shared word for word with another write-up in the batch
+// is usually the source's boilerplate. Each finding deserves its own sentence.
+const openings = new Map();
+for (const e of out) for (const k of ['why_it_matters', 'innocent', 'settle']) {
+  const key = `${k}:${String(e[k] ?? '').slice(0, 70)}`;
+  openings.set(key, (openings.get(key) ?? 0) + 1);
+}
+
 let flagged = 0;
 for (const e of out) {
   const src = input.get(e.id);
@@ -68,6 +76,8 @@ for (const e of out) {
   if (leaked.length) notes.push(`names from the source: ${leaked.join(', ')}`);
   if (/(^|\s)#\d{2,}/.test(ours)) notes.push('internal id like "#1234"');
   if (e.headline.length < 60) notes.push('headline is very short; does it say where');
+  const stock = ['why_it_matters', 'innocent', 'settle'].filter((k) => openings.get(`${k}:${String(e[k] ?? '').slice(0, 70)}`) > 1);
+  if (stock.length) notes.push(`stock text shared with another write-up: ${stock.join(', ')}; make it specific`);
   if (notes.length || process.argv.includes('--all')) {
     console.log(`${e.id}: ${notes.join('; ') || 'ok'}`);
     if (notes.length) flagged++;
