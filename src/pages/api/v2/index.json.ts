@@ -17,7 +17,7 @@ export async function GET() {
       taxonomy: taxonomyJson(),
       kinds: {
         case: 'A Seed42 case: reproduced or curated by Seed42. Its headline is ours.',
-        flag: 'A report by another project, not rerun by Seed42. Its headline is the source’s, verbatim.',
+        flag: 'A report by another project, not rerun by Seed42. Restated by Seed42 editors: headline (ours), writeup (where, rule, why it matters, innocent explanation, what would settle it, checkable). source_headline is the source’s own headline, verbatim; headline_is_quote is true only for a flag not yet written up.',
         recheck: 'An independent rerun of a flag that did not hold, or held only in part. Its text is Seed42’s.',
       },
       v1: V1,

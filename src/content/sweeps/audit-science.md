@@ -17,7 +17,8 @@ sources:
 The largest scan in the registry by number of papers, and the most automated. Its public findings
 are imported into Seed42 as flags every week: 2,097 papers on 18 December 2026 (four were left out
 because they only cite a retracted source, which is not an anomaly in the paper itself, or have no
-DOI). Each flag links to the project's own report and quotes its headline.
+DOI). Each flag is restated by Seed42 editors in the registry's format, checked against the
+project's own text, and links to the project's report with its headline quoted.
 
 Two of its featured findings are tracked here as cases (S42-0013 and S42-0014), still marked as
 flagged because nobody outside the pipeline has rerun them yet. The rest wait in the

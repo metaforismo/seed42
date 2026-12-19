@@ -22,7 +22,7 @@ const rules = [
 ];
 ---
 
-<Base title="How it works" description="Seed42 records anomalies in public data. Cases are ours, flags are other projects’ reports that we import and link back to. The rules that keep both honest.">
+<Base title="How it works" description="Seed42 records anomalies in public data. Cases are ours; flags are other projects’ reports that we import, restate in our format and link back to. The rules that keep both honest.">
   <div class="wrap">
     <PageHead>
       <Fragment slot="title">An anomaly is <span class="pen-under">not</span> an accusation.</Fragment>
@@ -40,7 +40,7 @@ const rules = [
       <div class="kind kind--flag">
         <p class="count mono">{nf(nFlags)}</p>
         <h3>Flags</h3>
-        <p>Reports made by other projects, imported by us and <strong>not rerun</strong>. The headline is their words, shown as a quote with a link back to the report.</p>
+        <p>Reports made by other projects, imported by us and <strong>not rerun</strong>. Our editors restate each one in the registry’s format, with the source’s own words and a link back to its report.</p>
         <p><a href="/papers">Browse all papers</a></p>
       </div>
     </section>
@@ -57,7 +57,12 @@ const rules = [
         </li>
         <li>
           <h3>A flag is the source’s claim, not ours</h3>
-          <p>We show the source’s headline as a quote, name the source, and link to its report. We add nothing to it, and we say plainly that we have not rerun it.</p>
+          <p>
+            We restate it in our format: what was reported and exactly where, the check as one line, why it matters, an innocent
+            explanation that fits, what would settle it, and whether it can be rerun from public files. Each write-up is written by one
+            editor and checked against the source by another. We add no findings of our own, keep the source’s headline as a quote
+            with a link to its report, and say plainly that we have not rerun it.
+          </p>
         </li>
         <li>
           <h3>A reproduction turns a flag into a case</h3>
