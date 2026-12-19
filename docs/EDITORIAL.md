@@ -58,7 +58,7 @@ except `rule`.
 
 | Field | Limit | What it is |
 |---|---|---|
-| `headline` | 200 characters | One plain sentence: the observation and where it is. Numbers, not adjectives. Present tense. |
+| `headline` | 200 characters | One plain sentence: the observation and where it is. Numbers, not adjectives. Present tense. Never start with attribution ("The source reports that…"): the page's provenance line already says who reported it and that Seed42 has not rerun it. |
 | `where` | 220 characters | The exact location: figure and panel, supplementary file and sheet, columns and rows, table, page. Only what the source states. |
 | `summary` | 600 characters | One to three sentences: what the source reports, concretely, with its numbers. |
 | `why_it_matters` | 300 characters | Which result of the paper depends on the affected data, as the paper presents it. Say if other results are separate. |

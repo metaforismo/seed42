@@ -40,6 +40,8 @@ export function problemsFor(e, input) {
     if (v !== v.trim() || /\s{2,}/.test(v)) p(`"${k}" has stray whitespace`);
   }
   if (typeof e.headline === 'string' && /\.$/.test(e.headline) === false) p('"headline" should end with a full stop');
+  // The page's provenance line already says who reported it; the headline states the observation.
+  if (typeof e.headline === 'string' && /^(The|This) source\b|^According to\b/.test(e.headline)) p('"headline" starts with attribution; the provenance line does that, state the observation');
   if (!Array.isArray(e.signals) || e.signals.length < 1 || e.signals.length > 2) p('"signals" must list 1 or 2 ids');
   else {
     for (const s of e.signals) if (!SIGNALS.includes(s)) p(`unknown signal "${s}"`);
