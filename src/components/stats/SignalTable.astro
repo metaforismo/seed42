@@ -1,0 +1,196 @@
+---
+/**
+ * All nine signals, largest first. A real table that folds into stacked rows on small screens; the ARIA roles are
+ * explicit because `display: grid` would otherwise strip the table semantics.
+ */
+import Bar from './Bar.astro';
+import BarKey from './BarKey.astro';
+import { fmtInt } from './format';
+import type { SignalStat } from '../../lib/stats';
+
+interface Props {
+  signals: SignalStat[];
+}
+const { signals } = Astro.props;
+const max = Math.max(1, ...signals.map((s) => s.total));
+---
+
+<div class="sig">
+  <table role="table" aria-labelledby="signals-h">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th role="columnheader" scope="col">Signal</th>
+        <th role="columnheader" scope="col" class="c-bar"><BarKey /><span class="visually-hidden">Papers, drawn to scale</span></th>
+        <th role="columnheader" scope="col" class="num">Papers</th>
+        <th role="columnheader" scope="col" class="num">Seed42 cases</th>
+        <th role="columnheader" scope="col" class="num">Outcome-changing</th>
+        <th role="columnheader" scope="col" class="num">Retracted</th>
+        <th role="columnheader" scope="col" class="num">Ready to rerun</th>
+      </tr>
+    </thead>
+    <tbody role="rowgroup">
+      {
+        signals.map((s) => (
+          <tr role="row">
+            <th role="rowheader" scope="row" class="c-name">
+              <a href={s.total ? `/papers?signal=${s.id}` : `/signals#${s.id}`}>{s.label}</a>
+            </th>
+            <td role="cell" class="c-bar">
+              <Bar cases={s.cases} flags={s.flags_only} max={max} />
+            </td>
+            <td role="cell" class="num c-total">{fmtInt(s.total)}</td>
+            <td role="cell" class:list={['num', { zero: !s.cases }]} data-label="Cases">{fmtInt(s.cases)}</td>
+            <td role="cell" class:list={['num', { zero: !s.changes_outcome }]} data-label="Outcome">{fmtInt(s.changes_outcome)}</td>
+            <td role="cell" class:list={['num', s.retracted ? 'red' : 'zero']} data-label="Retracted">{fmtInt(s.retracted)}</td>
+            <td role="cell" class:list={['num', { zero: !s.checkable_yes }]} data-label="To rerun">
+              {s.checkable_yes ? (
+                <a href={`/queue?signal=${s.id}&checkable=yes`} aria-label={`${fmtInt(s.checkable_yes)}, ${s.label}: open in the queue`}>
+                  {fmtInt(s.checkable_yes)}
+                </a>
+              ) : (
+                '0'
+              )}
+            </td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .sig {
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    padding: 0.7rem var(--s-4);
+    text-align: left;
+    vertical-align: middle;
+  }
+  thead th {
+    background: var(--gutter);
+    border-bottom: var(--rule-strong);
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 82%;
+    line-height: 1.2;
+    color: var(--ink-2);
+    vertical-align: bottom;
+  }
+  tbody tr + tr > * {
+    border-top: var(--rule);
+  }
+  tbody tr:hover > * {
+    background: var(--ballpoint-wash);
+  }
+  .num {
+    width: 1%;
+    text-align: right;
+  }
+  thead .num {
+    min-width: 5.6rem;
+  }
+  tbody .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-size: 0.95rem;
+  }
+  .c-name {
+    font-weight: 560;
+    white-space: nowrap;
+  }
+  .c-name a {
+    color: var(--ink);
+    text-decoration-color: var(--grid-2);
+  }
+  .c-name a:hover {
+    color: var(--ballpoint);
+    text-decoration-color: currentColor;
+  }
+  .c-bar {
+    width: 40%;
+  }
+  .c-total {
+    font-weight: 500;
+  }
+  .zero {
+    color: var(--ink-3);
+  }
+  .red {
+    color: var(--redpen);
+    font-weight: 500;
+  }
+
+  @media (max-width: 60rem) {
+    table,
+    tbody {
+      display: block;
+    }
+    thead {
+      display: block;
+    }
+    thead tr {
+      display: block;
+    }
+    /* Keep the legend; the other headings move into each row as labels */
+    thead th:not(.c-bar) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    thead .c-bar {
+      display: block;
+      width: auto;
+    }
+    tbody tr {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--s-2) var(--s-3);
+      padding: var(--s-4);
+    }
+    tbody tr + tr {
+      border-top: var(--rule-strong);
+    }
+    tbody tr > *,
+    tbody tr + tr > * {
+      width: auto;
+      padding: 0;
+      border: 0;
+    }
+    tbody tr:hover > * {
+      background: none;
+    }
+    .c-name {
+      grid-column: 1 / 4;
+    }
+    .c-total {
+      grid-area: 1 / 4;
+      font-size: var(--t-base) !important;
+    }
+    td.c-bar {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    td[data-label] {
+      text-align: left;
+    }
+    td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      font-family: var(--font-sans);
+      font-size: var(--t-xs);
+      font-weight: 400;
+      font-stretch: 85%;
+      color: var(--ink-2);
+    }
+  }
+</style>

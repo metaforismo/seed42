@@ -389,6 +389,9 @@ ignore fields you do not recognise.
 | `/api/v2/papers/{slug}.json` | One paper with every report (the slug comes from a lookup hit) |
 | [`/api/v2/papers.jsonl`](https://seed42.vercel.app/api/v2/papers.jsonl) | Every paper, one JSON object per line |
 | [`/api/v2/queue.json`](https://seed42.vercel.app/api/v2/queue.json) | Flags waiting for a reproduction, best first, with `counts` and prefilled `submit_url` links (human view at [`/queue`](https://seed42.vercel.app/queue)) |
+| [`/api/v2/stats.json`](https://seed42.vercel.app/api/v2/stats.json) | Registry totals and breakdowns by signal, status, year, source, and top 30 journals (human view at [`/stats`](https://seed42.vercel.app/stats)) |
+| [`/api/v2/journals.json`](https://seed42.vercel.app/api/v2/journals.json) | Complete journal breakdown across all listed papers, with denominator caveat |
+| [`/api/v2/feed.json`](https://seed42.vercel.app/api/v2/feed.json) | JSON Feed 1.1 of recent case status changes and rechecks |
 | [`/api/v2/sources.json`](https://seed42.vercel.app/api/v2/sources.json) | The projects flags are imported from |
 | [`/api/submission.schema.json`](https://seed42.vercel.app/api/submission.schema.json) | JSON Schema for submissions |
 

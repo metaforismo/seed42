@@ -1,0 +1,492 @@
+/* Global on purpose: the results are built in the browser. Everything is namespaced .bib-. */
+.bib [hidden] {
+  display: none !important;
+}
+
+/* The input: a sheet with a toolbar on top and a status bar underneath */
+.bib-panel {
+  position: relative;
+  background: var(--sheet);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sheet);
+}
+.bib-panel:focus-within {
+  border-color: var(--ballpoint);
+}
+.bib-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  background: var(--gutter);
+  border-bottom: 1px solid var(--grid-2);
+}
+.bib-toolbar label {
+  font-size: var(--t-sm);
+  font-weight: 700;
+  font-stretch: 88%;
+}
+.bib-tool-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.bib-tool,
+.bib-tab {
+  min-height: 2.5rem;
+  padding: 0 var(--s-3);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 650;
+  font-stretch: 90%;
+  color: var(--ink);
+  background: var(--sheet);
+  border: var(--rule-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.bib-tool:hover,
+.bib-tab:hover {
+  border-color: var(--ink);
+}
+.bib-panel textarea {
+  display: block;
+  width: 100%;
+  min-height: 16rem;
+  padding: var(--s-4);
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums slashed-zero;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 0;
+}
+.bib-panel textarea::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+.bib-panel textarea:focus-visible {
+  outline-offset: -4px;
+}
+.bib-statusbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-4);
+  padding: var(--s-2) var(--s-4);
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+  background: var(--gutter);
+  border-top: 1px solid var(--grid-2);
+}
+.bib-dropmsg {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  padding: var(--s-4);
+  text-align: center;
+  font-weight: 700;
+  color: var(--ballpoint);
+  background: var(--ballpoint-wash);
+  border: 2px dashed var(--ballpoint);
+  pointer-events: none;
+}
+.bib-panel[data-over] .bib-dropmsg {
+  display: grid;
+}
+.bib-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4) var(--s-6);
+  margin-top: var(--s-5);
+}
+.bib-privacy {
+  flex: 1 1 18rem;
+  max-width: 60ch;
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.bib-message {
+  margin: var(--s-4) 0 0;
+  padding: var(--s-3) var(--s-4);
+  max-width: 70ch;
+  background: var(--sheet);
+  border: 1.5px dashed var(--ink);
+}
+.bib-progress {
+  margin-top: var(--s-5);
+}
+.bib-progress progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 0.75rem;
+  background: var(--sheet);
+  border: var(--rule-strong);
+}
+.bib-progress progress::-webkit-progress-bar {
+  background: var(--sheet);
+}
+.bib-progress progress::-webkit-progress-value {
+  background: var(--ballpoint);
+}
+.bib-progress progress::-moz-progress-bar {
+  background: var(--ballpoint);
+}
+.bib-progress p {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+
+/* Results */
+.bib-results {
+  margin-top: var(--s-7);
+}
+.bib-h {
+  margin-bottom: var(--s-4);
+  scroll-margin-top: var(--s-4);
+}
+.bib-sum {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  margin: 0 0 var(--s-4);
+  background: var(--sheet);
+  border: var(--rule-strong);
+}
+.bib-cell {
+  min-width: 0;
+}
+.bib-cell + .bib-cell {
+  border-left: var(--rule-strong);
+}
+.bib-col {
+  display: block;
+  padding: 0.15rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+  background: var(--gutter);
+  border-bottom: var(--rule-strong);
+}
+.bib-cell dt {
+  padding: var(--s-3) var(--s-4) 0;
+  font-size: var(--t-sm);
+  font-weight: 650;
+  font-stretch: 85%;
+  color: var(--ink-2);
+}
+.bib-cell dd {
+  margin: 0;
+  padding: 0 var(--s-4) var(--s-3);
+}
+.bib-n {
+  display: block;
+  font-size: var(--t-xl);
+  line-height: 1.2;
+}
+.bib-break {
+  display: block;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.bib-red {
+  color: var(--redpen);
+}
+.bib-note {
+  max-width: 70ch;
+  margin: var(--s-4) 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.bib-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-bottom: var(--s-4);
+}
+.bib-tabs {
+  display: flex;
+  flex-wrap: wrap;
+}
+.bib-tab {
+  min-height: 2.75rem;
+}
+.bib-tab + .bib-tab {
+  margin-left: -1px;
+}
+.bib-tab[aria-pressed='true'] {
+  position: relative;
+  color: var(--sheet);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.bib-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.bib-export .btn {
+  font-size: var(--t-sm);
+}
+.bib-copied {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.bib-copied:empty {
+  display: none;
+}
+.bib-fallback {
+  flex-basis: 100%;
+  width: 100%;
+  font-size: var(--t-xs);
+}
+.bib-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--sheet);
+  border: var(--rule-strong);
+}
+.bib-item {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) 8.5rem;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-4);
+}
+.bib-item + .bib-item {
+  border-top: var(--rule);
+}
+.bib-mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+.bib-mark .status-mark {
+  white-space: normal;
+}
+.bib-title {
+  margin-bottom: var(--s-1);
+  font-size: var(--t-md);
+  overflow-wrap: anywhere;
+}
+.bib-title a {
+  color: var(--ink);
+  text-decoration-color: var(--grid-2);
+}
+.bib-title a:hover {
+  text-decoration-color: currentColor;
+}
+.bib-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-4);
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.bib-doi {
+  overflow-wrap: anywhere;
+}
+.bib-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+}
+.bib-case {
+  padding: 0.1em 0.45em;
+  font-size: var(--t-xs);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  text-decoration: none;
+}
+.bib-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: 650;
+  font-stretch: 90%;
+}
+.bib-empty {
+  margin: 0;
+  padding: var(--s-4);
+  background: var(--sheet);
+  border: var(--rule-strong);
+}
+.bib-unlisted {
+  margin-top: var(--s-5);
+}
+.bib-list-wrap > .bib-unlisted:first-child {
+  margin-top: 0;
+}
+.bib-unlisted summary {
+  min-height: 2.75rem;
+  padding-block: var(--s-2);
+  font-weight: 700;
+  cursor: pointer;
+}
+.bib-caveat {
+  margin: 0 0 var(--s-3);
+  font-size: var(--t-sm);
+}
+.bib-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-sm);
+  background: var(--sheet);
+  border: var(--rule-strong);
+}
+.bib-table th,
+.bib-table td {
+  padding: var(--s-2) var(--s-3);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: var(--rule);
+}
+.bib-table th {
+  background: var(--gutter);
+  font-stretch: 85%;
+}
+.bib-table .bib-report {
+  text-align: right;
+  white-space: nowrap;
+}
+.bib-failed {
+  margin-block: var(--s-4);
+}
+.bib-failed .btn {
+  margin-bottom: var(--s-4);
+}
+
+@media (max-width: 52rem) {
+  .bib-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bib-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-4);
+  }
+}
+@media (max-width: 36rem) {
+  .bib-sum {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bib-cell + .bib-cell {
+    border-left: 0;
+    border-top: var(--rule-strong);
+  }
+  .bib-col {
+    display: none;
+  }
+  .bib-go .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .bib-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .bib-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--s-3);
+    padding-block: var(--s-2);
+    border-bottom: var(--rule);
+  }
+  .bib-table td {
+    border: 0;
+    padding-block: 0.1rem;
+  }
+  .bib-table td.bib-doi {
+    flex-basis: 100%;
+  }
+}
+
+/* The map: one cell per reference, marked with the same pen as its status */
+.bib-map {
+  margin: 0 0 var(--s-4);
+}
+.bib-map-h {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.bib-map ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr));
+  margin: 0;
+  padding: 1px 0 0 1px;
+  list-style: none;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+.bib-map li {
+  display: grid;
+  margin: -1px 0 0 -1px;
+}
+.bib-k {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  font: inherit;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  color: var(--ink);
+  background: var(--sheet);
+  border: var(--rule-strong);
+  cursor: pointer;
+}
+.bib-k:hover {
+  position: relative;
+  border-color: var(--ink);
+}
+.bib-k:focus-visible {
+  outline-offset: -3px;
+}
+.bib-k--unknown {
+  border-style: dashed;
+}
+.bib-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  margin: var(--s-3) 0 0;
+}
+.bib-nodoi {
+  margin-bottom: var(--s-4);
+  font-size: var(--t-sm);
+}
+.bib-nodoi p {
+  margin: 0 0 var(--s-1);
+  overflow-wrap: anywhere;
+}
+.bib-item,
+.bib-table tr {
+  scroll-margin-block: var(--s-6);
+}

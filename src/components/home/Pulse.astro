@@ -1,0 +1,133 @@
+---
+/**
+ * What the registry holds, by signal: the largest signals with their exact counts, each linking to its papers.
+ * The full breakdown is /stats.
+ */
+import Bar from '../stats/Bar.astro';
+import BarKey from '../stats/BarKey.astro';
+import { fmtInt } from '../stats/format';
+import type { RegistryStats } from '../../lib/stats';
+
+interface Props {
+  stats: RegistryStats;
+  /** How many signals to list. */
+  top?: number;
+}
+const { stats, top = 6 } = Astro.props;
+const rows = stats.by_signal.filter((s) => s.total > 0).slice(0, top);
+const max = Math.max(...rows.map((s) => s.total));
+const { totals } = stats;
+---
+
+<div class="pulse">
+  <div class="pulse-copy">
+    <h2 id="pulse-h">What gets reported</h2>
+    <p>
+      The most common signals across {fmtInt(totals.papers)} papers in {fmtInt(totals.journals_count)} journals. A paper can show more
+      than one.
+    </p>
+    <p class="pencil-box pulse-note">Counts show what has been scanned so far, not how common a problem is.</p>
+    <a class="arrow-link" href="/stats">Explore the full observatory</a>
+  </div>
+  <div class="pulse-sheet">
+    <ul>
+      {
+        rows.map((s) => (
+          <li>
+            <a href={`/papers?signal=${s.id}`}>
+              <span class="p-label">{s.label}</span>
+              <Bar cases={s.cases} flags={s.flags_only} max={max} />
+              <span class="p-n mono">
+                {fmtInt(s.total)}
+                <span class="visually-hidden"> papers, {fmtInt(s.cases)} with a Seed42 case</span>
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+    <div class="pulse-key"><BarKey /></div>
+  </div>
+</div>
+
+<style>
+  .pulse {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: var(--s-6) var(--s-8);
+    align-items: center;
+  }
+  h2 {
+    margin-bottom: var(--s-4);
+  }
+  .pulse-copy > p {
+    max-width: 30rem;
+    color: var(--ink-2);
+  }
+  .pulse-copy .pulse-note {
+    margin-bottom: var(--s-3);
+    font-size: var(--t-sm);
+  }
+  .pulse-sheet {
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    border-bottom: var(--rule);
+  }
+  li a {
+    display: grid;
+    grid-template-columns: 12.5rem minmax(0, 1fr) 3.5rem;
+    align-items: center;
+    gap: var(--s-4);
+    min-height: 3.25rem;
+    padding: var(--s-2) var(--s-4);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  li a:hover {
+    background: var(--ballpoint-wash);
+  }
+  li a:hover .p-label {
+    color: var(--ballpoint);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  li a:focus-visible {
+    outline-offset: -2px;
+  }
+  .p-label {
+    font-weight: 560;
+    font-stretch: 92%;
+  }
+  .p-n {
+    text-align: right;
+    font-size: var(--t-base);
+    font-weight: 500;
+  }
+  .pulse-key {
+    padding: var(--s-3) var(--s-4);
+    background: var(--gutter);
+  }
+  @media (max-width: 64rem) {
+    .pulse {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 40rem) {
+    li a {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--s-1) var(--s-3);
+      padding-block: var(--s-3);
+    }
+    li a :global(.bar) {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+</style>

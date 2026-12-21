@@ -34,6 +34,7 @@ value down a column. The fill handle is the signature, and it shows up again on 
 | `--ballpoint` | `#2140B4` | Links, focus, selection, authors' responses |
 | `--redpen` | `#CF2B1F` | Retractions and impossible values. Nothing else |
 | `--pencil` | `#8B93A4` | Explained cases and quiet annotations |
+| `--slate` | `#B5C4D8` | Neutral count bars and unreviewed flag cells in charts |
 
 The highlighter is the brand's one loud element. If it appears on something that isn't evidence or a flag, take it off.
 

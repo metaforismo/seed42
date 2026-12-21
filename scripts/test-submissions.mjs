@@ -351,6 +351,51 @@ test('17. intake.mjs --offline dry-run (agent + human)', () => {
   }
 });
 
+// 18. Human web-form [Case] with URL-encoded & punctuated duplicate DOI
+test('18. Human web-form [Case] with URL-encoded & punctuated duplicate DOI', () => {
+  const r = checkSubmission({
+    title: '[Case] Encoded punctuated duplicate DOI',
+    body: humanCaseForm({ doi: 'https://doi.org/10.1038%2Fs41467-020-18262-6.' }),
+    distDir: DIST,
+  });
+  assert.equal(r.ok, false);
+  assert.ok(r.labels.includes('duplicate'), `Expected duplicate label, got: ${r.labels.join(', ')}`);
+  assert.ok(r.labels.includes('invalid-submission'));
+});
+
+// 19. Oversized issue body (> 200 KB) fails fast cleanly
+test('19. Oversized issue body (> 200 KB)', () => {
+  const huge = 'x'.repeat(200_001);
+  const r = checkSubmission({
+    title: '[Case] Oversized body',
+    body: huge,
+    distDir: DIST,
+  });
+  assert.equal(r.ok, false);
+  assert.ok(r.labels.includes('invalid-submission'));
+  assert.ok(r.problems.some((p) => /200 KB/i.test(p)));
+});
+
+// 20. Agent case with duplicate URLs in evidence_files
+test('20. Agent case with duplicate URLs in evidence_files', () => {
+  const dupUrl = 'https://example.org/source-data.xlsx';
+  const r = checkSubmission({
+    title: '[Case] Duplicate evidence file URL',
+    body: agentBody(
+      baseAgentCase({
+        evidence_files: [
+          { url: dupUrl, sha256: GOOD_SHA },
+          { url: dupUrl, sha256: 'fedcba9876543210'.repeat(4) },
+        ],
+      }),
+    ),
+    distDir: DIST,
+  });
+  assert.equal(r.ok, false);
+  assert.ok(r.labels.includes('invalid-submission'));
+  assert.ok(r.problems.some((p) => /duplicate url/i.test(p)));
+});
+
 let failed = 0;
 for (const t of tests) {
   try {

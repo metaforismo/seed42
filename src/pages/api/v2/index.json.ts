@@ -1,4 +1,4 @@
-import { API_V2, ENDPOINTS_V2, SHARD_RULE, jsonResponse, papersCounts, sourcesJson } from '../../../lib/api-v2';
+import { API_V2, ENDPOINTS_V2, SHARD_RULE, V2, jsonResponse, papersCounts, sourcesJson } from '../../../lib/api-v2';
 import { ENDPOINTS as V1, taxonomyJson } from '../../../lib/registry';
 import { SITE } from '../../../lib/taxonomy';
 
@@ -10,7 +10,12 @@ export async function GET() {
       api_version: API_V2,
       generated: new Date().toISOString(),
       licence: { content: 'CC BY 4.0 (imported headlines remain their sources’ words)', code: 'MIT' },
-      endpoints: ENDPOINTS_V2,
+      endpoints: {
+        ...ENDPOINTS_V2,
+        stats: `${V2}/stats.json`,
+        journals: `${V2}/journals.json`,
+        feed_json: `${V2}/feed.json`,
+      },
       lookup: SHARD_RULE,
       counts: await papersCounts(),
       sources: sourcesJson(),
@@ -25,6 +30,10 @@ export async function GET() {
         workbench: `${SITE.url}/submit`,
         queue_page: `${SITE.url}/queue`,
         schema: `${SITE.url}/api/submission.schema.json`,
+      },
+      pages: {
+        stats_page: `${SITE.url}/stats`,
+        check_page: `${SITE.url}/check`,
       },
       agent_guide: `${SITE.url}/agent-guide.md`,
     },

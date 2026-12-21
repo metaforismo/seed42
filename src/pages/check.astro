@@ -1,0 +1,84 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/explain/PageHead.astro';
+import Checker from '../components/check/Checker.astro';
+import { getPapers, type Paper } from '../lib/papers';
+import { SITE } from '../lib/taxonomy';
+
+/*
+ * The sample list is chosen from the papers the registry holds at build time, so it always finds something:
+ * up to three cases (one retracted), two papers that only carry flags, and two DOIs the registry does not hold.
+ */
+const papers = await getPapers();
+const known = new Set(papers.map((p) => p.doi));
+const cases = papers.filter((p) => p.case).sort((a, b) => a.case!.id.localeCompare(b.case!.id));
+const retracted = cases.find((p) => p.status === 'retracted');
+const picked: Paper[] = [
+  ...cases.filter((p) => p !== retracted).slice(0, 2),
+  ...(retracted ? [retracted] : []),
+  ...papers.filter((p) => !p.case && p.status === 'flagged' && p.title !== p.doi).slice(0, 2),
+];
+// Well-known methods papers, used only if the registry does not hold them.
+const unlisted = [
+  { doi: '10.1038/s41586-020-2649-2', title: 'Array programming with NumPy' },
+  { doi: '10.1038/s41592-019-0686-2', title: 'SciPy 1.0: fundamental algorithms for scientific computing in Python' },
+  { doi: '10.1109/mcse.2007.55', title: 'Matplotlib: a 2D graphics environment' },
+]
+  .filter((x) => !known.has(x.doi))
+  .slice(0, 2);
+const entries = [...picked.map((p) => ({ doi: p.doi, title: p.title })), ...unlisted]
+  // Interleave, so the sample reads like a reference list and not like a sorted answer.
+  .sort((a, b) => a.doi.slice(-3).localeCompare(b.doi.slice(-3)));
+const sample = [
+  '% A sample reference list. Replace it with your own.',
+  ...entries.map((e, i) => `@article{ref${i + 1},\n  title = {${e.title.replace(/[{}]/g, '')}},\n  doi = {${e.doi}}\n}`),
+  `% Cited again in the discussion: https://doi.org/${entries[0].doi}`,
+].join('\n\n');
+
+const cli = `git clone ${SITE.repo}\ncd seed42\nnode scripts/check-dois.mjs --remote --exit-code refs.bib`;
+---
+
+<Base
+  title="Check a bibliography"
+  description="Paste a reference list or drop a .bib or .ris file and see which DOIs are listed in Seed42. The check runs in your browser."
+>
+  <div class="wrap">
+    <PageHead>
+      <Fragment slot="title">Check a bibliography</Fragment>
+      Before you submit, review or report on a paper, see which of its references someone has flagged.
+    </PageHead>
+
+    <Checker sample={sample} />
+
+    <section class="cli" aria-labelledby="cli-h">
+      <h2 id="cli-h">In a pipeline</h2>
+      <p>
+        The same extraction runs from the command line (Node 22 or later), for CI or a local writing workflow. With{' '}
+        <code>--exit-code</code> it exits 2 when any DOI is listed. <code>--json</code> prints the result for scripts.
+      </p>
+      <pre><code>{cli}</code></pre>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .cli {
+    margin-top: var(--s-8);
+    padding-top: var(--s-5);
+    border-top: var(--rule-strong);
+    max-width: var(--measure);
+  }
+  .cli h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-3);
+  }
+  pre {
+    margin: 0;
+    padding: var(--s-3) var(--s-4);
+    background: var(--ink);
+    color: var(--sheet);
+    font-size: var(--t-sm);
+    overflow-x: auto;
+    border-radius: var(--radius);
+  }
+</style>

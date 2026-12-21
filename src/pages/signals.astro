@@ -2,14 +2,19 @@
 import Base from '../layouts/Base.astro';
 import SignalSpecimen from '../components/SignalSpecimen.astro';
 import PageHead from '../components/explain/PageHead.astro';
+import { getCollection } from 'astro:content';
 import { getPapers } from '../lib/papers';
-import { SIGNALS, newCaseUrl, type SignalId } from '../lib/taxonomy';
+import { queue } from '../lib/api-v2';
+import { SIGNALS, submitUrl, type SignalId } from '../lib/taxonomy';
 
-const papers = await getPapers();
-const tally = (id: SignalId) => {
-  const mine = papers.filter((p) => p.signals.includes(id));
-  return { cases: mine.filter((p) => p.case).length, flags: mine.filter((p) => !p.case).length };
-};
+// Each count matches the list its link opens: the paper index, the case ledger and the work queue.
+const [papers, cases, work] = await Promise.all([getPapers(), getCollection('cases'), queue()]);
+const tally = (id: SignalId) => ({
+  papers: papers.filter((p) => p.signals.includes(id)).length,
+  cases: cases.filter((c) => c.data.signals.includes(id)).length,
+  queue: work.filter((w) => w.signals.includes(id)).length,
+});
+const nf = (n: number) => n.toLocaleString('en-GB');
 
 /**
  * What the page adds to the one-line definitions in taxonomy.ts, in our words:
@@ -79,20 +84,65 @@ const groups: { id: string; h: string; p: string; ids: SignalId[] }[] = [
   { id: 'figures', h: 'Figures', p: 'The same data or picture shown twice.', ids: ['duplicated-data', 'image-reuse'] },
   { id: 'text', h: 'Text and reagents', p: 'Language that matches known paper mills, and reagents that do not match their targets.', ids: ['paper-mill-text', 'reagent-mismatch'] },
 ];
+const ordered = groups.flatMap((g) => g.ids);
+const counts = Object.fromEntries(ordered.map((id) => [id, tally(id)])) as Record<SignalId, ReturnType<typeof tally>>;
+const most = Math.max(1, ...ordered.map((id) => counts[id].papers));
 ---
 
 <Base title="Signals" description="The nine kinds of anomaly Seed42 tracks: what each looks like, how it is found, and the innocent explanations to rule out first.">
   <div class="wrap">
     <PageHead>
       <Fragment slot="title">Nine patterns we look for</Fragment>
-      A signal says <em>look here</em>, not <em>why</em>. Most patterns have a dull explanation, so each one lists it first.
+      A signal says <em>look here</em>, not <em>why</em>. Most patterns have a dull explanation, so look for that first.
     </PageHead>
 
-    <nav class="jump" aria-label="Groups of signals">
-      <ul>
-        {groups.map((g) => <li><a href={`#${g.id}`}>{g.h} <span class="mono">{g.ids.length}</span></a></li>)}
-      </ul>
-    </nav>
+    <section class="index" aria-labelledby="index-h">
+      <h2 id="index-h">What the registry holds</h2>
+      <p class="index-note">One paper can carry several signals, so the columns add up to more than the number of papers.</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Signal</th>
+            <th scope="col" class="num">Papers</th>
+            <th scope="col" class="barcol"><span class="visually-hidden">Share of the most common signal</span></th>
+            <th scope="col" class="num">Cases</th>
+            <th scope="col" class="num">To reproduce</th>
+          </tr>
+        </thead>
+        {
+          groups.map((g) => (
+            <tbody>
+              <tr class="group-row">
+                <th scope="rowgroup" colspan="5">{g.h}</th>
+              </tr>
+              {g.ids.map((id) => {
+                const n = counts[id];
+                return (
+                  <tr>
+                    <th scope="row"><a href={`#${id}`}>{SIGNALS[id].label}</a></th>
+                    <td class="num mono">{nf(n.papers)}</td>
+                    <td class="barcol" aria-hidden="true"><span class="share" style={`--w:${(n.papers / most) * 100}%`} /></td>
+                    <td class="num mono">{nf(n.cases)}</td>
+                    <td class="num mono">{nf(n.queue)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))
+        }
+      </table>
+    </section>
+
+    <div class="strip">
+      <nav aria-label="Groups of signals">
+        <ul>
+          {groups.map((g) => <li><a href={`#${g.id}`}>{g.h}</a></li>)}
+        </ul>
+      </nav>
+      <button type="button" class="all-mode" aria-pressed="false" data-all>
+        <span class="box" aria-hidden="true"></span>Show all as printed
+      </button>
+    </div>
 
     {
       groups.map((g) => (
@@ -105,16 +155,15 @@ const groups: { id: string; h: string; p: string; ids: SignalId[] }[] = [
           {g.ids.map((id) => {
             const s = SIGNALS[id];
             const t = guide[id];
-            const n = tally(id);
+            const n = counts[id];
             return (
               <article id={id} class="signal" aria-labelledby={`${id}-h`}>
                 <div class="spec-col">
-                  <SignalSpecimen id={id} size="lg" caption />
+                  <SignalSpecimen id={id} size="lg" caption inspect />
                 </div>
                 <div class="text-col">
                   <h3 id={`${id}-h`}>{s.label}</h3>
                   <p class="plain">{t.plain}</p>
-                  <p class="found"><strong>How it is found.</strong> {t.found}</p>
                   <div class="pencil">
                     <p class="pencil-h">Rule these out first</p>
                     <ul>
@@ -122,12 +171,30 @@ const groups: { id: string; h: string; p: string; ids: SignalId[] }[] = [
                       <li>{t.also}</li>
                     </ul>
                   </div>
-                  <p class="tally">
-                    In the registry:{' '}
-                    {n.cases > 0 ? <a href={`/cases?signal=${id}`}>{n.cases} {n.cases === 1 ? 'case' : 'cases'}</a> : <span>0 cases</span>}
-                    {' · '}
-                    {n.flags > 0 ? <a href={`/papers?signal=${id}`}>{n.flags.toLocaleString('en-GB')} flagged {n.flags === 1 ? 'paper' : 'papers'}</a> : <span>0 flagged papers</span>}
-                  </p>
+                  <p class="found"><strong>How it is found.</strong> {t.found}</p>
+                  <ul class="actions" aria-label={`In the registry: ${s.label}`}>
+                    <li>
+                      {n.papers > 0 ? (
+                        <a href={`/papers?signal=${id}`}><span class="mono">{nf(n.papers)}</span> {n.papers === 1 ? 'paper' : 'papers'}</a>
+                      ) : (
+                        <span><span class="mono">0</span> papers</span>
+                      )}
+                    </li>
+                    <li>
+                      {n.cases > 0 ? (
+                        <a href={`/cases?signal=${id}`}><span class="mono">{nf(n.cases)}</span> Seed42 {n.cases === 1 ? 'case' : 'cases'}</a>
+                      ) : (
+                        <span><span class="mono">0</span> Seed42 cases</span>
+                      )}
+                    </li>
+                    <li>
+                      {n.queue > 0 ? (
+                        <a href={`/queue?signal=${id}`}>Reproduce one: <span class="mono">{nf(n.queue)}</span> in the queue</a>
+                      ) : (
+                        <span>Nothing waiting in the queue</span>
+                      )}
+                    </li>
+                  </ul>
                 </div>
               </article>
             );
@@ -136,54 +203,143 @@ const groups: { id: string; h: string; p: string; ids: SignalId[] }[] = [
       ))
     }
 
-    <p class="closing">
-      Seen something that isn’t on this list? Describe what you saw and how anyone can check it. <a href={newCaseUrl}>Open a case</a> or read{' '}
-      <a href="/submit">how to submit</a>.
-    </p>
+    <div class="closing">
+      <p>Seen something that isn’t on this list? Describe what you saw and how anyone can check it.</p>
+      <p><a class="btn btn-primary" href={submitUrl({ kind: 'case' })}>Open a case</a></p>
+    </div>
   </div>
 </Base>
 
+<script>
+  const all = document.querySelector<HTMLButtonElement>('[data-all]');
+  all?.addEventListener('click', () => {
+    const printed = all.getAttribute('aria-pressed') !== 'true';
+    all.setAttribute('aria-pressed', String(printed));
+    document
+      .querySelectorAll('[data-specimen]')
+      .forEach((s) => s.dispatchEvent(new CustomEvent('specimen:mode', { detail: printed })));
+  });
+</script>
+
 <style>
-  .jump ul {
-    list-style: none;
-    margin: 0 0 var(--s-6);
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-2);
+  .index h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-2);
   }
-  .jump a {
-    display: inline-flex;
-    gap: var(--s-2);
-    align-items: baseline;
-    padding: var(--s-2) var(--s-3);
+  .index-note {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
     background: var(--sheet);
     border: var(--rule-strong);
-    color: var(--ink);
-    text-decoration: none;
     font-size: var(--t-sm);
+  }
+  th,
+  td {
+    padding: var(--s-2) var(--s-3);
+    border: var(--rule);
+    text-align: left;
+  }
+  thead th {
+    background: var(--gutter);
+    font-stretch: 82%;
+  }
+  .num {
+    text-align: right;
+    width: 6rem;
+  }
+  .barcol {
+    width: 34%;
+  }
+  .share {
+    display: block;
+    height: 0.6rem;
+    width: var(--w);
+    min-width: 2px;
+    background: var(--ink);
+  }
+  .group-row th {
+    font-weight: 700;
+    font-stretch: 88%;
+    color: var(--ink-2);
+    background: var(--paper);
+  }
+  tbody th[scope='row'] {
     font-weight: 560;
   }
-  .jump a:hover {
-    border-color: var(--ink);
+  tbody th[scope='row'] a {
+    display: block;
+    padding-block: var(--s-1);
   }
-  .jump .mono {
-    color: var(--ink-2);
-    font-size: var(--t-xs);
+
+  .strip {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-2) var(--s-4);
+    margin-top: var(--s-7);
+    padding-block: var(--s-2);
+    background: var(--paper);
+    border-bottom: var(--rule-strong);
+  }
+  .strip ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--s-5);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .strip a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-size: var(--t-sm);
+    font-weight: 650;
+  }
+  .all-mode {
+    display: none;
+    align-items: center;
+    gap: var(--s-2);
+    min-height: 2.75rem;
+    padding: 0 var(--s-3);
+    font: inherit;
+    font-size: var(--t-sm);
+    font-weight: 650;
+    color: var(--ink);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    cursor: pointer;
+  }
+  :global(.js) .all-mode {
+    display: inline-flex;
+  }
+  .box {
+    width: 0.85rem;
+    height: 0.85rem;
+    border: 1.5px solid var(--ink);
+  }
+  .all-mode[aria-pressed='true'] .box {
+    background: var(--ink);
+    box-shadow: inset 0 0 0 2px var(--sheet);
   }
 
   .group {
-    margin-top: var(--s-8);
-    padding-top: var(--s-6);
-    border-top: var(--rule-strong);
-    scroll-margin-top: var(--s-4);
+    margin-top: var(--s-7);
+    scroll-margin-top: 7rem;
   }
   .group-head {
-    margin-bottom: var(--s-6);
+    margin-bottom: var(--s-5);
     max-width: 46rem;
   }
   .group-head h2 {
-    font-size: var(--t-xl);
     margin-bottom: var(--s-2);
   }
   .group-head p {
@@ -193,19 +349,18 @@ const groups: { id: string; h: string; p: string; ids: SignalId[] }[] = [
 
   .signal {
     display: grid;
-    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    align-items: start;
     gap: var(--s-7);
     padding-block: var(--s-6);
-    border-top: var(--rule);
-    scroll-margin-top: var(--s-4);
+    border-top: var(--rule-strong);
+    scroll-margin-top: 7rem;
   }
-  .group-head + .signal {
-    border-top: 0;
-    padding-top: 0;
-  }
-  .signal:target .spec-col {
-    outline: var(--select);
-    outline-offset: 6px;
+  .signal:target h3 {
+    text-decoration: underline;
+    text-decoration-color: var(--ballpoint);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.25em;
   }
   .text-col {
     max-width: var(--measure);
@@ -215,12 +370,12 @@ const groups: { id: string; h: string; p: string; ids: SignalId[] }[] = [
     margin-bottom: var(--s-3);
   }
   .plain {
-    margin-bottom: var(--s-3);
+    margin-bottom: var(--s-4);
   }
   .found {
+    margin: var(--s-4) 0;
     font-size: var(--t-sm);
     color: var(--ink-2);
-    margin-bottom: var(--s-4);
   }
   .found strong {
     color: var(--ink);
@@ -243,14 +398,33 @@ const groups: { id: string; h: string; p: string; ids: SignalId[] }[] = [
   .pencil li + li {
     margin-top: var(--s-1);
   }
-  .tally {
-    margin: var(--s-3) 0 0;
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 1px 0 0 1px;
+    list-style: none;
     font-size: var(--t-sm);
+  }
+  .actions li {
+    display: grid;
+    margin: -1px 0 0 -1px;
+    border: var(--rule-strong);
+    background: var(--sheet);
+  }
+  .actions li > * {
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+    min-height: 2.75rem;
+    padding: 0 var(--s-3);
+  }
+  .actions li > span {
     color: var(--ink-2);
   }
 
   .closing {
-    margin-top: var(--s-8);
+    margin-top: var(--s-7);
     padding-top: var(--s-5);
     border-top: var(--rule-strong);
     max-width: var(--measure);
@@ -258,8 +432,38 @@ const groups: { id: string; h: string; p: string; ids: SignalId[] }[] = [
 
   @media (max-width: 52rem) {
     .signal {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--s-4);
+    }
+    .text-col {
+      grid-row: 1;
+    }
+  }
+  @media (max-width: 40rem) {
+    .barcol {
+      display: none;
+    }
+    th,
+    td {
+      padding-inline: var(--s-2);
+    }
+    .num {
+      width: auto;
+      font-size: var(--t-xs);
+    }
+    thead th {
+      font-size: var(--t-xs);
+    }
+    /* Two rows would cover too much of a phone screen */
+    .strip {
+      position: static;
+    }
+    .group,
+    .signal {
+      scroll-margin-top: var(--s-4);
+    }
+    .strip ul {
+      gap: 0 var(--s-4);
     }
   }
 </style>

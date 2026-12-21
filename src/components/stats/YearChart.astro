@@ -1,0 +1,499 @@
+---
+/**
+ * Listed papers by publication year. Every year between the first and the last gets a column, including years with
+ * no papers, so the axis is a true timeline.
+ *
+ * Retractions are few, so on the paper scale they would be under a pixel tall. Each is drawn instead as one red
+ * square at the foot of its year, below the baseline, where it can be counted.
+ *
+ * Without JavaScript each column links to its decade on /papers and the table below holds every number. With it,
+ * hovering, focusing or arrowing along the columns fills the formula bar; on touch, the first tap reads a year and
+ * the link in the bar opens it.
+ */
+import BarKey from './BarKey.astro';
+import { fmtInt, plural, yearFacts } from './format';
+import { decadeOf } from '../papers/engine';
+import type { YearStat } from '../../lib/stats';
+
+interface Props {
+  years: YearStat[];
+  undated: number;
+}
+const { years, undated } = Astro.props;
+
+const byYear = new Map(years.map((y) => [y.year, y]));
+const first = years[0]?.year ?? 0;
+const last = years[years.length - 1]?.year ?? -1;
+const all: YearStat[] = Array.from(
+  { length: last - first + 1 },
+  (_, i) => byYear.get(first + i) ?? { year: first + i, total: 0, cases: 0, flags_only: 0, retracted: 0, changes_outcome: 0 },
+);
+const peak = all.reduce((a, b) => (b.total > a.total ? b : a), all[0]);
+
+/** A round axis step that gives about four gridlines at any registry size. */
+const rough = (peak?.total ?? 1) / 4;
+const mag = 10 ** Math.floor(Math.log10(Math.max(1, rough)));
+const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= rough) ?? mag;
+const top = Math.max(1, Math.ceil(((peak?.total ?? 1) * 1.04) / step) * step);
+const ticks = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step);
+const pct = (n: number) => `${(n / top) * 100}%`;
+
+const decadeLabel = (d: string) => (d === 'pre-2000' ? 'Before 2000' : `${d}s`);
+const decades: { id: string; span: number; total: number }[] = [];
+for (const y of all) {
+  const id = decadeOf(y.year);
+  const cur = decades[decades.length - 1];
+  if (cur?.id === id) {
+    cur.span++;
+    cur.total += y.total;
+  } else decades.push({ id, span: 1, total: y.total });
+}
+/** More red squares than this in one year are cut short and the count is printed under them. */
+const MAX_MARKS = 5;
+const cols = `repeat(${all.length}, minmax(0, 1fr))`;
+---
+
+{
+  peak && (
+    <figure class="yc" data-years aria-labelledby="years-h">
+      <div class="fx">
+        <span class="fx-ref mono" data-ref>{peak.year}</span>
+        <span class="fx-f mono" aria-hidden="true">fx</span>
+        <p class="fx-out" data-out>
+          {yearFacts(peak).map((f) => <span>{f}</span>)}
+        </p>
+        <a class="fx-go" data-go href={`/papers?decade=${decadeOf(peak.year)}`}>Open the {decadeLabel(decadeOf(peak.year))}</a>
+      </div>
+
+      <div class="plot-wrap">
+        <div class="plot">
+          <div class="grid" aria-hidden="true">
+            {ticks.map((t) => (
+              <span style={`bottom:${pct(t)}`}>
+                <b>{fmtInt(t)}</b>
+              </span>
+            ))}
+          </div>
+          <ol class="cols" style={`grid-template-columns:${cols}`}>
+            {all.map((y) => (
+              <li>
+                <a
+                  href={`/papers?decade=${decadeOf(y.year)}`}
+                  class:list={['col', { 'is-on': y === peak }]}
+                  data-year={y.year}
+                  data-facts={JSON.stringify(yearFacts(y))}
+                  data-decade={decadeOf(y.year)}
+                  aria-label={`${y.year}: ${yearFacts(y).join(', ')}. Open the ${decadeLabel(decadeOf(y.year))}.`}
+                >
+                  <span class="stack">
+                    {y === peak && <em class="cap">{fmtInt(y.total)}</em>}
+                    {y.flags_only > 0 && <i class="b-flags" style={`height:${pct(y.flags_only)}`} />}
+                    {y.cases > 0 && <i class="b-cases" style={`height:${pct(y.cases)}`} />}
+                  </span>
+                  <span class="foot">
+                    {Array.from({ length: Math.min(y.retracted, MAX_MARKS) }, () => <i class="ret" />)}
+                    {y.retracted > MAX_MARKS && <b class="ret-n">{fmtInt(y.retracted)}</b>}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <ul class="decades" style={`grid-template-columns:${cols}`}>
+          {decades.map((d) => (
+            <li style={`grid-column:span ${d.span}`}>
+              <a href={`/papers?decade=${d.id}`} title={plural(d.total, 'paper')}>
+                {decadeLabel(d.id)}
+                <span class="mono">{fmtInt(d.total)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <figcaption>
+        <BarKey retracted />
+        {undated > 0 && <p>{plural(undated, 'paper')} without a recorded year {undated === 1 ? 'is' : 'are'} not drawn.</p>}
+      </figcaption>
+
+      <details>
+        <summary>Show the numbers as a table</summary>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Year</th>
+              <th scope="col">Papers</th>
+              <th scope="col">Cases</th>
+              <th scope="col">Retracted</th>
+              <th scope="col">Outcome-changing</th>
+            </tr>
+          </thead>
+          <tbody class="mono">
+            {[...years].reverse().map((y) => (
+              <tr>
+                <th scope="row">{y.year}</th>
+                <td>{fmtInt(y.total)}</td>
+                <td>{fmtInt(y.cases)}</td>
+                <td>{fmtInt(y.retracted)}</td>
+                <td>{fmtInt(y.changes_outcome)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </figure>
+  )
+}
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-years]').forEach((root) => {
+    const cols = [...root.querySelectorAll<HTMLAnchorElement>('[data-year]')];
+    const ref = root.querySelector<HTMLElement>('[data-ref]')!;
+    const out = root.querySelector<HTMLElement>('[data-out]')!;
+    const go = root.querySelector<HTMLAnchorElement>('[data-go]')!;
+    let on = cols.find((c) => c.classList.contains('is-on')) ?? cols[0];
+
+    const select = (col: HTMLAnchorElement) => {
+      on = col;
+      for (const c of cols) {
+        c.classList.toggle('is-on', c === col);
+        c.tabIndex = c === col ? 0 : -1;
+      }
+      const facts: string[] = JSON.parse(col.dataset.facts ?? '[]');
+      ref.textContent = col.dataset.year ?? '';
+      out.replaceChildren(
+        ...facts.map((f) => {
+          const s = document.createElement('span');
+          s.textContent = f;
+          return s;
+        }),
+      );
+      const d = col.dataset.decade ?? '';
+      go.href = col.href;
+      go.textContent = d === 'pre-2000' ? 'Open before 2000' : `Open the ${d}s`;
+    };
+
+    // One tab stop for the chart; arrows move along the years.
+    select(on);
+    let touch = false;
+    cols.forEach((col, i) => {
+      col.addEventListener('pointerdown', (e) => {
+        touch = e.pointerType === 'touch';
+      });
+      col.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'touch') select(col);
+      });
+      col.addEventListener('focus', () => {
+        if (!touch) select(col);
+      });
+      col.addEventListener('click', (e) => {
+        if (touch) {
+          e.preventDefault();
+          select(col);
+          touch = false;
+        }
+      });
+      col.addEventListener('keydown', (e) => {
+        const to =
+          e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? cols.length - 1 : -1;
+        if (!cols[to]) return;
+        e.preventDefault();
+        touch = false;
+        cols[to].focus();
+      });
+    });
+  });
+</script>
+
+<style>
+  .yc {
+    margin: 0;
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  /* The formula bar */
+  .fx {
+    display: grid;
+    grid-template-columns: 5rem auto minmax(0, 1fr) auto;
+    align-items: stretch;
+    min-height: 2.75rem;
+    border-bottom: var(--rule-strong);
+    font-size: var(--t-sm);
+  }
+  .fx > * {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: var(--s-2) var(--s-4);
+  }
+  .fx-ref {
+    font-size: var(--t-base);
+    font-weight: 500;
+    border-right: var(--rule);
+  }
+  .fx-f {
+    font-style: italic;
+    color: var(--ink-3);
+    border-right: var(--rule);
+  }
+  .fx-out {
+    flex-wrap: wrap;
+    gap: 0 var(--s-5);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+  .fx-go {
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .plot-wrap {
+    padding: var(--s-6) var(--s-5) 0 3.75rem;
+  }
+  .plot {
+    --foot: 2.4rem;
+    position: relative;
+    height: 21rem;
+  }
+  .grid {
+    position: absolute;
+    inset: 0 0 var(--foot);
+  }
+  .grid span {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: var(--rule);
+  }
+  .grid span:first-child {
+    z-index: 1;
+    border-top: 1px solid var(--ink);
+  }
+  .grid b {
+    position: absolute;
+    right: 100%;
+    top: -0.6em;
+    padding-right: var(--s-2);
+    font-family: var(--font-mono);
+    font-size: var(--t-xs);
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--ink-2);
+  }
+  .cols {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cols li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  /* The peak's label is wider than a phone column: it may overhang, never stretch the bar */
+  .col {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) var(--foot);
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .stack {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+  }
+  .stack i {
+    display: block;
+    flex: none;
+    width: 68%;
+    max-width: 1.5rem;
+    min-height: 2px;
+  }
+  .b-flags {
+    background: var(--slate);
+  }
+  .b-cases {
+    background: var(--ink);
+  }
+  .cap {
+    font-family: var(--font-mono);
+    font-size: var(--t-xs);
+    font-style: normal;
+    line-height: 1.5;
+  }
+  .foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding-top: 4px;
+  }
+  .ret {
+    width: 0.4rem;
+    height: 0.4rem;
+    flex: none;
+    background: var(--redpen);
+  }
+  .ret-n {
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--redpen);
+  }
+  /* The selected year is a selected column of cells */
+  :global(.js) .col.is-on {
+    background: var(--ballpoint-wash);
+    box-shadow: inset 0 -2px 0 var(--ballpoint);
+  }
+  .col:focus-visible {
+    outline-offset: 0;
+    z-index: 2;
+  }
+
+  .decades {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--t-sm);
+  }
+  .decades li {
+    min-width: 0;
+    border-top: var(--rule-strong);
+    border-left: var(--rule-strong);
+  }
+  .decades a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--s-2);
+    min-height: 2.75rem;
+    padding: var(--s-1) var(--s-2);
+    font-weight: 600;
+    font-stretch: 85%;
+    line-height: 1.2;
+    color: var(--ink);
+    text-decoration-color: var(--grid-2);
+  }
+  .decades a:hover {
+    color: var(--ballpoint);
+    background: var(--ballpoint-wash);
+  }
+  .decades .mono {
+    font-size: var(--t-xs);
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s-2) var(--s-5);
+    margin-top: var(--s-4);
+    padding: var(--s-3) var(--s-5);
+    background: var(--gutter);
+    border-top: var(--rule-strong);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  figcaption > :global(*) {
+    margin: 0;
+  }
+  summary {
+    min-height: 2.75rem;
+    padding: var(--s-3) var(--s-5);
+    font-size: var(--t-sm);
+    font-weight: 650;
+    color: var(--ballpoint);
+    cursor: pointer;
+  }
+  summary:focus-visible {
+    outline-offset: -2px;
+  }
+  details {
+    border-top: var(--rule-strong);
+  }
+  details table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--t-sm);
+  }
+  details th,
+  details td {
+    padding: 0.4em var(--s-3);
+    border-top: var(--rule);
+    text-align: right;
+    font-weight: 400;
+  }
+  details thead th {
+    font-weight: 650;
+    font-stretch: 82%;
+    color: var(--ink-2);
+    background: var(--gutter);
+    vertical-align: bottom;
+  }
+
+  @media (max-width: 48rem) {
+    .fx {
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+    }
+    .fx > .fx-f {
+      display: none;
+    }
+    .fx-go {
+      justify-self: end;
+    }
+    .fx > .fx-ref {
+      padding-inline: var(--s-3);
+    }
+    .fx-go {
+      min-height: 2.75rem;
+    }
+    /* A fixed two-line readout, so the chart below never jumps while a finger moves along it */
+    .fx > .fx-out {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding-inline: var(--s-3);
+      border-top: var(--rule);
+      font-size: var(--t-xs);
+    }
+    .plot-wrap {
+      padding: var(--s-5) var(--s-3) 0 2.5rem;
+    }
+    .plot {
+      height: 16rem;
+    }
+    .decades a {
+      padding-inline: var(--s-1);
+      font-size: var(--t-xs);
+      font-stretch: 78%;
+    }
+    figcaption,
+    summary {
+      padding-inline: var(--s-4);
+    }
+    details th,
+    details td {
+      padding-inline: var(--s-2);
+    }
+  }
+  @media (forced-colors: active) {
+    .stack i,
+    .ret {
+      forced-color-adjust: none;
+    }
+    .col.is-on {
+      outline: 2px solid Highlight;
+    }
+  }
+</style>

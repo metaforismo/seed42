@@ -1,0 +1,243 @@
+---
+/**
+ * The hero's desk: a photocopied spreadsheet with the registry's live counts in its last rows, and, on wide
+ * screens, a paper slip clipped over it that shows what a check returns for the featured paper.
+ * On narrow screens only the count rows remain, as four large links.
+ */
+import Status from '../Status.astro';
+import SignalTag from '../SignalTag.astro';
+import { fmtInt } from '../stats/format';
+import type { Paper } from '../../lib/papers';
+
+interface Props {
+  sample?: Paper;
+  rows: { label: string; value: number; href: string }[];
+}
+const { sample, rows } = Astro.props;
+/** Rows the slip covers. The count rows are numbered after them, as they would be on a real sheet. */
+const COVERED = 11;
+---
+
+<aside class="hs" aria-label="The registry at a glance">
+  {
+    sample?.case && (
+      <div class="hs-top">
+        <p class="hs-row hs-asked">
+          <span class="hs-n" aria-hidden="true">1</span>
+          <span class="visually-hidden">Example: you paste </span>
+          <code>{sample.doi}</code>
+        </p>
+        <div class="hs-covered">
+          <ol class="hs-nums" aria-hidden="true">
+            {Array.from({ length: COVERED }, (_, i) => <li>{i + 2}</li>)}
+          </ol>
+          <div class="slip">
+            <svg class="clip" viewBox="0 0 22 58" aria-hidden="true">
+              <path d="M6 17 V44 a5 5 0 0 0 10 0 V11 a7 7 0 0 0 -14 0 V45 a9 9 0 0 0 18 0 V18" />
+            </svg>
+            <p class="slip-marks">
+              <Status id={sample.status} size="sm" />
+              {sample.signals.slice(0, 2).map((id) => <SignalTag id={id} link={false} short />)}
+            </p>
+            <p class="slip-title">{sample.title}</p>
+            <p class="slip-meta">
+              {[sample.journal, sample.year].filter(Boolean).join(', ')}
+            </p>
+            <p class="slip-find">{sample.case.headline}</p>
+            <a class="arrow-link" href={sample.path}>Open the record</a>
+          </div>
+        </div>
+      </div>
+    )
+  }
+  <ul class="hs-counts">
+    {
+      rows.map((r, i) => (
+        <li>
+          <a class="hs-row" href={r.href}>
+            <span class="hs-n" aria-hidden="true">{COVERED + 2 + i}</span>
+            <span class="hs-label">{r.label}</span>
+            <span class="hs-v mono">{fmtInt(r.value)}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</aside>
+
+<style>
+  .hs {
+    --row: 2rem;
+    --gut: 2.1rem;
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  .hs p {
+    margin: 0;
+  }
+  .hs-row {
+    display: grid;
+    grid-template-columns: var(--gut) minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: var(--row);
+    font-size: var(--t-sm);
+  }
+  .hs-n,
+  .hs-nums li {
+    display: grid;
+    place-items: center;
+    font-size: var(--t-xs);
+    font-stretch: 80%;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-3);
+  }
+  .hs-n {
+    align-self: stretch;
+    background: var(--gutter);
+    border-right: var(--rule-strong);
+  }
+  .hs-asked {
+    border-bottom: var(--rule);
+  }
+  .hs-asked code {
+    padding-inline: var(--s-3);
+    font-size: var(--t-sm);
+  }
+
+  /* Gridlines continue behind the slip */
+  .hs-covered {
+    position: relative;
+    display: grid;
+    align-items: center;
+    min-height: calc(var(--row) * 11);
+    padding: var(--s-2) var(--s-3) var(--s-2) calc(var(--gut) + var(--s-2));
+    background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--row) - 1px), var(--grid) calc(var(--row) - 1px) var(--row));
+  }
+  .hs-nums {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--gut);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow: hidden;
+    background: var(--gutter);
+    border-right: var(--rule-strong);
+  }
+  .hs-nums li {
+    height: var(--row);
+    border-bottom: var(--rule);
+  }
+  .slip {
+    position: relative;
+    margin-right: -1.75rem;
+    padding: var(--s-5) var(--s-5) var(--s-2);
+    background: var(--sheet);
+    border: var(--rule);
+    box-shadow: var(--shadow-slip);
+    transform: rotate(0.8deg);
+  }
+  .clip {
+    position: absolute;
+    top: -1.1rem;
+    right: 1.4rem;
+    width: 1.15rem;
+    transform: rotate(5deg);
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 1.7;
+    stroke-linecap: round;
+  }
+  .hs .slip-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    margin-bottom: var(--s-3);
+    padding-right: 2.5rem;
+  }
+  .slip-title {
+    font-family: var(--font-serif);
+    font-size: 1.1875rem;
+    line-height: 1.22;
+  }
+  .hs .slip-meta {
+    margin-top: var(--s-1);
+    font-size: var(--t-xs);
+    color: var(--ink-3);
+  }
+  .hs .slip-find {
+    margin-top: var(--s-3);
+    padding-top: var(--s-3);
+    border-top: var(--rule);
+    font-size: var(--t-sm);
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .slip .arrow-link {
+    font-size: var(--t-sm);
+  }
+
+  .hs-counts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .hs-counts li + li {
+    border-top: var(--rule);
+  }
+  .hs-counts a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .hs-label {
+    padding-left: var(--s-3);
+    font-weight: 560;
+  }
+  .hs-v {
+    padding-inline: var(--s-3);
+    font-size: var(--t-base);
+    font-weight: 500;
+  }
+  .hs-counts a:hover {
+    background: var(--ballpoint-wash);
+    color: var(--ballpoint);
+  }
+  .hs-counts a:hover .hs-label {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .hs-counts a:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (min-width: 1100px) {
+    .hs-top {
+      border-bottom: var(--rule-strong);
+    }
+    .hs {
+      margin-right: 1.25rem;
+    }
+  }
+  @media (max-width: 1099.98px) {
+    .hs-top,
+    .hs-n {
+      display: none;
+    }
+    .hs-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      min-height: 2.75rem;
+    }
+    .hs-counts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+      gap: 1px;
+      background: var(--grid);
+    }
+    .hs-counts li {
+      background: var(--sheet);
+    }
+    .hs-counts li + li {
+      border-top: 0;
+    }
+  }
+</style>

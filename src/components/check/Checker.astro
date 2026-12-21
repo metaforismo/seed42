@@ -1,0 +1,88 @@
+---
+/**
+ * The bibliography checker: paste or drop a reference list, get every DOI looked up. The behaviour is in
+ * client.ts and the lookup and exports in engine.ts. The list is never uploaded and never put in the URL.
+ */
+import '../marks.css';
+import './checker.css';
+import { SIGNALS, STATUSES, SITE } from '../../lib/taxonomy';
+
+interface Props {
+  /** A small BibTeX list built at build time, mixing listed and unlisted DOIs. */
+  sample: string;
+}
+const { sample } = Astro.props;
+const json = {
+  sample,
+  site: SITE.url,
+  statuses: STATUSES,
+  signals: Object.fromEntries(Object.entries(SIGNALS).map(([k, v]) => [k, v.label])),
+};
+---
+
+<div class="bib" data-bib>
+  <form class="bib-form" data-form novalidate>
+    <div class="bib-panel" data-drop>
+      <div class="bib-toolbar">
+        <label for="bib-input">Your reference list</label>
+        <div class="bib-tool-buttons">
+          <button type="button" class="bib-tool" data-pick>Choose a file</button>
+          <button type="button" class="bib-tool" data-sample>Try a sample bibliography</button>
+          <button type="button" class="bib-tool" data-clear>Clear</button>
+        </div>
+        <input type="file" data-file hidden multiple accept=".bib,.ris,.txt,.md,.markdown,.csv,.tsv,.json,.nbib,.enw,text/*" />
+      </div>
+      <textarea
+        id="bib-input"
+        data-input
+        rows="12"
+        spellcheck="false"
+        autocapitalize="off"
+        autocomplete="off"
+        aria-describedby="bib-hint bib-privacy"
+        placeholder={'Paste BibTeX, RIS, Markdown, DOIs or article links.\n\n@article{key,\n  doi = {10.1038/s41586-020-2649-2}\n}\n\nhttps://doi.org/10.1038/s41592-019-0686-2'}></textarea>
+      <div class="bib-statusbar">
+        <span class="mono" data-detected>Nothing pasted yet</span>
+        <span id="bib-hint">Or drop a .bib, .ris, .txt, .md, .csv or .json file here. Ctrl or ⌘ + Enter checks.</span>
+      </div>
+      <div class="bib-dropmsg" aria-hidden="true">Drop to read it in this page</div>
+    </div>
+
+    <div class="bib-go">
+      <button class="btn btn-primary btn-lg" type="submit">Check references</button>
+      <p class="pencil-box bib-privacy" id="bib-privacy">
+        Checked locally in your browser using hashed lookup shards. Your manuscript or reference list never leaves your
+        device.
+      </p>
+    </div>
+  </form>
+
+  <p class="bib-message" data-message role="alert" hidden></p>
+  <div class="bib-progress" data-progress hidden>
+    <progress data-bar max="1" value="0" aria-label="Lookup progress"></progress>
+    <p class="mono" data-progress-text></p>
+  </div>
+  <p class="visually-hidden" role="status" data-status></p>
+  <section class="bib-results" data-results aria-label="Results" hidden></section>
+
+  <script type="application/json" data-json set:html={JSON.stringify(json).replace(/</g, '\\u003c')} />
+</div>
+
+<noscript>
+  <style>
+    .bib {
+      display: none;
+    }
+  </style>
+  <div class="pencil-box">
+    <p>
+      The check runs in your browser, so it needs JavaScript. Without it, search <a href="/papers">the papers</a> one at
+      a time, or read how to look up DOIs yourself in <a href="/api/v2/index.json">/api/v2/index.json</a>.
+    </p>
+  </div>
+</noscript>
+
+<script>
+  import { init } from './client';
+  document.querySelectorAll<HTMLElement>('[data-bib]').forEach(init);
+</script>

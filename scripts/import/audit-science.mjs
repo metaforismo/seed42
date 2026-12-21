@@ -22,7 +22,7 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mapFlag, writeFlags, readFlags, mergeFlags, sleep, conformHeadline, fillTitles } from './lib.mjs';
+import { mapFlag, writeFlags, readFlags, mergeFlags, sleep, conformHeadline, fillTitles, fetchWithRetry } from './lib.mjs';
 
 const OUT = fileURLToPath(new URL('../../src/data/flags/audit-science.json', import.meta.url));
 const API = 'https://audit.science/rpc/findings.list';
@@ -51,18 +51,14 @@ const IMPACT = {
 
 async function fetchPage(page) {
   const url = `${API}?page=${page}&page_size=${PAGE_SIZE}&sort=newest`;
-  for (let attempt = 1; attempt <= 4; attempt++) {
-    const res = await fetch(url, { headers: { 'User-Agent': 'seed42-registry-importer (+https://github.com/metaforismo/seed42)', Accept: 'application/json' } });
-    if (res.ok) return res.json();
-    if (res.status === 429 || res.status >= 500) {
-      const wait = Number(res.headers.get('retry-after')) * 1000 || attempt * 5000;
-      console.warn(`page ${page}: HTTP ${res.status}, retrying in ${wait / 1000}s`);
-      await sleep(wait);
-      continue;
-    }
-    throw new Error(`page ${page}: HTTP ${res.status}`);
-  }
-  throw new Error(`page ${page}: gave up after 4 attempts`);
+  const res = await fetchWithRetry(url, {
+    headers: { 'User-Agent': 'seed42-registry-importer (+https://github.com/metaforismo/seed42)', Accept: 'application/json' },
+    timeoutMs: 20_000,
+    attempts: 4,
+    label: `page ${page}`,
+  });
+  if (!res.ok) throw new Error(`page ${page}: HTTP ${res.status}`);
+  return res.json();
 }
 
 function toFlag(it, today) {

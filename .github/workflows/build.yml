@@ -19,10 +19,5 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # Types and the content schema (history order, status consistency, quote sources).
-      - run: npx astro check
-      - run: npx astro build
-      # Rules that span entries: unique DOIs and ids, lead links, banned words, https, future dates.
-      - run: node scripts/validate.mjs
-      # The examples in the agent guide must validate against the published schema.
-      - run: node scripts/test-guide-examples.mjs
+      # Types, content schema, static build, cross-entry validation, guide examples, submission & DOI extractor tests.
+      - run: npm run verify

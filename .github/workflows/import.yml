@@ -47,7 +47,7 @@ jobs:
           git diff --stat -- src/data/flags src/data/notices | tail -5
       - name: Build and validate
         if: steps.diff.outputs.changed == 'true'
-        run: npx astro check && npx astro build && node scripts/validate.mjs
+        run: npm run verify
       - name: Propose the import
         if: steps.diff.outputs.changed == 'true'
         env:

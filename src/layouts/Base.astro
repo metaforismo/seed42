@@ -22,32 +22,62 @@ const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name}: ${SITE.tagl
 const path = Astro.url.pathname;
 const here = path.length > 1 ? path.replace(/\/+$/, '') : path;
 const isHere = (href: string) => here === href || here.startsWith(`${href}/`);
+/** "page" for the page itself, "true" for a page inside that section (a case page sits under Papers). */
+const current = (href: string, also: string[] = []) =>
+  here === href ? 'page' : isHere(href) || also.some(isHere) ? 'true' : undefined;
 
 /** Primary navigation. "Submit a finding" is the call to action and is rendered as a button after these. */
 const nav = [
-  { href: '/papers', label: 'Papers' },
-  { href: '/cases', label: 'Cases' },
+  { href: '/papers', label: 'Papers', also: ['/cases'] },
+  { href: '/check', label: 'Check a list' },
+  { href: '/queue', label: 'Queue' },
   { href: '/signals', label: 'Signals' },
+  { href: '/stats', label: 'Stats' },
   { href: '/principles', label: 'How it works' },
-  { href: '/agents', label: 'Agents' },
 ];
 const site = Astro.site ?? SITE.url;
 const canonical = new URL(path, site);
 const og = new URL(image, site);
 
-const registry = [
-  { href: '/papers', label: 'All papers' },
-  { href: '/cases', label: 'Seed42 cases' },
-  { href: '/queue', label: 'Work queue' },
-  { href: '/signals', label: 'The nine signals' },
-  { href: '/sweeps', label: 'Sweeps and sources' },
-  { href: '/faq', label: 'Questions and answers' },
-];
-const data = [
-  { href: '/agents', label: 'Guide for agents', mono: false },
-  { href: '/api/v2/index.json', label: 'Data: /api/v2/index.json', mono: true },
-  { href: '/llms.txt', label: '/llms.txt', mono: true },
-  { href: '/feed.xml', label: 'Feed: /feed.xml', mono: true },
+const columns = [
+  {
+    h: 'Registry',
+    links: [
+      { href: '/papers', label: 'All papers' },
+      { href: '/cases', label: 'Cases' },
+      { href: '/signals', label: 'Signals' },
+      { href: '/stats', label: 'By the numbers' },
+      { href: '/sweeps', label: 'Sweeps and sources' },
+    ],
+  },
+  {
+    h: 'Take part',
+    links: [
+      { href: '/check', label: 'Check a bibliography' },
+      { href: '/queue', label: 'Work queue' },
+      { href: '/submit', label: 'Submit a finding' },
+      { href: newCaseUrl, label: 'Submit a case on GitHub' },
+      { href: '/principles', label: 'How it works' },
+      { href: '/faq', label: 'FAQ' },
+    ],
+  },
+  {
+    h: 'Data and agents',
+    links: [
+      { href: '/agents', label: 'Agents' },
+      { href: '/api/v2/index.json', label: '/api/v2/index.json', mono: true },
+      { href: '/api/v2/feed.json', label: '/api/v2/feed.json', mono: true },
+      { href: '/feed.xml', label: '/feed.xml', mono: true },
+      { href: '/llms.txt', label: '/llms.txt', mono: true },
+    ],
+  },
+  {
+    h: 'Project',
+    links: [
+      { href: SITE.repo, label: 'GitHub' },
+      { href: '/brand', label: 'Design system' },
+    ],
+  },
 ];
 const sources = Object.values(FLAG_SOURCES);
 ---
@@ -62,6 +92,7 @@ const sources = Object.values(FLAG_SOURCES);
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate" type="application/json" title="Seed42 paper index" href="/api/v2/index.json" />
+    <link rel="alternate" type="application/feed+json" title="Seed42 JSON feed" href="/api/v2/feed.json" />
     <link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />
     <link rel="alternate" type="application/rss+xml" title="Seed42 registry updates" href="/feed.xml" />
     <meta name="theme-color" content="#f2f4f3" />
@@ -101,14 +132,14 @@ const sources = Object.values(FLAG_SOURCES);
             {
               nav.map((n) => (
                 <li>
-                  <a href={n.href} aria-current={isHere(n.href) ? 'page' : undefined}>
+                  <a href={n.href} aria-current={current(n.href, n.also)}>
                     {n.label}
                   </a>
                 </li>
               ))
             }
             <li class="nav-cta-item">
-              <a href="/submit" class="btn btn-primary nav-cta" aria-current={isHere('/submit') ? 'page' : undefined}>
+              <a href="/submit" class="btn btn-primary nav-cta" aria-current={current('/submit')}>
                 Submit a finding
               </a>
             </li>
@@ -131,27 +162,22 @@ const sources = Object.values(FLAG_SOURCES);
             full.
           </p>
         </div>
-        <nav class="foot-col" aria-label="Registry">
-          <h2>Registry</h2>
-          <ul>
-            {registry.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
-            <li><a href="/submit">Submit a finding</a></li>
-          </ul>
-        </nav>
-        <nav class="foot-col" aria-label="Data and agents">
-          <h2>Data and agents</h2>
-          <ul>
-            {data.map((l) => <li><a href={l.href} class:list={{ mono: l.mono }}>{l.label}</a></li>)}
-          </ul>
-        </nav>
-        <nav class="foot-col" aria-label="Project">
-          <h2>Project</h2>
-          <ul>
-            <li><a href={SITE.repo}>GitHub</a></li>
-            <li><a href={newCaseUrl}>Submit a case on GitHub</a></li>
-            <li><a href="/brand">Design system</a></li>
-          </ul>
-        </nav>
+        {
+          columns.map((c) => (
+            <nav class="foot-col" aria-label={c.h}>
+              <h2>{c.h}</h2>
+              <ul>
+                {c.links.map((l) => (
+                  <li>
+                    <a href={l.href} class:list={{ mono: 'mono' in l }}>
+                      {l.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))
+        }
       </div>
       <div class="wrap">
         <div class="foot-legal">
@@ -174,6 +200,10 @@ const sources = Object.values(FLAG_SOURCES);
             )
           }
         </p>
+        <p class="foot-keys" data-keys hidden>
+          Press <kbd>/</kbd> to search.{' '}
+          <button type="button" data-keys-toggle>Turn this shortcut off</button>
+        </p>
         </div>
       </div>
     </footer>
@@ -184,7 +214,7 @@ const sources = Object.values(FLAG_SOURCES);
       const nav = document.querySelector<HTMLElement>('[data-nav]');
       const label = document.querySelector<HTMLElement>('[data-menu-label]');
       if (header && btn && nav) {
-        const small = window.matchMedia('(max-width: 54rem)');
+        const small = window.matchMedia('(max-width: 56rem)');
         const set = (open: boolean, returnFocus = false) => {
           btn.setAttribute('aria-expanded', String(open));
           nav.toggleAttribute('data-open', open);
@@ -205,6 +235,44 @@ const sources = Object.values(FLAG_SOURCES);
         });
         small.addEventListener('change', () => set(false));
       }
+
+      /* "/" goes to search. A single-key shortcut must be possible to turn off (WCAG 2.1.4). */
+      const KEY = 'seed42:slash';
+      const stored = () => {
+        try {
+          return localStorage.getItem(KEY) !== 'off';
+        } catch {
+          return true;
+        }
+      };
+      let slash = stored();
+      const keys = document.querySelector<HTMLElement>('[data-keys]');
+      const toggle = document.querySelector<HTMLButtonElement>('[data-keys-toggle]');
+      if (keys && toggle && window.matchMedia('(hover: hover)').matches) {
+        const paint = () => (toggle.textContent = slash ? 'Turn this shortcut off' : 'Turn this shortcut on');
+        keys.hidden = false;
+        paint();
+        toggle.addEventListener('click', () => {
+          slash = !slash;
+          try {
+            localStorage.setItem(KEY, slash ? 'on' : 'off');
+          } catch {
+            /* the choice lasts for this page */
+          }
+          paint();
+        });
+      }
+      document.addEventListener('keydown', (e) => {
+        if (!slash || e.key !== '/' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+        const from = e.target as HTMLElement;
+        if (from.isContentEditable || from.closest('input, textarea, select')) return;
+        const field = [
+          ...document.querySelectorAll<HTMLElement>('main [data-lookup] [data-input], main input[type="search"], main textarea'),
+        ].find((f) => f.getClientRects().length > 0);
+        e.preventDefault();
+        if (field) field.focus();
+        else location.assign('/papers');
+      });
     </script>
   </body>
 </html>
@@ -249,6 +317,7 @@ const sources = Object.values(FLAG_SOURCES);
     display: flex;
     align-items: center;
     gap: var(--s-1) var(--s-5);
+    white-space: nowrap;
     list-style: none;
     margin: 0;
     padding: 0;
@@ -266,7 +335,7 @@ const sources = Object.values(FLAG_SOURCES);
     text-underline-offset: 0.3em;
   }
   /* The page you are on: underlined in blue pen and set heavier, so colour is not the only cue */
-  nav[data-nav] a[aria-current='page']:not(.btn) {
+  nav[data-nav] a[aria-current]:not(.btn) {
     font-weight: 700;
     text-decoration: underline;
     text-decoration-color: var(--ballpoint);
@@ -278,8 +347,22 @@ const sources = Object.values(FLAG_SOURCES);
     font-size: var(--t-sm);
     margin-left: var(--s-2);
   }
-  .nav-cta[aria-current='page'] {
+  .nav-cta[aria-current] {
     box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink);
+  }
+
+  /* Six links and the button must sit on one line down to the menu breakpoint. */
+  @media (min-width: 56.001rem) and (max-width: 72rem) {
+    .bar {
+      gap: var(--s-3);
+    }
+    nav[data-nav] ul {
+      gap: var(--s-4);
+      font-size: 0.9375rem;
+    }
+    .nav-cta {
+      margin-left: 0;
+    }
   }
 
   .menu-btn {
@@ -331,7 +414,7 @@ const sources = Object.values(FLAG_SOURCES);
   }
   .foot {
     display: grid;
-    grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr));
     gap: var(--s-6) var(--s-6);
     padding-block: var(--s-7) var(--s-6);
     font-size: var(--t-sm);
@@ -393,16 +476,29 @@ const sources = Object.values(FLAG_SOURCES);
     font-size: var(--t-xs);
     overflow-wrap: anywhere;
   }
-  @media (max-width: 64rem) {
+  .foot-keys {
+    margin-top: var(--s-3) !important;
+  }
+  .foot-keys button {
+    min-height: 2rem;
+    padding: 0;
+    font: inherit;
+    color: var(--ink);
+    text-decoration: underline;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  @media (max-width: 68rem) {
     .foot {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     .foot-brand {
       grid-column: 1 / -1;
     }
   }
 
-  @media (max-width: 54rem) {
+  @media (max-width: 56rem) {
     .bar {
       flex-wrap: wrap;
       row-gap: 0;
@@ -443,6 +539,12 @@ const sources = Object.values(FLAG_SOURCES);
     /* Without JavaScript the menu stays open; with it, the button toggles it */
     :global(.js) nav[data-nav]:not([data-open]) {
       display: none;
+    }
+  }
+
+  @media (max-width: 52rem) {
+    .foot {
+      grid-template-columns: 1fr 1fr;
     }
   }
 

@@ -1,5 +1,5 @@
 import { casesJson, leadsJson, sweepsJson, taxonomyJson } from '../lib/registry';
-import { ENDPOINTS_V2, SHARD_RULE, papersCounts, sourcesJson } from '../lib/api-v2';
+import { ENDPOINTS_V2, SHARD_RULE, V2, papersCounts, sourcesJson } from '../lib/api-v2';
 import { SITE } from '../lib/taxonomy';
 
 export async function GET() {
@@ -26,6 +26,10 @@ export async function GET() {
     `- One paper with every report: ${ENDPOINTS_V2.paper}`,
     `- [Every paper, JSON Lines](${ENDPOINTS_V2.papers_jsonl})`,
     `- [Work queue](${ENDPOINTS_V2.queue}) ([browse](${SITE.url}/queue)): flags waiting for an independent reproduction, those checkable from public files first`,
+    `- [Stats](${V2}/stats.json) ([browse](${SITE.url}/stats)): totals, breakdowns by signal, status, year and source, top 30 journals, and recent activity (with denominator caveat)`,
+    `- [Journals](${V2}/journals.json): full per-journal breakdown with signal counts and citations (with denominator caveat)`,
+    `- [JSON Feed 1.1](${V2}/feed.json): latest 100 case history entries and rechecks`,
+    `- [Bibliography checker](${SITE.url}/check): bulk paste DOIs, BibTeX or references to check against the registry via lookup shards`,
     `- [Sources](${ENDPOINTS_V2.sources}): projects flags are imported from`,
     '',
     '## Read: Seed42 cases (API v1)',

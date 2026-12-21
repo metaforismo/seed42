@@ -1,0 +1,178 @@
+---
+/** Two ledgers side by side: where papers stand now, and where the reports came from. */
+import Status from '../Status.astro';
+import { fmtInt, fmtShare, plural } from './format';
+import { FLAG_SOURCES } from '../../lib/flags';
+import type { RegistryStats } from '../../lib/stats';
+
+interface Props {
+  stats: RegistryStats;
+}
+const { stats } = Astro.props;
+const { totals } = stats;
+/** Papers with a published correction whose status is still something else: a correction alone does not move a flag. */
+const correctedElsewhere = totals.corrected - (stats.by_status.find((s) => s.id === 'corrected')?.count ?? 0);
+---
+
+<div class="two">
+  <section aria-labelledby="status-h">
+    <h3 id="status-h">Where papers stand</h3>
+    <ul class="sheet">
+      {
+        stats.by_status.map((s) => {
+          // /papers offers no filter for a status nobody carries, so a zero is not a link
+          const Row = s.count ? 'a' : 'span';
+          return (
+            <li>
+              <Row class="row" href={s.count ? `/papers?status=${s.id}` : undefined}>
+                <Status id={s.id} />
+                <span class:list={['mono', 'n', { zero: !s.count }]}>
+                  {fmtInt(s.count)}
+                  <span class="visually-hidden"> papers</span>
+                </span>
+                <span class:list={['mono', 'pc', { zero: !s.count }]}>{fmtShare(s.count, totals.papers)}</span>
+              </Row>
+            </li>
+          );
+        })
+      }
+    </ul>
+    {
+      correctedElsewhere > 0 && (
+        <p class="after">
+          {correctedElsewhere === 1 ? '1 more paper has' : `${fmtInt(correctedElsewhere)} more papers have`} a published correction but
+          keep another status, because a correction alone doesn’t settle the reported anomaly.
+        </p>
+      )
+    }
+  </section>
+
+  <section aria-labelledby="source-h">
+    <h3 id="source-h">Where reports come from</h3>
+    <ul class="sheet">
+      {
+        stats.by_source.map((s) => (
+          <li class="src">
+            <p class="src-head">
+              <a href={s.id === 'seed42' ? '/cases' : `/sweeps#${s.id}`}>{s.label}</a>
+              <span class="mono n">
+                {fmtInt(s.papers)}{' '}
+                <span class="unit">{s.papers === 1 ? 'paper' : 'papers'}</span>
+              </span>
+            </p>
+            <p class="src-what">{FLAG_SOURCES[s.id]?.method ?? 'Cases an editor has reproduced or curated from public data and figures.'}</p>
+            <p class="src-facts">
+              <span>{plural(s.reports, s.id === 'seed42' ? 'report' : 'flag')}</span>
+              {s.id !== 'seed42' && <span>{fmtInt(s.written_up)} restated in our words</span>}
+              {s.id !== 'seed42' && <span>{fmtInt(s.gone)} no longer listed by the source</span>}
+            </p>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="after">
+      A paper reported by two sources counts once for each. <a href="/sweeps">How each sweep was done</a>
+    </p>
+  </section>
+</div>
+
+<style>
+  .two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-6) var(--s-7);
+    align-items: start;
+  }
+  h3 {
+    margin-bottom: var(--s-3);
+  }
+  .sheet {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  .sheet li + li {
+    border-top: var(--rule);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 4.75rem;
+    align-items: center;
+    gap: var(--s-3);
+    min-height: 2.9rem;
+    padding: var(--s-1) var(--s-4);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .row > :global(.status-mark) {
+    justify-self: start;
+  }
+  a.row:hover {
+    background: var(--ballpoint-wash);
+  }
+  a.row:hover .n {
+    color: var(--ballpoint);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  a.row:focus-visible {
+    outline-offset: -2px;
+  }
+  .n {
+    font-size: var(--t-base);
+    font-weight: 500;
+    text-align: right;
+  }
+  .pc {
+    font-size: var(--t-sm);
+    text-align: right;
+    color: var(--ink-2);
+  }
+  .zero {
+    color: var(--ink-3);
+    font-weight: 400;
+  }
+  .src {
+    padding: var(--s-4);
+  }
+  .src p {
+    margin: 0;
+  }
+  .src-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s-3);
+    font-weight: 650;
+  }
+  .unit {
+    font-family: var(--font-sans);
+    font-size: var(--t-sm);
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .src-what {
+    padding-block: var(--s-2);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .src-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1) var(--s-5);
+    font-size: var(--t-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .after {
+    margin: var(--s-3) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  @media (max-width: 56rem) {
+    .two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

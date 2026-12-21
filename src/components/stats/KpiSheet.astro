@@ -1,0 +1,193 @@
+---
+/**
+ * The registry drawn cell by cell (CellField), with the headline counts under it as its legend: the counts for
+ * cases and retractions carry the colour of their cells. A row of sheet tabs closes it and jumps to each section.
+ * The tabs are plain anchors: the page is one document, the tabs are its table of contents.
+ */
+import CellField from './CellField.astro';
+import { fmtInt, fmtShare } from './format';
+import type { Paper } from '../../lib/papers';
+import type { RegistryStats } from '../../lib/stats';
+
+interface Props {
+  totals: RegistryStats['totals'];
+  papers: Paper[];
+  /** Papers in the work queue that can be checked from public files: fewer than totals.checkable_yes. */
+  queueReady: number;
+  tabs: { id: string; label: string }[];
+}
+const { totals: t, papers, queueReady, tabs } = Astro.props;
+
+const cells = [
+  { label: 'Papers listed', value: t.papers, href: '/papers', key: 'flag', note: `in ${fmtInt(t.journals_count)} journals, ${t.year_min} to ${t.year_max}` },
+  { label: 'Seed42 cases', value: t.with_case, href: '/cases', key: 'case', note: 'reproduced or curated by an editor' },
+  { label: 'Imported flags', value: t.flags, href: '/sweeps', note: t.flags_written_up === t.flags ? 'all restated in our words' : `${fmtInt(t.flags_written_up)} restated in our words` },
+  { label: 'Retracted', value: t.retracted, href: t.retracted ? '/papers?status=retracted' : undefined, note: `${fmtShare(t.retracted, t.papers)} of listed papers`, key: 'ret' },
+  { label: 'Checkable from public files', value: t.checkable_yes, href: '/queue?checkable=yes', note: `${fmtInt(queueReady)} of them open in the queue` },
+  { label: 'Citations to listed papers', value: t.citations_sum, note: `recorded for ${fmtInt(t.citations_recorded)} papers` },
+];
+---
+
+<div class="kpi">
+  <div class="field-wrap">
+    <p class="field-cap">Every paper in the registry is one cell, oldest first. Seed42 cases are dark; a paper that has been retracted is red, whoever reported it.</p>
+    <CellField papers={papers} />
+  </div>
+  <dl>
+    {
+      cells.map((c) => (
+        <div class="cell">
+          <dt>
+            {c.key && <i class={`sw sw--${c.key}`} aria-hidden="true" />}
+            {c.href ? <a href={c.href}>{c.label}</a> : c.label}
+          </dt>
+          <dd class:list={['mono', 'v', { red: c.key === 'ret' }]}>{fmtInt(c.value)}</dd>
+          <dd class="note">{c.note}</dd>
+        </div>
+      ))
+    }
+  </dl>
+  <nav class="tabs" aria-label="On this page">
+    {tabs.map((s) => <a href={`#${s.id}`}>{s.label}</a>)}
+  </nav>
+</div>
+
+<style>
+  .kpi {
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-top: 3px solid var(--ink);
+  }
+  dl {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1px;
+    margin: 0;
+    background: var(--grid-2);
+    border-top: var(--rule-strong);
+  }
+  .field-wrap {
+    padding: var(--s-4) var(--s-4) var(--s-5) var(--s-3);
+  }
+  .field-cap {
+    max-width: 60rem;
+    margin: 0 0 var(--s-3) var(--s-1);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .sw {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-right: 0.3em;
+  }
+  .sw--flag {
+    background: color-mix(in srgb, var(--slate) 62%, var(--sheet));
+  }
+  .sw--case {
+    background: var(--ink);
+  }
+  .sw--ret {
+    background: var(--redpen);
+  }
+  .cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: var(--s-4) var(--s-4) var(--s-4);
+    background: var(--sheet);
+  }
+  dt {
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 84%;
+    line-height: 1.3;
+  }
+  dt a {
+    color: var(--ink);
+    text-decoration-color: var(--grid-2);
+  }
+  /* The whole cell is the link, and it selects like a cell */
+  dt a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .cell:has(a):hover {
+    background: var(--ballpoint-wash);
+  }
+  .cell:has(a:focus-visible) {
+    z-index: 1;
+    outline: var(--select);
+  }
+  dt a:focus-visible {
+    outline: none;
+  }
+  dd {
+    margin: 0;
+  }
+  .v {
+    margin: auto 0 var(--s-1);
+    padding-top: var(--s-2);
+    font-size: clamp(1.625rem, 2.6vw, 2.125rem);
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: -0.045em;
+  }
+  .red {
+    color: var(--redpen);
+  }
+  .note {
+    min-height: 2.7em;
+    font-size: var(--t-xs);
+    line-height: 1.35;
+    color: var(--ink-2);
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 2px;
+    padding: 0 var(--s-3);
+    border-top: var(--rule-strong);
+    background: var(--gutter);
+  }
+  .tabs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 var(--s-4);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 88%;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .tabs a:hover {
+    background: var(--sheet);
+    box-shadow: inset 0 2px 0 var(--ballpoint);
+  }
+  .tabs a:focus-visible {
+    outline-offset: -2px;
+  }
+  @media (max-width: 68rem) {
+    dl {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 44rem) {
+    dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 40rem) {
+    .tabs {
+      padding: 0;
+    }
+    .tabs a {
+      padding-inline: var(--s-3);
+    }
+    .field-wrap {
+      padding-inline: var(--s-2) var(--s-3);
+    }
+  }
+</style>

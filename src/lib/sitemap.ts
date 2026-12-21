@@ -8,7 +8,7 @@ import { SITE } from './taxonomy';
 
 export const PER_FILE = 40_000;
 
-const STATIC = ['/', '/papers/', '/queue/', '/cases/', '/signals/', '/principles/', '/faq/', '/sweeps/', '/submit/', '/agents/', '/brand/'];
+const STATIC = ['/', '/papers/', '/queue/', '/cases/', '/signals/', '/stats/', '/check/', '/principles/', '/faq/', '/sweeps/', '/submit/', '/agents/', '/brand/'];
 
 export async function pageUrls() {
   const cases = await getCollection('cases');

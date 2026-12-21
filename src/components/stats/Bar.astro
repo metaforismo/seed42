@@ -1,0 +1,48 @@
+---
+/**
+ * One horizontal count bar: Seed42 cases in ink, then papers known only from imported flags in slate.
+ * Drawn to scale against `max`; a count above zero is always at least 2px wide so it cannot vanish.
+ * Decorative by design: every use prints the exact number beside it, so the bar is hidden from screen readers.
+ * Never use a mark colour here (BRAND.md): a bar counts papers, it does not mark an anomaly.
+ */
+interface Props {
+  cases: number;
+  flags: number;
+  max: number;
+}
+const { cases, flags, max } = Astro.props;
+const w = (n: number) => `${max ? (n / max) * 100 : 0}%`;
+---
+
+<span class="bar" aria-hidden="true">
+  <i class="bar-cases" data-bar-cases style={`width:${w(cases)}`} hidden={!cases}></i>
+  <i class="bar-flags" data-bar-flags style={`width:${w(flags)}`} hidden={!flags}></i>
+</span>
+
+<style>
+  .bar {
+    display: flex;
+    gap: 1px;
+    height: 0.75rem;
+    min-width: 0;
+  }
+  .bar i {
+    display: block;
+    min-width: 2px;
+  }
+  .bar i[hidden] {
+    display: none;
+  }
+  .bar-cases {
+    background: var(--ink);
+    flex: none;
+  }
+  .bar-flags {
+    background: var(--slate);
+  }
+  @media (forced-colors: active) {
+    .bar i {
+      forced-color-adjust: none;
+    }
+  }
+</style>

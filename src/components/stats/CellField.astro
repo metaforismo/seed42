@@ -1,0 +1,116 @@
+---
+/**
+ * The whole registry as one sheet: every paper is a cell, oldest first, filling row by row. The gutter names the
+ * publication year each row starts in. Seed42 cases are ink, retracted papers red; both open their record.
+ *
+ * Only those few cells are drawn one by one. The rest are a single tiled rectangle, so the drawing stays a few
+ * kilobytes at any registry size. Two versions are rendered, wide and narrow, because cells must stay square.
+ * It is a picture of the counts printed under it, so it is hidden from assistive technology.
+ */
+import { plainTitle } from '../papers/row';
+import type { Paper } from '../../lib/papers';
+
+interface Props {
+  papers: Paper[];
+}
+const { papers } = Astro.props;
+
+const sorted = [...papers].sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || a.doi.localeCompare(b.doi));
+const n = sorted.length;
+const marked = sorted.flatMap((p, i) =>
+  p.case || p.notices.retracted
+    ? [{ i, href: p.path, red: p.notices.retracted, title: `${plainTitle(p.title)}${p.year ? ` (${p.year})` : ''}${p.notices.retracted ? ', retracted' : ''}` }]
+    : [],
+);
+
+/** Cells per row for a drawing about `ratio` times wider than tall. */
+const layout = (id: string, ratio: number, gut: number, font: number, minGap: number) => {
+  const cols = Math.max(12, Math.round(Math.sqrt(n * ratio)));
+  const rows = Math.ceil(n / cols);
+  const years: { row: number; year: number }[] = [];
+  for (let r = 0; r < rows; r++) {
+    const year = sorted[r * cols]?.year;
+    const prev = years[years.length - 1];
+    if (year && year !== prev?.year && (!prev || r - prev.row >= minGap)) years.push({ row: r, year });
+  }
+  return { id, cols, rows, gut, font, years, rest: n - (rows - 1) * cols };
+};
+const U = 10; // one cell, in drawing units
+const G = 1.4; // the gap that lets the sheet show between cells
+const views = [layout('wide', 3.5, 34, 9, 1), layout('narrow', 1, 54, 16, 3)];
+---
+
+{
+  n > 0 &&
+    views.map((v) => (
+      <svg class={`field field--${v.id}`} viewBox={`0 0 ${v.gut + v.cols * U} ${v.rows * U}`} aria-hidden="true">
+        <defs>
+          <pattern id={`cell-${v.id}`} width={U} height={U} x={v.gut} patternUnits="userSpaceOnUse">
+            <rect class="c" x={G / 2} y={G / 2} width={U - G} height={U - G} />
+          </pattern>
+        </defs>
+        {v.years.map((y) => (
+          <text x={v.gut - 7} y={y.row * U + U / 2} font-size={v.font}>
+            {y.year}
+          </text>
+        ))}
+        <path
+          fill={`url(#cell-${v.id})`}
+          d={`M${v.gut} 0 h${v.cols * U} v${(v.rows - 1) * U} h${-(v.cols - v.rest) * U} v${U} h${-v.rest * U} z`}
+        />
+        {marked.map((m) => (
+          <a href={m.href} tabindex="-1" class:list={['m', { 'm--red': m.red }]}>
+            <title>{m.title}</title>
+            <rect x={v.gut + (m.i % v.cols) * U} y={Math.floor(m.i / v.cols) * U} width={U} height={U} />
+          </a>
+        ))}
+      </svg>
+    ))
+}
+
+<style>
+  .field {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .field--narrow {
+    display: none;
+  }
+  .c {
+    fill: var(--slate);
+    opacity: 0.62;
+  }
+  text {
+    fill: var(--ink-2);
+    font-family: var(--font-mono);
+    text-anchor: end;
+    dominant-baseline: central;
+  }
+  .m rect {
+    fill: var(--ink);
+    stroke: var(--sheet);
+    stroke-width: 0.8;
+  }
+  .m--red rect {
+    fill: var(--redpen);
+  }
+  /* Selected like a cell, so a small target answers clearly */
+  .m:hover rect {
+    stroke: var(--ballpoint);
+    stroke-width: 3;
+  }
+  @media (max-width: 48rem) {
+    .field--wide {
+      display: none;
+    }
+    .field--narrow {
+      display: block;
+    }
+  }
+  @media (forced-colors: active) {
+    .field {
+      forced-color-adjust: none;
+    }
+  }
+</style>

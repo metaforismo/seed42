@@ -19,6 +19,10 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
         }
       ]
     },
@@ -54,6 +58,28 @@
         {
           "key": "Content-Type",
           "value": "application/x-ndjson; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/api/v2/feed.json",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/feed+json; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/sitemaps/(.*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
         }
       ]
     },

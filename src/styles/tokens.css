@@ -22,6 +22,9 @@
   --redpen: #cf2b1f;         /* corrections and retractions only */
   --pencil: #8b93a4;         /* explained / cleared */
 
+  /* Color: counts. Bars that count papers are ink (Seed42 cases) and slate (imported flags), never a mark colour. */
+  --slate: #7f93b5;          /* 3.1:1 on sheet: fills only, never text */
+
   /* Type */
   --font-serif: 'Newsreader Variable', 'Newsreader', Georgia, 'Times New Roman', serif; /* the published claim */
   --font-sans: 'Archivo Variable', 'Archivo', ui-sans-serif, system-ui, sans-serif;     /* our voice and the interface */

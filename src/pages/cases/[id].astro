@@ -11,7 +11,7 @@ import CopyButton from '../../components/case/CopyButton.astro';
 import { splitBody } from '../../components/case/sections';
 import { settleLine } from '../../components/case/settle';
 import type { CheckBlock } from '../../components/case/check';
-import { getPapers } from '../../lib/papers';
+import { getPaperByCaseId } from '../../lib/papers';
 import { SITE, SIGNALS, STATUSES, fmtDate, updateUrl } from '../../lib/taxonomy';
 
 export async function getStaticPaths() {
@@ -31,7 +31,7 @@ const p = d.paper;
 const body = splitBody(entry.rendered?.html);
 
 // The paper's record merges this case with reports from other projects. Those are the source's claims, not ours.
-const paper = (await getPapers()).find((x) => x.case?.id === caseId);
+const paper = await getPaperByCaseId(caseId);
 const flags = (paper?.reports ?? []).filter((r) => r.kind === 'flag' && !r.gone);
 
 // `check` is an optional structured block that the schema may gain (see the report); today the page works without it.

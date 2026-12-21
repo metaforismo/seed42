@@ -3,15 +3,15 @@ import Base from '../layouts/Base.astro';
 
 const places = [
   { href: '/papers', h: 'Papers', p: 'Search every paper in the registry by title, journal or DOI.' },
+  { href: '/check', h: 'Check a bibliography', p: 'Paste a reference list and look up every DOI in it.' },
+  { href: '/queue', h: 'Work queue', p: 'Flags waiting for someone to reproduce them.' },
+  { href: '/stats', h: 'By the numbers', p: 'What the registry holds, counted.' },
   { href: '/cases', h: 'Cases', p: 'The anomalies Seed42 has reproduced or curated.' },
-  { href: '/signals', h: 'Signals', p: 'The nine patterns, with innocent explanations.' },
-  { href: '/principles', h: 'How it works', p: 'Cases, flags and the rules behind both.' },
   { href: '/submit', h: 'Submit', p: 'Report a case or a lead, or reply as an author.' },
-  { href: '/', h: 'Home', p: 'Start again from the front page.' },
 ];
 ---
 
-<Base title="Page not found" description="This page doesn’t exist. Here are the places that do.">
+<Base title="Page not found" description="This page doesn’t exist. Here are the places that do." noindex>
   <div class="wrap nf">
     <div class="bar" aria-hidden="true">
       <span class="ref mono">A1</span>
@@ -20,7 +20,15 @@ const places = [
     <p class="code mono" aria-hidden="true">#REF!</p>
     <h1>This cell points to nothing.</h1>
     <p class="lede">The page you asked for doesn’t exist. The address may be mistyped, or the page may have moved.</p>
-    <p class="primary"><a class="btn btn-primary" href="/papers">Search the papers</a></p>
+
+    <div class="found pencil-box" id="nf-doi" hidden>
+      <p>That address contains a DOI: <span class="mono" id="nf-doi-text"></span></p>
+      <p class="found-actions">
+        <a class="btn btn-primary" id="nf-doi-go" href="/">Check this DOI in the registry</a>
+      </p>
+    </div>
+
+    <p class="primary" id="nf-primary"><a class="btn btn-primary" href="/papers">Search the papers</a></p>
 
     <section class="block" aria-labelledby="where-h">
       <h2 id="where-h" class="visually-hidden">Places that do exist</h2>
@@ -41,9 +49,30 @@ const places = [
 </Base>
 
 <script>
+  import { extractDois } from '../lib/doi-extract';
+
   // Show the address that was asked for in the formula bar.
   const asked = document.getElementById('asked');
   if (asked) asked.textContent = `"${location.pathname}"`;
+
+  // Someone typed or followed an address with a DOI in it: offer the lookup, which lives on the home page.
+  let path = location.pathname;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    /* keep the address as it is */
+  }
+  const doi = extractDois(path.replace(/\/+$/, ''))[0]?.doi;
+  const box = document.getElementById('nf-doi');
+  const text = document.getElementById('nf-doi-text');
+  const go = document.getElementById('nf-doi-go');
+  if (doi && box && text && go) {
+    text.textContent = doi;
+    go.setAttribute('href', `/?doi=${encodeURIComponent(doi)}`);
+    box.hidden = false;
+    // One primary action per screen.
+    document.getElementById('nf-primary')?.setAttribute('hidden', '');
+  }
 </script>
 
 <style>
@@ -92,18 +121,24 @@ const places = [
   .lede {
     margin-bottom: var(--s-5);
   }
+  .found {
+    max-width: 36rem;
+    overflow-wrap: anywhere;
+  }
+  .found-actions {
+    margin: 0;
+  }
   .primary {
     margin: 0;
+  }
+  [hidden] {
+    display: none;
   }
 
   .block {
     margin-top: var(--s-8);
     padding-top: var(--s-5);
     border-top: var(--rule-strong);
-  }
-  .block h2 {
-    font-size: var(--t-lg);
-    margin-bottom: var(--s-4);
   }
   .places {
     list-style: none;
@@ -115,6 +150,7 @@ const places = [
   }
   .places a {
     display: grid;
+    align-content: start;
     gap: var(--s-1);
     height: 100%;
     padding: var(--s-4);
@@ -139,7 +175,6 @@ const places = [
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
-
 
   @media (max-width: 52rem) {
     .places {

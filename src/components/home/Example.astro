@@ -19,26 +19,28 @@ const innocentLower = innocent.charAt(0).toLowerCase() + innocent.slice(1);
 
 <section class="section wrap example" aria-labelledby="example-h">
   <div class="ex-copy">
-    <p class="kicker">A worked example</p>
     <h2 id="example-h">What an anomaly looks like</h2>
     <p class="ex-lede">One paper reports body weights from two separate mouse experiments. Their numbers should be unrelated.</p>
 
     <ol class="ex-steps">
       <li>
         <span class="pin" aria-hidden="true">1</span>
-        <p><strong>Two experiments.</strong> Infection in wild-type mice (Fig. 7a) and colitis in <i>Il22</i><sup>−/−</sup> mice (Supp. Fig. 14a).</p>
+        <h3>Two experiments</h3>
+        <p>Infection in wild-type mice (Fig. 7a) and colitis in <i>Il22</i><sup>−/−</sup> mice (Supp. Fig. 14a).</p>
       </li>
       <li>
         <span class="pin" aria-hidden="true">2</span>
+        <h3>Same digits after the point</h3>
         <p>
-          <strong>Same digits after the point.</strong> In the paper’s own Source Data file, {same} of {total} pairs share them
+          In the paper’s own Source Data file, {same} of {total} pairs share them
           (highlighted).
         </p>
       </li>
       <li>
         <span class="pin" aria-hidden="true">3</span>
+        <h3>The gap is a whole number</h3>
         <p>
-          <strong>The gap is a whole number.</strong> {identical} values are identical and {offset} differ by a whole number.
+          {identical} values are identical and {offset} differ by a whole number.
         </p>
       </li>
     </ol>
@@ -54,6 +56,10 @@ const innocentLower = innocent.charAt(0).toLowerCase() + innocent.slice(1);
 
   <div class="ex-desk">
     <HeroDesk caseId={featured?.id} status={featured?.data.status} />
+    <p class="ex-source">
+      Every value is from the Source Data file published with the paper. Point at a row to see its sum, or switch tabs to see
+      {`all ${total} pairs`}.
+    </p>
   </div>
 </section>
 
@@ -62,13 +68,18 @@ const innocentLower = innocent.charAt(0).toLowerCase() + innocent.slice(1);
     display: grid;
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     gap: var(--s-8);
-    align-items: start;
+    align-items: stretch;
   }
   .example > * {
     min-width: 0;
   }
+  /* The steps spread down the margin beside the evidence they describe; the caveat closes the column at its foot */
+  .ex-copy {
+    display: flex;
+    flex-direction: column;
+  }
   h2 {
-    font-size: var(--t-xl);
+    font-size: clamp(2.25rem, 4vw, var(--t-2xl));
     margin-bottom: var(--s-4);
   }
   .ex-lede {
@@ -82,22 +93,27 @@ const innocentLower = innocent.charAt(0).toLowerCase() + innocent.slice(1);
     list-style: none;
     margin: 0 0 var(--s-5);
     padding: 0;
+    flex: 1;
     display: grid;
-    gap: var(--s-4);
+    align-content: space-evenly;
+    gap: var(--s-5);
     max-width: 30rem;
   }
   .ex-steps li {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--s-3);
-    align-items: start;
+    gap: var(--s-1) var(--s-3);
+    align-items: center;
+    padding-top: var(--s-4);
+    border-top: var(--rule-strong);
+  }
+  .ex-steps h3 {
+    font-size: var(--t-lg);
   }
   .ex-steps p {
+    grid-column: 2;
     margin: 0;
     color: var(--ink-2);
-  }
-  .ex-steps strong {
-    color: var(--ink);
   }
   .ex-safe {
     max-width: 30rem;
@@ -108,6 +124,13 @@ const innocentLower = innocent.charAt(0).toLowerCase() + innocent.slice(1);
   }
   .ex-desk {
     padding-top: 2rem; /* room for the pen note above the slips */
+  }
+
+  .ex-source {
+    max-width: 38rem;
+    margin: var(--s-4) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
   }
 
   @media (max-width: 64rem) {

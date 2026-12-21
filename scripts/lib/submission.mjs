@@ -9,6 +9,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
+import { normaliseDoi } from '../../src/lib/doi-extract.ts';
 
 export const SIGNAL_LABEL_TO_ID = {
   'random-number fingerprint': 'rng-fingerprint',
@@ -45,13 +46,19 @@ const PLACEHOLDER_SHA_RE = /^([0-9a-f])\1{63}$/i;
 const URL_RE = /https:\/\/[^\s<>)\]]+/gi;
 const SHA256_RE = /\b[a-f0-9]{64}\b/gi;
 
-/** Normalise a DOI the same way as src/lib/papers.ts. */
+const MAX_BODY_CHARS = 200_000;
+
+/** Normalise a DOI using the shared extractor, keeping a lowercase fallback for non-DOI strings. */
 export function normDoi(raw) {
-  return String(raw ?? '')
-    .trim()
-    .replace(/^https?:\/\/(dx\.)?doi\.org\//i, '')
-    .replace(/^doi:/i, '')
-    .toLowerCase();
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  return (
+    normaliseDoi(s) ??
+    s
+      .replace(/^https?:\/\/(dx\.)?doi\.org\//i, '')
+      .replace(/^doi:\s*/i, '')
+      .toLowerCase()
+  );
 }
 
 /**
@@ -333,6 +340,15 @@ export function checkSubmission({ title = '', body = '', distDir = 'dist' } = {}
   const titleKind = t[1].split(' ')[0].toLowerCase();
   const titleCase = t[2] ?? null;
 
+  // Guard against oversized/spam bodies before running regexes or parsing dist/ files.
+  const bodyStr = String(body ?? '');
+  if (bodyStr.length > MAX_BODY_CHARS) {
+    if (titleKind !== 'reply') labels.add(titleKind);
+    labels.add('invalid-submission');
+    problems.push('Submission body exceeds the 200 KB limit.');
+    return result(false, titleKind);
+  }
+
   // Author / journal right of reply: always respectful, always ok, never marked invalid.
   if (titleKind === 'reply') {
     labels.add('right-of-reply');
@@ -558,9 +574,17 @@ export function checkSubmission({ title = '', body = '', distDir = 'dist' } = {}
 
   // Extra semantic / wording checks (catching stale schemas and rules JSON Schema cannot express cleanly).
   if (sub && typeof sub === 'object') {
-    // 1. Placeholder SHA-256 detection.
+    // 1. Placeholder SHA-256 and duplicate URL detection.
     if (Array.isArray(sub.evidence_files)) {
+      const seenEvidenceUrls = new Set();
       for (const ef of sub.evidence_files) {
+        if (typeof ef?.url === 'string') {
+          if (seenEvidenceUrls.has(ef.url)) {
+            problems.push(`Duplicate URL in ${safe('evidence_files', 20)}: ${safe(ef.url, 60)}. List each evidence file once.`);
+          } else {
+            seenEvidenceUrls.add(ef.url);
+          }
+        }
         if (typeof ef?.sha256 === 'string' && PLACEHOLDER_SHA_RE.test(ef.sha256)) {
           problems.push(
             `${safe(`${ef.sha256.slice(0, 16)}…`, 20)} looks like a placeholder SHA-256 hash. Compute the real SHA-256 of the file (or use the local hash calculator on https://seed42.vercel.app/submit).`,

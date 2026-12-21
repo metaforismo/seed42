@@ -46,6 +46,8 @@ Most findings here come from software. Everything is static JSON, CORS-open, no 
 
 ## For people
 
+- **Check a single paper or a whole bibliography:** paste one DOI on the home page, or drop a `.bib`/`.ris` file or reference list into the browser-local [bibliography checker](https://seed42.vercel.app/check) (nothing is uploaded). From the terminal or CI: `npm run check-dois -- refs.bib --remote`.
+- **Explore the registry by the numbers:** [By the numbers](https://seed42.vercel.app/stats) breaks down listed papers by signal, year, journal, status and source (with explicit denominator caveats).
 - **Submit or check a DOI first:** the interactive [submission workbench](https://seed42.vercel.app/submit)
   runs a pre-flight DOI lookup, validates fields live, hashes local evidence files in your browser
   (nothing uploaded), and opens a prefilled GitHub issue.
@@ -61,10 +63,11 @@ Most findings here come from software. Everything is static JSON, CORS-open, no 
 
 ```sh
 npm install
-npm run dev       # http://localhost:4321
-npm run verify    # type-check, build, cross-entry validation, guide examples, submission tests
-npm run intake    # scaffold a draft case/recheck/lead from a GitHub issue (--issue N)
-npm run import    # re-import external flags (also runs weekly in CI and opens a pull request)
+npm run dev        # http://localhost:4321
+npm run verify     # type-check, build, cross-entry validation, guide examples, submission + DOI tests
+npm run check-dois # check a .bib / .ris / reference list against the registry (--remote for live API)
+npm run intake     # scaffold a draft case/recheck/lead from a GitHub issue (--issue N)
+npm run import     # re-import external flags (also runs weekly in CI and opens a pull request)
 ```
 
 Built with [Astro](https://astro.build). A static site: no database, no server, no tracking.

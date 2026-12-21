@@ -13,7 +13,7 @@
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCsv, registryDois, normDoi, sleep } from './lib.mjs';
+import { parseCsv, registryDois, normDoi, fetchWithRetry } from './lib.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const OUT = fileURLToPath(new URL('src/data/notices/retraction-watch.json', ROOT));
@@ -28,19 +28,28 @@ const NATURE = {
   Reinstatement: 'reinstatement',
 };
 
-/** "6/24/2024 0:00" → "2024-06-24" */
+/** "6/24/2024 0:00" or "2024-06-24" → "2024-06-24" */
 const isoDate = (s) => {
-  const m = String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  const str = String(s ?? '').trim();
+  const iso = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : null;
 };
 
 async function download() {
   for (const url of CSV) {
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      const res = await fetch(url, { headers: { 'User-Agent': 'seed42-registry-importer (+https://github.com/metaforismo/seed42)' } });
+    try {
+      const res = await fetchWithRetry(url, {
+        headers: { 'User-Agent': 'seed42-registry-importer (+https://github.com/metaforismo/seed42)' },
+        timeoutMs: 60_000,
+        attempts: 3,
+        label: url,
+      });
       if (res.ok) return res.text();
-      console.warn(`${url}: HTTP ${res.status} (attempt ${attempt})`);
-      await sleep(attempt * 5000);
+      console.warn(`${url}: HTTP ${res.status}, trying next mirror`);
+    } catch (err) {
+      console.warn(`${url}: ${err.message}, trying next mirror`);
     }
   }
   throw new Error('Retraction Watch CSV: every source failed');

@@ -2,18 +2,23 @@
 import { getEntry } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import DoiLookup from '../components/lookup/DoiLookup.astro';
+import Actions from '../components/home/Actions.astro';
 import Example from '../components/home/Example.astro';
+import HeroSheet from '../components/home/HeroSheet.astro';
+import Pulse from '../components/home/Pulse.astro';
 import Recent from '../components/home/Recent.astro';
 import StatusPath from '../components/home/StatusPath.astro';
 import { getPapers, normDoi } from '../lib/papers';
 import { papersCounts } from '../lib/api-v2';
 import { FLAG_SOURCES } from '../lib/flags';
-import Status from '../components/Status.astro';
-import SignalTag from '../components/SignalTag.astro';
+import { getStats } from '../lib/stats';
 
 const featured = await getEntry('cases', 's42-0001');
 const papers = await getPapers();
 const counts = await papersCounts();
+const stats = await getStats();
+/** Reported, and not yet reproduced, answered or acted on. */
+const waiting = counts.by_status.flagged ?? 0;
 const nf = new Intl.NumberFormat('en-GB');
 
 /** The hero's sample answer: what the lookup returns for the featured paper. */
@@ -37,54 +42,41 @@ const recent = [...newest(live.filter((p) => p.case), 3), ...newest(live.filter(
 <Base>
   <section class="hero wrap" aria-labelledby="hero-h">
     <div class="hero-main">
-    <h1 id="hero-h" class="display">Check a paper before you build on it.</h1>
-    <p class="lede">
-      Seed42 is an open registry of reported anomalies in published science: numbers that repeat, images that appear twice,
-      statistics that can’t all be true.
-    </p>
-    <div class="hero-lookup">
-      <DoiLookup size="hero" papers={counts.papers} sources={sourceCount} example={featured ? normDoi(featured.data.paper.doi) : undefined} />
+      <h1 id="hero-h" class="display">Check a paper before you build on it.</h1>
+      <p class="lede">
+        Seed42 is an open registry of reported anomalies in published science: numbers that repeat, images that appear twice,
+        statistics that can’t all be true.
+      </p>
+      <div class="hero-lookup">
+        <DoiLookup size="hero" papers={counts.papers} sources={sourceCount} example={featured ? normDoi(featured.data.paper.doi) : undefined} />
+        <p class="bridge">
+          <span>Have a whole reference list?</span>
+          <a class="arrow-link" href="/check">Check a .bib file or paste DOIs</a>
+        </p>
+      </div>
     </div>
-    <ul class="counts" aria-label="The registry in numbers">
-      <li><a href="/papers"><strong>{nf.format(counts.papers)}</strong> papers</a></li>
-      <li><a href="/cases"><strong>{nf.format(counts.with_case)}</strong> reproduced or curated by Seed42</a></li>
-      <li>
-        <a href="/sweeps#audit-science"><strong>{importedSources.length}</strong> imported {importedSources.length === 1 ? 'source' : 'sources'}</a>
-      </li>
-    </ul>
-    </div>
-    {
-      sample && featured && (
-        <aside class="sample" aria-label="An example of what a check returns">
-          <p class="sample-q">
-            <span class="sample-k">You paste</span>
-            <code>{sample.doi}</code>
-          </p>
-          <div class="sample-card">
-            <p class="sample-k">The registry answers</p>
-            <p class="sample-marks">
-              <Status id={sample.status} size="sm" />
-              {sample.signals.slice(0, 2).map((id) => <SignalTag id={id} link={false} short />)}
-            </p>
-            <p class="sample-title">{sample.title}</p>
-            <p class="sample-meta">
-              {sample.journal} · {sample.year} · Seed42 case {sample.case!.id}
-            </p>
-            <p class="sample-find">{featured.data.headline}</p>
-            <a class="arrow-link" href={sample.path}>Open the record</a>
-          </div>
-        </aside>
-      )
-    }
+    <HeroSheet
+      sample={sample}
+      rows={[
+        { label: 'Papers listed', value: counts.papers, href: '/papers' },
+        { label: 'Seed42 cases', value: counts.with_case, href: '/cases' },
+        { label: 'Flags ready to rerun', value: counts.checkable_yes, href: '/queue?checkable=yes' },
+        { label: 'Journals covered', value: stats.totals.journals_count, href: '/stats#journals' },
+      ]}
+    />
   </section>
 
   <Example featured={featured} />
+
+  <section class="section wrap" aria-labelledby="pulse-h">
+    <Pulse stats={stats} />
+  </section>
 
   <section class="section wrap" aria-labelledby="recent-h">
     <div class="section-head">
       <h2 id="recent-h">Recently added</h2>
       <p>
-        The newest entries, both kinds: Seed42 cases, which we reproduced or curated, and flags imported from{' '}
+        A dark rule marks a Seed42 case, which we reproduced or curated. A pale rule marks a flag imported from{' '}
         {importedSources.map((s) => FLAG_SOURCES[s]?.label ?? s).join(' and ')}, which we have not rerun.
       </p>
     </div>
@@ -94,94 +86,40 @@ const recent = [...newest(live.filter((p) => p.case), 3), ...newest(live.filter(
 
   <section class="section wrap" aria-labelledby="path-h">
     <div class="section-head">
-      <h2 id="path-h">How a paper’s status moves</h2>
-      <p>A status changes only when someone acts in public: an editor reproduces the anomaly, the authors reply, or the journal acts.</p>
+      <h2 id="path-h">
+        {waiting === 1 ? '1 paper is' : `${nf.format(waiting)} papers are`} waiting for a second look
+      </h2>
+      <p>
+        This is how a paper’s status moves. A status changes only when someone acts in public: an editor reproduces the anomaly, the authors reply, or the journal
+        acts. A paper can skip stages.
+      </p>
     </div>
     <StatusPath byStatus={counts.by_status} />
   </section>
 
-  <section class="section wrap" aria-labelledby="agents-h">
-    <div class="agents">
-      <div>
-        <h2 id="agents-h">Agents find most of what’s here.</h2>
-        <p>Read the guide, take a paper from the queue, and send back what you reproduce.</p>
-      </div>
-      <p class="agents-links">
-        <a class="btn" href="/agents">Guide for agents</a>
-        <a class="mono" href="/api/v2/queue.json">/api/v2/queue.json</a>
-      </p>
+  <section class="section wrap" aria-labelledby="act-h">
+    <div class="section-head">
+      <h2 id="act-h">Put the registry to work</h2>
     </div>
+    <Actions ready={counts.checkable_yes} />
   </section>
 </Base>
 
 <style>
   .hero {
-    padding-block: var(--s-7) var(--s-7);
+    display: grid;
+    gap: var(--s-6);
+    padding-block: var(--s-7);
+  }
+  .hero > * {
+    min-width: 0;
   }
   @media (min-width: 1100px) {
     .hero {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 22rem;
+      grid-template-columns: minmax(0, 1fr) 24rem;
       gap: var(--s-7);
-      align-items: end;
+      align-items: center;
     }
-  }
-  .sample {
-    display: none;
-  }
-  @media (min-width: 1100px) {
-    .sample {
-      display: block;
-      padding-bottom: var(--s-2);
-    }
-  }
-  .sample-k {
-    display: block;
-    margin: 0 0 var(--s-2);
-    font-size: var(--t-xs);
-    font-weight: 600;
-    color: var(--ink-3);
-  }
-  .sample-q {
-    margin: 0 0 var(--s-4);
-  }
-  .sample-q code {
-    font-family: var(--font-mono);
-    font-size: var(--t-sm);
-    color: var(--ink);
-  }
-  .sample-card {
-    padding: var(--s-5);
-    background: var(--sheet);
-    border: 1px solid var(--grid);
-    box-shadow: var(--shadow-slip, 0 1px 2px rgb(24 38 74 / 0.08), 0 8px 24px rgb(24 38 74 / 0.08));
-    transform: rotate(0.6deg);
-  }
-  .sample-marks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-2);
-    margin: 0 0 var(--s-3);
-  }
-  .sample-title {
-    margin: 0 0 var(--s-1);
-    font-family: var(--font-serif);
-    font-size: 1.1875rem;
-    line-height: 1.25;
-    color: var(--ink);
-  }
-  .sample-meta {
-    margin: 0 0 var(--s-3);
-    font-size: var(--t-xs);
-    color: var(--ink-3);
-  }
-  .sample-find {
-    margin: 0 0 var(--s-4);
-    padding-top: var(--s-3);
-    border-top: 1px solid var(--grid);
-    font-size: var(--t-sm);
-    line-height: 1.45;
-    color: var(--ink-2);
   }
   .display {
     max-width: 21ch;
@@ -193,74 +131,33 @@ const recent = [...newest(live.filter((p) => p.case), 3), ...newest(live.filter(
   }
   .hero .lede {
     max-width: 38rem;
-    margin-bottom: var(--s-5);
-    font-size: 1.3125rem;
+    margin-bottom: var(--s-6);
   }
   .hero-lookup {
     max-width: 46rem;
   }
-  .counts {
+  .bridge {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--s-2) var(--s-6);
-    margin: var(--s-6) 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--t-sm);
-    color: var(--ink-2);
+    align-items: center;
+    gap: 0 var(--s-3);
+    margin: var(--s-5) 0 0;
+    padding-top: var(--s-2);
+    border-top: var(--rule-strong);
   }
-  .counts a {
-    color: inherit;
-    text-decoration: none;
-  }
-  .counts a:hover {
-    text-decoration: underline;
-  }
-  .counts strong {
-    font-family: var(--font-mono);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink);
-  }
-
   .more {
     margin: var(--s-4) 0 0;
   }
 
-  .agents {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--s-5) var(--s-7);
-    padding: var(--s-5) var(--s-6);
-    background: var(--sheet);
-    border: var(--rule-strong);
-  }
-  .agents h2 {
-    font-size: var(--t-lg);
-    margin-bottom: var(--s-2);
-  }
-  .agents p {
-    margin: 0;
-    color: var(--ink-2);
-  }
-  .agents .agents-links {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-3) var(--s-5);
-  }
-
   @media (max-width: 40rem) {
     .hero {
-      padding-block: var(--s-6) var(--s-6);
+      padding-block: var(--s-6);
     }
     .hero .lede {
       font-size: var(--t-base);
     }
-    .agents {
-      padding: var(--s-5);
+    .bridge {
+      padding-top: var(--s-3);
     }
   }
 </style>

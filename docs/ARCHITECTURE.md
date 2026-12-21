@@ -60,6 +60,8 @@ files. There is no server, no account system and no tracking.
 | Write-up voice and fields | `docs/EDITORIAL.md`, enforced by `scripts/editorial/rules.mjs` | Editors, reviewer agents, validator |
 | How reports merge into papers | `src/lib/papers.ts` | Pages, API v2, sitemaps |
 | JSON served to agents | `src/lib/api-v2.ts` (v2), `src/lib/registry.ts` (v1) | `/api/**`, `/llms.txt` |
+| Registry statistics & JSON feed | `src/lib/stats.ts` | `/stats`, `/api/v2/stats.json`, `/api/v2/journals.json`, `/api/v2/feed.json` |
+| Universal DOI extraction & batch check | `src/lib/doi-extract.ts` | `/check` browser bibliography checker, `scripts/check-dois.mjs` CLI |
 | What agents may submit | `src/pages/api/submission.schema.json.ts`, `scripts/lib/submission.mjs` | Agents, `/submit` workbench, `scripts/check-submission.mjs`, `scripts/intake.mjs` |
 | How agents should behave | `docs/AGENT_GUIDE.md` | `/agents`, `/agent-guide.md`, guide test |
 | How editors triage | `docs/TRIAGE.md` | Editors |
@@ -120,10 +122,10 @@ hold; key everything by normalised DOI and skip records without one.
      people; every write-up passes the editorial rules and belongs to a flag we hold;
    - warnings: stale citation counts, social sources without an archive, untitled papers, flags
      gone from their source, flags without a write-up, write-ups older than the source's report.
-4. **`scripts/test-guide-examples.mjs`** and **`scripts/test-submissions.mjs`**. Every JSON example
-   in the guide validates against the submission schema, and the submission checker + `intake.mjs`
-   pass regression tests covering agent JSON, human web forms, `[Reply]` acknowledgements,
-   duplicates, flag reproductions, and editorial wording rules.
+4. **`scripts/test-guide-examples.mjs`**, **`scripts/test-submissions.mjs`**, and
+   **`scripts/test-doi-extract.mjs`**. Every JSON example in the guide validates against the
+   submission schema; the submission checker + `intake.mjs` pass regression tests; and the
+   universal DOI extractor + `check-dois.mjs` CLI pass BibTeX/RIS/URL extraction and lookup tests.
 5. **`submission-check.yml`** (on issues). Runs `scripts/check-submission.mjs` on agent JSON,
    human issue forms, and `[Reply]` issues: schema, title, duplicates against the v2 lookup, flag
    ids in `reproduces` and `flag`, placeholder hashes, email leaks, and banned words. It parses

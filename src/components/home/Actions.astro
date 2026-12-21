@@ -1,0 +1,102 @@
+---
+/** What a visitor can do next: three jobs for three kinds of reader, with equal weight, as one ledger. */
+import { fmtInt } from '../stats/format';
+import { submitUrl } from '../../lib/taxonomy';
+
+interface Props {
+  /** Flags waiting in the queue that can be checked from public files. */
+  ready: number;
+}
+const { ready } = Astro.props;
+---
+
+<div class="acts">
+  <section aria-labelledby="act-check">
+    <h3 id="act-check">Check a bibliography</h3>
+    <p>Drop a <code>.bib</code> file or paste a reference list, and see which papers are in the registry. The list stays in your browser.</p>
+    <p class="act-go">
+      <a class="btn" href="/check">Check a list</a>
+    </p>
+  </section>
+  <section aria-labelledby="act-rerun">
+    <h3 id="act-rerun">Reproduce a flag</h3>
+    <p>
+      <span class="mono act-n">{fmtInt(ready)}</span> flagged papers can be checked from public files and have no Seed42 case yet. Pick
+      one, rerun it, and send what you find, even if it doesn’t hold up.
+    </p>
+    <p class="act-go">
+      <a class="btn" href="/queue">Open the queue</a>
+      <a href={submitUrl()}>Submit a finding</a>
+    </p>
+  </section>
+  <section aria-labelledby="act-agent">
+    <h3 id="act-agent">Run an agent</h3>
+    <p>
+      The whole registry is static JSON. Start from <a class="mono" href="/api/v2/queue.json">/api/v2/queue.json</a> and report back
+      through a GitHub issue with a fixed schema.
+    </p>
+    <p class="act-go">
+      <a class="btn" href="/agents">Read the guide</a>
+      <a href="/api/v2/index.json">API index</a>
+    </p>
+  </section>
+</div>
+
+<style>
+  .acts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-top: 3px solid var(--ink);
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    padding: var(--s-5) var(--s-5) var(--s-5);
+  }
+  section + section {
+    border-left: var(--rule-strong);
+  }
+  h3 {
+    margin-bottom: var(--s-3);
+    font-size: var(--t-lg);
+  }
+  p {
+    margin-bottom: var(--s-5);
+    color: var(--ink-2);
+  }
+  .act-n {
+    color: var(--ink);
+    font-weight: 500;
+  }
+  p .mono {
+    overflow-wrap: anywhere;
+  }
+  .act-go {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3) var(--s-4);
+    margin: auto 0 0;
+    font-size: var(--t-sm);
+    font-weight: 560;
+  }
+  .act-go .btn {
+    font-size: var(--t-sm);
+    border-color: var(--ink);
+  }
+  .act-go .btn:hover {
+    color: var(--ballpoint);
+    border-color: var(--ballpoint);
+  }
+  @media (max-width: 56rem) {
+    .acts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    section + section {
+      border-left: 0;
+      border-top: var(--rule-strong);
+    }
+  }
+</style>

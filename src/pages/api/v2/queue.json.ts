@@ -15,6 +15,6 @@ export async function GET() {
       count: items.length,
       items,
     },
-    true,
+    false,
   );
 }

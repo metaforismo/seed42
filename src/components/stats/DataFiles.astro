@@ -1,0 +1,56 @@
+---
+/** The files behind the page, so every number on it can be checked or reused. */
+const files = [
+  { href: '/api/v2/stats.json', what: 'Every total on this page, with the caveat attached.' },
+  { href: '/api/v2/journals.json', what: 'All journals, with counts by signal.' },
+  { href: '/api/v2/feed.json', what: 'Status changes and rechecks as a JSON feed.' },
+  { href: '/api/v2/papers.jsonl', what: 'Every paper with its reports, one per line.' },
+];
+---
+
+<ul>
+  {
+    files.map((f) => (
+      <li>
+        <a class="mono" href={f.href}>{f.href}</a>
+        <span>{f.what}</span>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  li {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0 var(--s-5);
+    padding: var(--s-1) var(--s-4);
+  }
+  li + li {
+    border-top: var(--rule);
+  }
+  a {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    min-height: 2.5rem;
+  }
+  span {
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  @media (max-width: 40rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr);
+      padding-bottom: var(--s-3);
+    }
+  }
+</style>

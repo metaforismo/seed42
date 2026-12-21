@@ -10,6 +10,55 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+function parseRetryAfter(value) {
+  if (!value) return null;
+  const trimmed = String(value).trim();
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    return Math.min(60_000, Math.max(1000, Number(trimmed) * 1000));
+  }
+  const dateMs = Date.parse(trimmed);
+  if (!Number.isNaN(dateMs)) {
+    return Math.min(60_000, Math.max(1000, dateMs - Date.now()));
+  }
+  return null;
+}
+
+/**
+ * Fetch a URL with a per-request timeout and retries on network errors, HTTP 429, and 5xx.
+ * Returns the Response on success or non-retryable HTTP status (e.g. 404).
+ */
+export async function fetchWithRetry(url, { headers = {}, timeoutMs = 20_000, attempts = 4, label = url } = {}) {
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const backoff = Math.min(60_000, 1000 * 2 ** (attempt - 1) * 2.5);
+    try {
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+      if (res.status === 429 || res.status >= 500) {
+        const wait = parseRetryAfter(res.headers.get('retry-after')) ?? backoff;
+        res.body?.cancel?.().catch(() => {});
+        lastError = new Error(`${label}: HTTP ${res.status}`);
+        if (attempt < attempts) {
+          console.warn(`${label}: HTTP ${res.status}, retrying in ${(wait / 1000).toFixed(1)}s (attempt ${attempt}/${attempts})`);
+          await sleep(wait);
+          continue;
+        }
+        throw lastError;
+      }
+      return res;
+    } catch (err) {
+      if (err === lastError) throw err;
+      lastError = err;
+      if (attempt < attempts) {
+        console.warn(`${label}: ${err.name || 'Error'}: ${err.message}, retrying in ${(backoff / 1000).toFixed(1)}s (attempt ${attempt}/${attempts})`);
+        await sleep(backoff);
+        continue;
+      }
+      throw new Error(`${label}: failed after ${attempts} attempts (${err.message})`, { cause: err });
+    }
+  }
+  throw lastError ?? new Error(`${label}: gave up after ${attempts} attempts`);
+}
+
 export const normDoi = (doi) =>
   String(doi)
     .trim()
@@ -154,6 +203,7 @@ export function mergeFlags(existing, fresh, today) {
  * quotes. Returns an array of objects keyed by the header row.
  */
 export function parseCsv(text) {
+  text = String(text ?? '').replace(/^\uFEFF/, '');
   const rows = [];
   let row = [];
   let field = '';
@@ -213,14 +263,17 @@ export async function fillTitles(flags, { log = console.log } = {}) {
   const missing = flags.filter((f) => !f.paper?.title);
   for (const f of missing) {
     try {
-      const res = await fetch(`https://api.crossref.org/works/${encodeURIComponent(f.doi)}`, {
+      const res = await fetchWithRetry(`https://api.crossref.org/works/${encodeURIComponent(f.doi)}`, {
         headers: { 'User-Agent': 'seed42-registry-importer (+https://github.com/metaforismo/seed42)' },
+        timeoutMs: 15_000,
+        attempts: 2,
+        label: `Crossref title ${f.doi}`,
       });
       if (res.ok) {
         const m = (await res.json()).message ?? {};
         const title = mapFlag({ ...f, source_id: '0', paper: { title: m.title?.[0] } }).paper?.title;
         if (title) {
-          f.paper = { title, ...f.paper, title };
+          f.paper = { ...f.paper, title };
           if (!f.paper.journal && m['container-title']?.[0]) f.paper.journal = m['container-title'][0];
           log(`title for ${f.doi} filled from Crossref`);
         }

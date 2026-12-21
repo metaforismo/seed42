@@ -205,6 +205,64 @@ if (existsSync(editorialDir)) {
 }
 if (flagIds.size && writtenUp < flagIds.size) warn('v2', `${flagIds.size - writtenUp} of ${flagIds.size} flags have no Seed42 write-up yet; they show the source's headline as a quote`);
 
+if (existsSync(resolve(dist, 'api/v2/stats.json'))) {
+  const stats = read('api/v2/stats.json');
+  if (stats.totals?.papers !== n) err('v2/stats.json', `totals.papers is ${stats.totals?.papers}, index says ${n}`);
+  if (stats.totals?.with_case !== v2.counts.with_case)
+    err('v2/stats.json', `totals.with_case is ${stats.totals?.with_case}, index says ${v2.counts.with_case}`);
+  if (stats.totals?.flags !== flagIds.size)
+    err('v2/stats.json', `totals.flags is ${stats.totals?.flags}, counted ${flagIds.size}`);
+  if (typeof stats.caveat !== 'string' || !stats.caveat.trim()) err('v2/stats.json', 'missing non-empty caveat');
+  else checkWords('v2/stats.json caveat', stats.caveat);
+}
+
+if (existsSync(resolve(dist, 'api/v2/journals.json'))) {
+  const journals = read('api/v2/journals.json');
+  if (!Array.isArray(journals.journals) || journals.total_journals !== journals.journals.length)
+    err('v2/journals.json', `total_journals (${journals.total_journals}) does not match journals.length (${journals.journals?.length})`);
+  if (typeof journals.caveat !== 'string' || !journals.caveat.trim()) err('v2/journals.json', 'missing non-empty caveat');
+  else checkWords('v2/journals.json caveat', journals.caveat);
+}
+
+if (existsSync(resolve(dist, 'api/v2/feed.json'))) {
+  const feed = read('api/v2/feed.json');
+  if (feed.version !== 'https://jsonfeed.org/version/1.1')
+    err('v2/feed.json', `version must be https://jsonfeed.org/version/1.1, got ${feed.version}`);
+  if (!Array.isArray(feed.items)) err('v2/feed.json', 'items must be an array');
+}
+
+if (existsSync(resolve(dist, 'api/v2/queue.json'))) {
+  const queue = read('api/v2/queue.json');
+  const paperByDoi = new Map(papers.map((p) => [p.doi, p]));
+  if (!Array.isArray(queue.items)) {
+    err('v2/queue.json', 'items must be an array');
+  } else {
+    if (queue.count !== queue.items.length)
+      err('v2/queue.json', `count (${queue.count}) does not match items.length (${queue.items.length})`);
+    if (typeof queue.counts?.total_eligible !== 'number' || queue.counts.total_eligible < queue.count)
+      err('v2/queue.json', `counts.total_eligible (${queue.counts?.total_eligible}) must be >= count (${queue.count})`);
+    for (const item of queue.items) {
+      const p = paperByDoi.get(item.doi);
+      if (!p) {
+        err('v2/queue.json', `queued DOI ${item.doi} is not in papers.jsonl`);
+        continue;
+      }
+      if (p.case) err('v2/queue.json', `queued DOI ${item.doi} already has case ${p.case.id}`);
+      if (p.notices?.retracted) err('v2/queue.json', `queued DOI ${item.doi} is retracted`);
+    }
+  }
+}
+
+const pagesSitemapPath = resolve(dist, 'sitemaps/pages.xml');
+if (!existsSync(pagesSitemapPath)) {
+  warn('sitemaps/pages.xml', 'missing from dist');
+} else {
+  const xml = readFileSync(pagesSitemapPath, 'utf8');
+  for (const path of ['/queue/', '/stats/', '/check/', '/submit/']) {
+    if (!xml.includes(`${path}</loc>`)) err('sitemaps/pages.xml', `missing ${path}`);
+  }
+}
+
 for (const w of warnings) console.warn(`warn  ${w}`);
 for (const e of errors) console.error(`error ${e}`);
 console.log(`\n${cases.length} cases, ${leads.length} leads, ${sweeps.length} sweeps, ${papers.length} papers, ${flagIds.size} flags: ${errors.length} errors, ${warnings.length} warnings`);

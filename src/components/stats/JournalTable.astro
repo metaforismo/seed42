@@ -1,0 +1,469 @@
+---
+/**
+ * The journals ledger. The first rows are server-rendered, so the table works and is indexable without JavaScript.
+ * Searching, sorting or asking for more rows loads /api/v2/journals.json once and rebuilds the body by cloning a
+ * server-rendered row and filling it with textContent, so the two versions share one markup and one set of styles.
+ */
+import Bar from './Bar.astro';
+import { fmtInt, papersSearchUrl } from './format';
+import { SIGNALS } from '../../lib/taxonomy';
+import type { JournalStat } from '../../lib/stats';
+
+interface Props {
+  journals: JournalStat[];
+  /** All journals in the registry, not only the ones rendered here. */
+  count: number;
+}
+const { journals, count } = Astro.props;
+const max = Math.max(1, ...journals.map((j) => j.total));
+const labels = Object.fromEntries(Object.entries(SIGNALS).map(([id, s]) => [id, s.label]));
+---
+
+<div class="jr" data-journals data-max={max} data-count={count} data-labels={JSON.stringify(labels)}>
+  <div class="tools" data-tools>
+    <div class="find">
+      <label for="jr-q">Find a journal</label>
+      <input id="jr-q" type="search" autocomplete="off" spellcheck="false" placeholder={`Search ${fmtInt(count)} journals`} data-q />
+    </div>
+    <fieldset>
+      <legend>Sort by</legend>
+      <div class="sorts">
+        <button type="button" aria-pressed="true" data-sort="total">Most papers</button>
+        <button type="button" aria-pressed="false" data-sort="retracted">Most retracted</button>
+        <button type="button" aria-pressed="false" data-sort="citations_total">Most cited</button>
+      </div>
+    </fieldset>
+  </div>
+
+  <table role="table" aria-labelledby="journals-h">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th role="columnheader" scope="col">Journal</th>
+        <th role="columnheader" scope="col" class="num c-papers">Papers</th>
+        <th role="columnheader" scope="col" class="num">Cases</th>
+        <th role="columnheader" scope="col" class="num">Retracted</th>
+        <th role="columnheader" scope="col" class="num">Outcome-changing</th>
+        <th role="columnheader" scope="col" class="num">Citations</th>
+        <th role="columnheader" scope="col" class="c-sig">Most common signal</th>
+      </tr>
+    </thead>
+    <tbody role="rowgroup" data-body>
+      {
+        journals.map((j) => (
+          <tr role="row">
+            <th role="rowheader" scope="row" class="c-name">
+              <a href={papersSearchUrl(j.journal)} data-f="journal">{j.journal}</a>
+            </th>
+            <td role="cell" class="c-papers">
+              <span class="papers">
+                <Bar cases={j.cases} flags={j.flags_only} max={max} />
+                <span class="papers-n" data-f="total">{fmtInt(j.total)}</span>
+              </span>
+            </td>
+            <td role="cell" class:list={['num', { zero: !j.cases }]} data-label="Cases" data-f="cases">{fmtInt(j.cases)}</td>
+            <td role="cell" class:list={['num', j.retracted ? 'red' : 'zero']} data-label="Retracted" data-f="retracted">{fmtInt(j.retracted)}</td>
+            <td role="cell" class:list={['num', { zero: !j.changes_outcome }]} data-label="Outcome" data-f="changes_outcome">{fmtInt(j.changes_outcome)}</td>
+            <td role="cell" class:list={['num', { zero: !j.citations_total }]} data-label="Citations" data-f="citations_total">{fmtInt(j.citations_total)}</td>
+            <td role="cell" class="c-sig" data-f="signal">{j.top_signal ? SIGNALS[j.top_signal].label : 'None'}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+
+  <div class="foot">
+    <p role="status" data-status>Showing {fmtInt(journals.length)} of {fmtInt(count)} journals, most papers first.</p>
+    <button class="btn" type="button" data-more hidden={journals.length >= count}>Show more journals</button>
+    <noscript><a href="/api/v2/journals.json">All journals as JSON</a></noscript>
+  </div>
+</div>
+
+<script>
+  import { fmtInt, papersSearchUrl } from './format';
+  import type { JournalStat } from '../../lib/stats';
+
+  type SortKey = 'total' | 'retracted' | 'citations_total';
+  /** Stacked rows on a phone are tall, so they come ten at a time. */
+  const PAGE = matchMedia('(max-width: 40rem)').matches ? 10 : 30;
+  const SORT_TEXT: Record<SortKey, string> = {
+    total: 'most papers first',
+    retracted: 'most retracted first',
+    citations_total: 'most cited first',
+  };
+  const norm = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/&/g, ' and ')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+
+  document.querySelectorAll<HTMLElement>('[data-journals]').forEach((root) => {
+    const body = root.querySelector<HTMLElement>('[data-body]')!;
+    const input = root.querySelector<HTMLInputElement>('[data-q]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const more = root.querySelector<HTMLButtonElement>('[data-more]')!;
+    const sorts = [...root.querySelectorAll<HTMLButtonElement>('[data-sort]')];
+    const template = body.querySelector('tr');
+    if (!template) return;
+    const row = template.cloneNode(true) as HTMLTableRowElement;
+    const labels: Record<string, string> = JSON.parse(root.dataset.labels ?? '{}');
+    const count = Number(root.dataset.count) || 0;
+    if (body.children.length > PAGE) {
+      while (body.children.length > PAGE) body.lastElementChild!.remove();
+      status.textContent = `Showing ${fmtInt(PAGE)} of ${fmtInt(count)} journals, ${SORT_TEXT.total}.`;
+      more.hidden = false;
+    }
+    const max = Number(root.dataset.max) || 1;
+
+    let sort: SortKey = 'total';
+    let shown = PAGE;
+    let all: (JournalStat & { hay: string })[] | null = null;
+    let loading: Promise<void> | null = null;
+
+    const load = () =>
+      (loading ??= (async () => {
+        const r = await fetch('/api/v2/journals.json');
+        if (!r.ok) throw new Error(`journals ${r.status}`);
+        const d = (await r.json()) as { journals: JournalStat[] };
+        all = d.journals.map((j) => ({ ...j, hay: norm(j.journal) }));
+      })().catch((e) => {
+        loading = null;
+        throw e;
+      }));
+
+    function build(j: JournalStat) {
+      const tr = row.cloneNode(true) as HTMLTableRowElement;
+      const cell = (f: string) => tr.querySelector<HTMLElement>(`[data-f="${f}"]`)!;
+      const name = cell('journal') as HTMLAnchorElement;
+      name.textContent = j.journal;
+      name.href = papersSearchUrl(j.journal);
+      cell('total').textContent = fmtInt(j.total);
+      for (const k of ['cases', 'retracted', 'changes_outcome', 'citations_total'] as const) {
+        const td = cell(k);
+        td.textContent = fmtInt(j[k]);
+        td.classList.toggle('zero', !j[k]);
+        if (k === 'retracted') td.classList.toggle('red', j[k] > 0);
+      }
+      cell('signal').textContent = j.top_signal ? (labels[j.top_signal] ?? j.top_signal) : 'None';
+      const bars: [string, number][] = [
+        ['[data-bar-cases]', j.cases],
+        ['[data-bar-flags]', j.flags_only],
+      ];
+      for (const [sel, n] of bars) {
+        const b = tr.querySelector<HTMLElement>(sel)!;
+        b.style.width = `${(n / max) * 100}%`;
+        b.hidden = !n;
+      }
+      return tr;
+    }
+
+    function render() {
+      if (!all) return;
+      const words = norm(input.value).split(' ').filter(Boolean);
+      const hits = all
+        .filter((j) => words.every((w) => j.hay.includes(w)))
+        .sort((a, b) => b[sort] - a[sort] || b.total - a.total || a.journal.localeCompare(b.journal));
+      body.replaceChildren(...hits.slice(0, shown).map(build));
+      const n = Math.min(shown, hits.length);
+      more.hidden = n >= hits.length;
+      status.textContent = !hits.length
+        ? 'No journal in the registry matches that. Only journals with a listed paper appear here.'
+        : words.length
+          ? `Showing ${fmtInt(n)} of ${fmtInt(hits.length)} matching journals, ${SORT_TEXT[sort]}.`
+          : `Showing ${fmtInt(n)} of ${fmtInt(hits.length)} journals, ${SORT_TEXT[sort]}.`;
+    }
+
+    const update = async () => {
+      if (!all) status.textContent = 'Loading all journals…';
+      try {
+        await load();
+        render();
+      } catch {
+        status.textContent = 'Couldn’t load the full list, so the rows above have not changed. Check your connection and try again.';
+      }
+    };
+
+    let timer = 0;
+    input.addEventListener('focus', () => void load().catch(() => {}), { once: true });
+    input.addEventListener('input', () => {
+      shown = PAGE;
+      clearTimeout(timer);
+      timer = window.setTimeout(() => void update(), 120);
+    });
+    sorts.forEach((b) =>
+      b.addEventListener('click', () => {
+        const press = (on: SortKey) => {
+          sort = on;
+          sorts.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.sort === on)));
+        };
+        shown = PAGE;
+        press(b.dataset.sort as SortKey);
+        // If the full list cannot load, the rows are still in their first order: say so on the buttons too.
+        void update().then(() => {
+          if (!all) press('total');
+        });
+      }),
+    );
+    more.addEventListener('click', async () => {
+      const from = body.children.length;
+      shown += PAGE;
+      await update();
+      // Keep the keyboard where the new rows start
+      if (body.children.length > from) body.children[from].querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
+      else if (!all) shown -= PAGE;
+    });
+  });
+</script>
+
+<style>
+  .jr {
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--s-4) var(--s-6);
+    padding: var(--s-4);
+    border-bottom: var(--rule-strong);
+  }
+  /* The controls need JavaScript; without it the table simply stands as rendered */
+  :global(html:not(.js)) .tools,
+  :global(html:not(.js)) .foot .btn {
+    display: none;
+  }
+  .find {
+    flex: 1 1 16rem;
+    max-width: 26rem;
+  }
+  label,
+  legend {
+    display: block;
+    margin-bottom: var(--s-1);
+    padding: 0;
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 88%;
+    color: var(--ink-2);
+  }
+  input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0 var(--s-3);
+    font: inherit;
+    font-size: 1rem;
+    color: var(--ink);
+    background: var(--sheet);
+    border: 1px solid var(--ink-3);
+    border-radius: var(--radius);
+  }
+  input::placeholder {
+    color: var(--ink-3);
+    opacity: 1;
+  }
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .sorts {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .sorts button {
+    min-height: 2.75rem;
+    margin-left: -1px;
+    padding: 0 var(--s-4);
+    font: inherit;
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+    color: var(--ink);
+    background: var(--sheet);
+    border: 1px solid var(--grid-2);
+    cursor: pointer;
+  }
+  .sorts button:first-child {
+    margin-left: 0;
+  }
+  .sorts button:hover {
+    background: var(--ballpoint-wash);
+  }
+  .sorts button[aria-pressed='true'] {
+    position: relative;
+    z-index: 1;
+    color: var(--ballpoint);
+    background: var(--ballpoint-wash);
+    border-color: var(--ballpoint);
+    box-shadow: inset 0 0 0 1px var(--ballpoint);
+  }
+  .sorts button:focus-visible {
+    z-index: 2;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--t-sm);
+  }
+  th,
+  td {
+    padding: 0.55rem var(--s-3);
+    text-align: left;
+  }
+  th:first-child {
+    padding-left: var(--s-4);
+  }
+  thead th {
+    background: var(--gutter);
+    border-bottom: var(--rule-strong);
+    font-weight: 650;
+    font-stretch: 82%;
+    line-height: 1.2;
+    color: var(--ink-2);
+    vertical-align: bottom;
+  }
+  tbody tr + tr > * {
+    border-top: var(--rule);
+  }
+  tbody tr:hover > * {
+    background: var(--ballpoint-wash);
+  }
+  .num {
+    text-align: right;
+  }
+  tbody .num,
+  .papers-n {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+  .c-name {
+    width: 30%;
+    font-size: 0.9375rem;
+    font-weight: 560;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .c-name a {
+    color: var(--ink);
+    text-decoration-color: var(--grid-2);
+  }
+  .c-name a:hover {
+    color: var(--ballpoint);
+    text-decoration-color: currentColor;
+  }
+  td.c-papers {
+    width: 22%;
+  }
+  .papers {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 3rem;
+    align-items: center;
+    gap: var(--s-2);
+  }
+  .papers-n {
+    text-align: right;
+    font-weight: 500;
+  }
+  .c-sig {
+    color: var(--ink-2);
+    font-stretch: 88%;
+  }
+  .zero {
+    color: var(--ink-3);
+  }
+  .red {
+    color: var(--redpen);
+    font-weight: 500;
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    min-height: 4rem;
+    padding: var(--s-3) var(--s-4);
+    background: var(--gutter);
+    border-top: var(--rule-strong);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .foot p {
+    margin: 0;
+  }
+  .foot .btn {
+    font-size: var(--t-sm);
+  }
+  .foot .btn[hidden] {
+    display: none;
+  }
+
+  @media (max-width: 60rem) {
+    table,
+    tbody {
+      display: block;
+    }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    tbody tr {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--s-2) var(--s-3);
+      padding: var(--s-3) var(--s-4);
+    }
+    tbody tr + tr {
+      border-top: var(--rule);
+    }
+    tbody tr > *,
+    tbody tr > th:first-child,
+    tbody tr + tr > * {
+      width: auto;
+      padding: 0;
+      border: 0;
+    }
+    tbody tr:hover > * {
+      background: none;
+    }
+    .c-name,
+    td.c-papers,
+    td.c-sig {
+      grid-column: 1 / -1;
+    }
+    td.c-sig {
+      order: 1;
+      font-size: var(--t-xs);
+    }
+    td.c-sig::before {
+      content: 'Most common signal: ';
+    }
+    td[data-label] {
+      order: 2;
+      text-align: left;
+    }
+    td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      font-family: var(--font-sans);
+      font-size: var(--t-xs);
+      font-weight: 400;
+      font-stretch: 85%;
+      color: var(--ink-2);
+    }
+  }
+  @media (max-width: 40rem) {
+    .sorts button {
+      padding-inline: var(--s-3);
+      font-stretch: 80%;
+    }
+  }
+</style>

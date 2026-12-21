@@ -10,6 +10,11 @@
  * `size="sm"` (default) is the compact version used in grids. `size="lg"` adds a pen note,
  * and `caption` adds the visible explanation of what is real and what is drawn.
  * Pen notes only appear on `lg`, so a grid of specimens never shows more than the brand's two per screen.
+ *
+ * `inspect` (used by /signals) adds two things. A switch between "As printed", the example as a reader of the
+ * paper would meet it, and "Marked up", with the highlighter, the pen and our working. And a formula bar that
+ * reads whichever part is hovered or focused. Elements with `data-mk` are ours and leave the printed view;
+ * elements with `data-read` are readable. Without JavaScript the specimen stays marked up, with no controls.
  */
 import type { SignalId } from '../lib/taxonomy';
 
@@ -17,8 +22,11 @@ interface Props {
   id: SignalId;
   size?: 'sm' | 'lg';
   caption?: boolean;
+  inspect?: boolean;
 }
-const { id, size = 'sm', caption = false } = Astro.props;
+const { id, size = 'sm', caption = false, inspect = false } = Astro.props;
+/** Attributes for a readable part: a cell reference and what the formula bar says about it. */
+const read = (ref: string, text: string) => (inspect ? { 'data-ref': ref, 'data-read': text, tabindex: 0 } : {});
 
 const alt: Record<SignalId, string> = {
   'rng-fingerprint':
@@ -84,8 +92,16 @@ const bands = [
 const bars = [40, 72, 55, 90, 63];
 ---
 
-<figure class:list={['spec', `spec--${id}`, `spec--${size}`]}>
-  <div class="art" role="img" aria-label={alt[id]}>
+<figure class:list={['spec', `spec--${id}`, `spec--${size}`, { 'spec--inspect': inspect }]} data-specimen={inspect ? '' : undefined}>
+  {
+    inspect && (
+      <div class="modes" role="group" aria-label="How to show this example">
+        <button type="button" aria-pressed="false" data-mode="printed">As printed</button>
+        <button type="button" aria-pressed="true" data-mode="marked">Marked up</button>
+      </div>
+    )
+  }
+  <div class="art" role={inspect ? 'group' : 'img'} aria-label={alt[id]}>
     {
       id === 'rng-fingerprint' && (
         <div class="sheet" style="--cols:2">
@@ -93,17 +109,19 @@ const bars = [40, 72, 55, 90, 63];
           <span class="h">A</span>
           <span class="h">B</span>
           <span class="h" />
-          <span class="c head">seed(42)</span>
+          <span class="c head" data-mk>seed(42)</span>
           <span class="c head">reported</span>
-          <span class="h">1</span>
-          <span class="c"><mark>0.37454</mark></span>
-          <span class="c"><mark>0.37454</mark></span>
-          <span class="h">2</span>
-          <span class="c"><mark>0.95071</mark></span>
-          <span class="c"><mark>0.95071</mark></span>
-          <span class="h">3</span>
-          <span class="c"><mark>0.73199</mark></span>
-          <span class="c"><mark>0.73199</mark></span>
+          {['0.37454', '0.95071', '0.73199'].map((v, i) => (
+            <>
+              <span class="h">{i + 1}</span>
+              <span class="c" data-mk {...read(`A${i + 1}`, `Output ${i + 1} of np.random.seed(42); np.random.rand(3): ${v}`)}>
+                <mark>{v}</mark>
+              </span>
+              <span class="c" {...read(`B${i + 1}`, `Reported as measured: ${v}. The same as A${i + 1}.`)}>
+                <mark>{v}</mark>
+              </span>
+            </>
+          ))}
         </div>
       )
     }
@@ -117,23 +135,23 @@ const bars = [40, 72, 55, 90, 63];
           <span class="h" />
           <span class="c head">Group 1</span>
           <span class="c head">Group 2</span>
-          <span class="c head">Gap</span>
+          <span class="c head" data-mk>Gap</span>
           <span class="h">1</span>
-          <span class="c">93.<mark>84337</mark></span>
-          <span class="c">85.<mark>84337</mark></span>
-          <span class="c">8</span>
+          <span class="c" {...read('A1', 'Group 1: 93.84337. Look at the digits after the point.')}>93.<mark>84337</mark></span>
+          <span class="c" {...read('B1', 'Group 2: 85.84337. The same five decimals as A1.')}>85.<mark>84337</mark></span>
+          <span class="c" data-mk {...read('C1', '=A1−B1 is 8, a whole number')}>8</span>
           <span class="h">2</span>
-          <span class="c">89.<mark>75346</mark></span>
-          <span class="c">87.<mark>75346</mark></span>
-          <span class="c">2</span>
+          <span class="c" {...read('A2', 'Group 1: 89.75346')}>89.<mark>75346</mark></span>
+          <span class="c" {...read('B2', 'Group 2: 87.75346. The same five decimals as A2.')}>87.<mark>75346</mark></span>
+          <span class="c" data-mk {...read('C2', '=A2−B2 is 2, a whole number')}>2</span>
         </div>
       )
     }
     {
       id === 'duplicated-data' && (
         <div class="charts">
-          {['Fig. 2b: treated', 'Fig. 5d: control'].map((label) => (
-            <div class="chart">
+          {['Fig. 2b: treated', 'Fig. 5d: control'].map((label, n) => (
+            <div class="chart" {...read(n ? 'B1' : 'A1', `${label}. Five bars at ${bars.join(', ')}${n ? ': the same as the other panel.' : '.'}`)}>
               <div class="bars">
                 {bars.map((h, i) => (
                   <i class:list={{ hit: i === 3 }} style={`--h:${h}%`} />
@@ -148,19 +166,19 @@ const bars = [40, 72, 55, 90, 63];
     {
       id === 'image-reuse' && (
         <svg viewBox="0 0 200 82" class="spec-img" focusable="false">
-          <g transform="translate(4 2)">
+          <g transform="translate(4 2)" {...read('A1', 'Fig. 2, lane 3: the boxed region holds one strong band.')}>
             <rect width="80" height="64" class="blot" />
             {bands.map((b) => (
               <ellipse cx={b.x} cy={b.y} rx={b.rx} ry={b.ry} class="band" opacity={b.o} />
             ))}
-            <rect x="8" y="32" width="46" height="24" class="mark" />
+            <rect x="8" y="32" width="46" height="24" class="mark" data-mk />
           </g>
-          <g transform="translate(196 2) scale(-1 1)">
+          <g transform="translate(196 2) scale(-1 1)" {...read('B1', 'Fig. 5, lane 1: flip it and it is the Fig. 2 image.')}>
             <rect width="80" height="64" class="blot" />
             {bands.map((b) => (
               <ellipse cx={b.x} cy={b.y} rx={b.rx} ry={b.ry} class="band" opacity={b.o} />
             ))}
-            <rect x="8" y="32" width="46" height="24" class="mark" />
+            <rect x="8" y="32" width="46" height="24" class="mark" data-mk />
           </g>
           <text x="4" y="79" class="lbl">Fig. 2: lane 3</text>
           <text x="196" y="79" text-anchor="end" class="lbl">Fig. 5: lane 1</text>
@@ -170,7 +188,7 @@ const bars = [40, 72, 55, 90, 63];
     {
       id === 'paper-mill-text' && (
         <p class="quote">
-          …recent applications of <mark>counterfeit consciousness</mark> in tumour imaging have…
+          …recent applications of <mark {...read('A1', 'The standard term is “artificial intelligence”.')}>counterfeit consciousness</mark> in tumour imaging have…
         </p>
       )
     }
@@ -178,13 +196,13 @@ const bars = [40, 72, 55, 90, 63];
       id === 'impossible-statistics' && (
         <div class="calc">
           <span class="dim">n = 12, answers 1 to 7</span>
-          <span>
+          <span {...read('A1', 'The value as printed: a mean of 3.47 from 12 whole-number answers.')}>
             reported mean <b>3.47</b>
           </span>
-          <span>
+          <span data-mk {...read('A2', '=3.47*12 is 41.64. A sum of whole numbers cannot have decimals.')}>
             3.47 × 12 = <b class="red">41.64</b>
           </span>
-          <span class="dim">only whole sums are possible: 41 gives 3.42, 42 gives 3.50</span>
+          <span class="dim" data-mk>only whole sums are possible: 41 gives 3.42, 42 gives 3.50</span>
         </div>
       )
     }
@@ -201,11 +219,11 @@ const bars = [40, 72, 55, 90, 63];
             <span class="c head">Replicate 2</span>
             <span class="c head">Replicate 3</span>
             <span class="h">1</span>
-            <span class="c">0.693</span>
-            <span class="c">0.821</span>
-            <span class="c"><mark>0.757</mark></span>
+            <span class="c" {...read('A1', 'Replicate 1: 0.693')}>0.693</span>
+            <span class="c" {...read('B1', 'Replicate 2: 0.821')}>0.821</span>
+            <span class="c" {...read('C1', '=(A1+B1)/2 is 0.757, exactly what is printed')}><mark>0.757</mark></span>
           </div>
-          <p class="fx">
+          <p class="fx" data-mk>
             <span class="dim">C1 =</span> (A1 + B1) ÷ 2 <span class="dim">=</span> <mark>0.757</mark>
           </p>
         </div>
@@ -215,12 +233,12 @@ const bars = [40, 72, 55, 90, 63];
       id === 'reporting-error' && (
         <div class="report">
           <p class="line dim">Table 2. Response to treatment</p>
-          <p class="line">
+          <p class="line" {...read('A2', '=18/60 is 0.30, so the row should read 30%, not 35%.')}>
             Responded: <b>18 of 60</b> (
             <span class="struck">35%</span>
-            <span class="fix" aria-hidden="true">30%</span>)
+            <span class="fix" aria-hidden="true" data-mk>30%</span>)
           </p>
-          <p class="line dim">18 ÷ 60 = 0.30</p>
+          <p class="line dim" data-mk>18 ÷ 60 = 0.30</p>
         </div>
       )
     }
@@ -228,14 +246,22 @@ const bars = [40, 72, 55, 90, 63];
       id === 'reagent-mismatch' && (
         <div class="align">
           <p class="dim">Table S2. Primers</p>
-          <p class="seq"><span class="tag">GAPDH fwd</span> <span class="nw">5′ <mark>GCTGACAAGTTCCTGA</mark> 3′</span></p>
-          <p class="seq ruler" aria-hidden="true"><span class="tag" /> <span>|||||||||||||||| </span></p>
-          <p class="seq"><span class="tag">in ACTB</span> <span class="nw">5′ <mark>GCTGACAAGTTCCTGA</mark> 3′</span></p>
+          <p class="seq" {...read('A1', 'Listed in the paper as the forward primer for GAPDH.')}><span class="tag">GAPDH fwd</span> <span class="nw">5′ <mark>GCTGACAAGTTCCTGA</mark> 3′</span></p>
+          <p class="seq ruler" aria-hidden="true" data-mk><span class="tag" /> <span>|||||||||||||||| </span></p>
+          <p class="seq" data-mk {...read('A2', 'The same 16 bases sit in ACTB, a different gene.')}><span class="tag">in ACTB</span> <span class="nw">5′ <mark>GCTGACAAGTTCCTGA</mark> 3′</span></p>
         </div>
       )
     }
   </div>
-  {size === 'lg' && <span class="pen" aria-hidden="true">{pens[id]}</span>}
+  {
+    inspect && (
+      <div class="fbar" aria-live="polite">
+        <span class="fref" data-fref>fx</span>
+        <span class="ftext" data-ftext>Point at or tab to part of the example to read it.</span>
+      </div>
+    )
+  }
+  {size === 'lg' && <span class="pen" aria-hidden="true" data-mk>{pens[id]}</span>}
   {
     caption && (
       <figcaption>
@@ -251,10 +277,47 @@ const bars = [40, 72, 55, 90, 63];
   }
 </figure>
 
+<script>
+  const HINT = 'Point at or tab to part of the example to read it.';
+  document.querySelectorAll<HTMLElement>('[data-specimen]').forEach((spec) => {
+    const ref = spec.querySelector<HTMLElement>('[data-fref]')!;
+    const text = spec.querySelector<HTMLElement>('[data-ftext]')!;
+    const buttons = spec.querySelectorAll<HTMLButtonElement>('[data-mode]');
+    const clear = () => {
+      spec.querySelector('[data-on]')?.removeAttribute('data-on');
+      ref.textContent = 'fx';
+      text.textContent = HINT;
+    };
+    const show = (e: Event) => {
+      const part = (e.target as Element).closest('[data-read]');
+      if (!part) return;
+      spec.querySelector('[data-on]')?.removeAttribute('data-on');
+      part.setAttribute('data-on', '');
+      ref.textContent = part.getAttribute('data-ref');
+      // In the printed view the formula bar shows the value only, not our reading of it.
+      text.textContent = spec.hasAttribute('data-printed') ? part.textContent!.replace(/\s+/g, ' ').trim() : part.getAttribute('data-read');
+    };
+    spec.addEventListener('pointerover', show);
+    spec.addEventListener('focusin', show);
+    spec.addEventListener('click', show);
+    const set = (printed: boolean) => {
+      spec.toggleAttribute('data-printed', printed);
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'printed') === printed)));
+      // Blank cells must not be tab stops.
+      spec.querySelectorAll('[data-mk][data-read]').forEach((c) => c.setAttribute('tabindex', printed ? '-1' : '0'));
+      clear();
+    };
+    buttons.forEach((b) => b.addEventListener('click', () => set(b.dataset.mode === 'printed')));
+    // A page-wide switch (on /signals) sets every specimen at once.
+    spec.addEventListener('specimen:mode', (e) => set((e as CustomEvent<boolean>).detail));
+  });
+</script>
+
 <style>
   .spec {
     margin: 0;
     position: relative;
+    min-width: 0;
   }
   .art {
     background: var(--sheet);
@@ -350,6 +413,7 @@ const bars = [40, 72, 55, 90, 63];
 
   /* Image reuse */
   .spec-img {
+    overflow: visible;
     width: 100%;
     height: auto;
   }
@@ -478,6 +542,103 @@ const bars = [40, 72, 55, 90, 63];
   .seq.ruler {
     color: var(--ink-3);
     letter-spacing: 0.02em;
+  }
+
+  /* Inspection: the view switch, the formula bar and the printed view */
+  .modes,
+  .fbar {
+    display: none;
+  }
+  :global(.js) .modes {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--s-2);
+  }
+  .modes button {
+    min-height: 2.5rem;
+    padding: 0 var(--s-3);
+    font: inherit;
+    font-size: var(--t-xs);
+    font-weight: 650;
+    color: var(--ink);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    cursor: pointer;
+  }
+  .modes button + button {
+    margin-left: -1px;
+  }
+  .modes button[aria-pressed='true'] {
+    position: relative;
+    color: var(--sheet);
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+  :global(.js) .fbar {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    min-height: 3.5rem;
+    border: var(--rule);
+    border-top: 0;
+    background: var(--sheet);
+    font-size: var(--t-xs);
+  }
+  .fref {
+    display: grid;
+    place-items: center;
+    background: var(--gutter);
+    color: var(--ink-2);
+    font-family: var(--font-mono);
+    border-right: var(--rule);
+  }
+  .ftext {
+    align-self: center;
+    padding: var(--s-2) var(--s-3);
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .spec--inspect [data-read] {
+    cursor: crosshair;
+  }
+  .spec--inspect :global([data-on]) {
+    outline: var(--select);
+    outline-offset: -1px;
+  }
+  .art mark,
+  .struck,
+  .bars i.hit {
+    transition:
+      background-color 220ms var(--ease-out),
+      box-shadow 220ms var(--ease-out),
+      color 220ms var(--ease-out);
+  }
+  [data-mk] {
+    transition:
+      opacity 220ms var(--ease-out),
+      visibility 220ms;
+  }
+  /* As printed: what a reader of the paper would see, with nothing of ours on it */
+  [data-printed] [data-mk] {
+    opacity: 0;
+    visibility: hidden;
+  }
+  [data-printed] mark {
+    background: transparent;
+  }
+  /* In the spreadsheet our cells go blank but keep their gridlines */
+  [data-printed] .sheet > [data-mk] {
+    opacity: 1;
+    visibility: visible;
+    color: transparent;
+    pointer-events: none;
+    user-select: none;
+  }
+  [data-printed] .bars i.hit {
+    box-shadow: none;
+  }
+  [data-printed] .struck {
+    color: inherit;
+    text-decoration-color: transparent;
   }
 
   /* The reader's pen */

@@ -1,0 +1,176 @@
+---
+/**
+ * The registry in numbers. Everything here comes from getStats() at build time, the same object behind
+ * /api/v2/stats.json; the only request the page makes is /api/v2/journals.json, when a reader searches or sorts.
+ */
+import Base from '../layouts/Base.astro';
+import DataFiles from '../components/stats/DataFiles.astro';
+import JournalTable from '../components/stats/JournalTable.astro';
+import KpiSheet from '../components/stats/KpiSheet.astro';
+import SignalTable from '../components/stats/SignalTable.astro';
+import StatusSources from '../components/stats/StatusSources.astro';
+import YearChart from '../components/stats/YearChart.astro';
+import { fmtInt } from '../components/stats/format';
+import { queueCounts } from '../lib/api-v2';
+import { getPapers } from '../lib/papers';
+import { getStats } from '../lib/stats';
+import { fmtDate } from '../lib/taxonomy';
+
+const stats = await getStats();
+const papers = await getPapers();
+const { totals } = stats;
+const queue = await queueCounts();
+
+const tabs = [
+  { id: 'signals', label: 'Signals' },
+  { id: 'years', label: 'Years' },
+  { id: 'journals', label: 'Journals' },
+  { id: 'standing', label: 'Status and sources' },
+  { id: 'data', label: 'Data files' },
+];
+const built = new Date(stats.generated);
+const partYear = totals.year_max === built.getUTCFullYear();
+---
+
+<Base
+  title="By the numbers"
+  description={`${fmtInt(totals.papers)} papers with a publicly reported anomaly, counted by signal, publication year, journal, status and source. Counts show coverage, not how common anomalies are.`}
+>
+  <div class="wrap">
+    <header class="head">
+      <div>
+        <h1>By the numbers</h1>
+        <p class="lede">
+          Every paper in the registry, counted by what was reported, when and where it was published, and what has happened since.
+        </p>
+        <p class="built">Counted on <time datetime={stats.generated}>{fmtDate(built)}</time>.</p>
+      </div>
+      <div class="pencil-box caveat">
+        <p><strong>These counts show coverage, not how common anomalies are.</strong></p>
+        <p>{stats.caveat}</p>
+      </div>
+    </header>
+    <KpiSheet totals={totals} papers={papers} queueReady={queue.checkable_yes} tabs={tabs} />
+  </div>
+
+  <section class="section wrap" id="signals" aria-labelledby="signals-h">
+    <div class="section-head">
+      <h2 id="signals-h">What was reported</h2>
+      <p>
+        Papers by signal. A paper can show more than one, so the rows add up to more than {fmtInt(totals.papers)}. Outcome-changing
+        means the source says the anomaly changes a reported outcome.
+      </p>
+    </div>
+    <SignalTable signals={stats.by_signal} />
+    <p class="after">
+      Ready to rerun counts every paper with a flag that can be checked from public files. The queue lists slightly fewer: it leaves
+      out papers already retracted or covered by a Seed42 case.
+    </p>
+  </section>
+
+  <section class="section wrap" id="years" aria-labelledby="years-h">
+    <div class="section-head">
+      <h2 id="years-h">When the papers were published</h2>
+      <p>
+        By publication year, not by when the anomaly was reported. Taller years are the ones the sweeps could read most of.
+        {partYear && ` ${totals.year_max} is not over yet.`}
+      </p>
+    </div>
+    <YearChart years={stats.by_year} undated={stats.undated_papers} />
+  </section>
+
+  <section class="section wrap" id="journals" aria-labelledby="journals-h">
+    <div class="split-head">
+      <div class="section-head">
+        <h2 id="journals-h">Where they were published</h2>
+        <p>
+          Case variants and common abbreviations (such as “Nat Commun” and “PLoS One”) are merged into one row. Clicking a journal
+          opens a search for its name on the papers page.
+        </p>
+      </div>
+      <p class="pencil-box margin-note">
+        <strong>Why open-data journals sit near the top.</strong> Titles such as <i>Nature Communications</i> and <i>PLOS One</i> publish
+        many papers and ask for the data behind them, so there is more for a scanner to read.
+      </p>
+    </div>
+    <JournalTable journals={stats.top_journals} count={totals.journals_count} />
+  </section>
+
+  <section class="section wrap" id="standing" aria-labelledby="standing-h">
+    <div class="section-head">
+      <h2 id="standing-h">Status and sources</h2>
+    </div>
+    <StatusSources stats={stats} />
+  </section>
+
+  <section class="section wrap" id="data" aria-labelledby="data-h">
+    <div class="section-head">
+      <h2 id="data-h">Check these numbers</h2>
+      <p>The page is built from these files. They are free to reuse under CC BY 4.0; please carry the caveat with the counts.</p>
+    </div>
+    <DataFiles />
+  </section>
+</Base>
+
+<style>
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    gap: var(--s-6) var(--s-8);
+    align-items: end;
+    padding-block: var(--s-8) var(--s-6);
+  }
+  h1 {
+    margin-bottom: var(--s-4);
+    font-size: clamp(2.6rem, 8vw, var(--t-3xl));
+    font-weight: 400;
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+  }
+  .head .lede {
+    max-width: 44ch;
+    margin-bottom: var(--s-3);
+  }
+  .built,
+  .after {
+    margin: 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .after {
+    max-width: 46rem;
+    margin-top: var(--s-3);
+  }
+  .caveat p {
+    margin-bottom: var(--s-2);
+  }
+  .split-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    gap: var(--s-4) var(--s-7);
+    align-items: end;
+    margin-bottom: var(--s-6);
+  }
+  .split-head .section-head {
+    margin: 0;
+  }
+  .margin-note {
+    margin: 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .margin-note strong {
+    color: var(--ink);
+  }
+  @media (max-width: 60rem) {
+    .head,
+    .split-head {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 40rem) {
+    .head {
+      padding-top: var(--s-7);
+    }
+  }
+</style>

@@ -1,5 +1,5 @@
 import { getCollection } from 'astro:content';
-import { SITE, STATUSES } from '../lib/taxonomy';
+import { SIGNALS, SITE, STATUSES } from '../lib/taxonomy';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -10,11 +10,12 @@ export async function GET() {
     .flatMap((c) =>
       c.data.history.map((h, i) => ({
         id: c.id.toUpperCase(),
-        link: `${SITE.url}/cases/${c.id}`,
+        link: `${SITE.url}/cases/${c.id}/`,
         guid: `${SITE.url}/cases/${c.id}#h${i}`,
         date: h.date,
         title: `${c.id.toUpperCase()} ${STATUSES[h.status].label}: ${c.data.paper.journal} ${c.data.paper.year}`,
         text: `${h.note} Case: ${c.data.headline}`,
+        categories: [STATUSES[h.status].label, ...c.data.signals.map((s) => SIGNALS[s].label)],
       })),
     )
     .sort((a, b) => b.date.valueOf() - a.date.valueOf())
@@ -35,6 +36,7 @@ ${items
 <link>${i.link}</link>
 <guid isPermaLink="false">${i.guid}</guid>
 <pubDate>${i.date.toUTCString()}</pubDate>
+${i.categories.map((cat) => `<category>${esc(cat)}</category>`).join('\n')}
 <description>${esc(i.text)}</description>
 </item>`,
   )

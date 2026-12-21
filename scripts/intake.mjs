@@ -82,8 +82,17 @@ function nextLeadId(leadsPath = 'src/data/leads.yaml') {
   return `L-${String(max + 1).padStart(4, '0')}`;
 }
 
+const ISSUE_NUM_RE = /^\d+$/;
+const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
 async function fetchIssue(repo, issueNum) {
-  const url = `https://api.github.com/repos/${repo}/issues/${encodeURIComponent(issueNum)}`;
+  if (!REPO_RE.test(String(repo))) {
+    throw new Error(`Invalid repository name "${repo}"; expected owner/repo.`);
+  }
+  if (!ISSUE_NUM_RE.test(String(issueNum))) {
+    throw new Error(`Invalid issue number "${issueNum}"; expected digits only.`);
+  }
+  const url = `https://api.github.com/repos/${repo}/issues/${issueNum}`;
   const headers = {
     'User-Agent': USER_AGENT,
     Accept: 'application/vnd.github+json',

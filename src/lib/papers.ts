@@ -263,10 +263,31 @@ function flagReport(f: Flag, w?: Writeup): Report {
   };
 }
 
+let byDoiCache: Promise<Map<string, Paper>> | undefined;
+let byCaseIdCache: Promise<Map<string, Paper>> | undefined;
+
+function getByDoiMap(): Promise<Map<string, Paper>> {
+  return (byDoiCache ??= getPapers().then((papers) => new Map(papers.map((p) => [p.doi, p]))));
+}
+
+function getByCaseIdMap(): Promise<Map<string, Paper>> {
+  return (byCaseIdCache ??= getPapers().then((papers) => {
+    const map = new Map<string, Paper>();
+    for (const p of papers) {
+      if (p.case?.id) map.set(p.case.id.toUpperCase(), p);
+    }
+    return map;
+  }));
+}
+
 /** Look up one paper by DOI (any form: bare, doi:, https://doi.org/…). */
 export async function getPaper(doi: string): Promise<Paper | undefined> {
-  const k = normDoi(doi);
-  return (await getPapers()).find((p) => p.doi === k);
+  return (await getByDoiMap()).get(normDoi(doi));
+}
+
+/** Look up one paper by Seed42 case ID (e.g. "S42-0001" or "s42-0001"). */
+export async function getPaperByCaseId(caseId: string): Promise<Paper | undefined> {
+  return (await getByCaseIdMap()).get(caseId.trim().toUpperCase());
 }
 
 export type Checkable = 'yes' | 'partly' | 'no' | null;

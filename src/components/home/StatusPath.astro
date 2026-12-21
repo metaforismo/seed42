@@ -1,11 +1,14 @@
 ---
 /**
- * How a paper's status moves, as one compact row. Labels and meanings come from STATUSES in taxonomy.ts;
+ * How a paper's status moves, as four linked stages, each led by how many papers are in it now: the counts are
+ * the story, because nearly every paper is still in the first stage. Labels and meanings come from STATUSES in taxonomy.ts;
  * only the grouping lives here, and any status that is not grouped is appended to the last stage so a new one
- * can never go missing. The figure under a status is how many papers are in it now.
+ * can never go missing. Each status links to the papers that carry it now. A status nobody carries yet is shown
+ * with a zero and no link: /papers does not offer it as a filter, so the link would show every paper.
  */
 import Status from '../Status.astro';
-import { STATUS_IDS, type StatusId } from '../../lib/taxonomy';
+import { fmtInt } from '../stats/format';
+import { STATUS_IDS, STATUSES, type StatusId } from '../../lib/taxonomy';
 
 interface Props {
   byStatus: Record<string, number>;
@@ -20,99 +23,189 @@ const stages: { title: string; hint: string; ids: StatusId[] }[] = [
 ];
 const grouped = new Set(stages.flatMap((s) => s.ids));
 stages[stages.length - 1].ids.push(...STATUS_IDS.filter((id) => !grouped.has(id)));
-const n = (ids: StatusId[]) => ids.reduce((sum, id) => sum + (byStatus[id] ?? 0), 0);
+const n = (id: StatusId) => byStatus[id] ?? 0;
+const sum = (ids: StatusId[]) => ids.reduce((t, id) => t + n(id), 0);
 ---
 
 <ol class="path">
   {
     stages.map((s, i) => (
-      <li>
-        <p class="path-title">
-          <span class="pin" aria-hidden="true">{i + 1}</span>
-          {s.title}
+      <li class="stage">
+        <h3 class="stage-title">
+          <span class="pin" aria-hidden="true">
+            {i + 1}
+          </span>
+          <span class="stage-name">{s.title}</span>
+          {i < stages.length - 1 && (
+            <svg class="flow" viewBox="0 0 10 10" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
+              <path d="M3 1 L8.5 5 L3 9" />
+            </svg>
+          )}
+        </h3>
+        <p class="stage-n mono">
+          {fmtInt(sum(s.ids))}
+          <span class="visually-hidden">{sum(s.ids) === 1 ? ' paper' : ' papers'}</span>
         </p>
-        <p class="path-marks">
-          {s.ids.map((id) => (
-            <Status id={id} size="sm" tooltip />
-          ))}
-        </p>
-        <p class="path-hint">{s.hint}</p>
-        <p class="path-count mono">
-          {n(s.ids).toLocaleString('en-GB')} {n(s.ids) === 1 ? 'paper' : 'papers'}
-        </p>
+        <p class="stage-hint">{s.hint}</p>
+        <ul class:list={{ many: s.ids.length > 2 }}>
+          {s.ids.map((id) => {
+            const count = n(id);
+            const Row = count ? 'a' : 'span';
+            return (
+              <li>
+                <Row class="row" href={count ? `/papers?status=${id}` : undefined} title={STATUSES[id].explain}>
+                  <Status id={id} size="sm" tooltip={false} />
+                  {s.ids.length === 1 && count ? (
+                    <span class="row-go">See {count === 1 ? 'the paper' : 'these papers'}</span>
+                  ) : (
+                    <span class:list={['mono', 'row-n', { zero: !count }]}>
+                      {fmtInt(count)}
+                      <span class="visually-hidden">{count === 1 ? ' paper' : ' papers'}</span>
+                    </span>
+                  )}
+                </Row>
+              </li>
+            );
+          })}
+        </ul>
       </li>
     ))
   }
 </ol>
 
 <style>
-  .path {
+  .path,
+  .stage ul {
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+  .path {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 0.95fr) minmax(0, 1.1fr) minmax(0, 1.5fr);
     background: var(--sheet);
     border: var(--rule-strong);
   }
-  .path li {
+  .stage {
     display: flex;
     flex-direction: column;
-    gap: var(--s-2);
-    padding: var(--s-4) var(--s-5);
+    min-width: 0;
   }
-  .path li + li {
+  .stage + .stage {
     border-left: var(--rule);
   }
-  .path p {
-    margin: 0;
-  }
-  .path-title {
+  .stage-title {
     display: flex;
     align-items: center;
     gap: var(--s-2);
+    padding: var(--s-4) 0 0 var(--s-4);
+    font-family: var(--font-sans);
+    font-size: var(--t-base);
     font-weight: 650;
+    letter-spacing: 0;
   }
-  .path .pin {
-    --pin: 1.5rem;
-    font-size: 0.8rem;
+  .stage .pin {
+    --pin: 1.6rem;
+    font-size: 0.85rem;
   }
-  .path-marks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-2);
-    min-height: 2rem;
-    align-items: flex-start;
+  /* The pen line that carries one stage into the next: a rule with an arrowhead at the cell edge */
+  .flow {
+    flex: 1;
+    min-width: 1rem;
+    height: 0.75rem;
+    margin-inline: var(--s-1) var(--s-1);
+    fill: none;
+    stroke: var(--ballpoint);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    background: linear-gradient(var(--ballpoint), var(--ballpoint)) 0 50% / calc(100% - 3px) 1.5px no-repeat;
   }
-  .path-hint {
+  .stage .stage-n {
+    margin: 0;
+    padding: var(--s-4) var(--s-4) 0;
+    font-size: clamp(2.25rem, 4vw, 3.25rem);
+    line-height: 1;
+    letter-spacing: -0.045em;
+  }
+  .stage-hint {
+    margin: 0;
+    padding: var(--s-2) var(--s-4) var(--s-4);
     font-size: var(--t-sm);
-    color: var(--ink-2);
     line-height: 1.4;
+    color: var(--ink-2);
   }
-  .path-count {
-    margin-top: auto !important;
-    padding-top: var(--s-2);
+  .stage ul {
+    margin-top: auto;
+  }
+  .stage ul.many {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .many li:nth-child(even) {
+    border-left: var(--rule);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    min-height: 2.75rem;
+    padding: var(--s-1) var(--s-4);
+    border-top: var(--rule);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .row-go {
     font-size: var(--t-sm);
+    font-weight: 600;
+    color: var(--ballpoint);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+  .row-n {
+    font-size: var(--t-base);
+    font-weight: 500;
+  }
+  .zero {
+    color: var(--ink-3);
+    font-weight: 400;
+  }
+  a.row:hover {
+    background: var(--ballpoint-wash);
+  }
+  a.row:hover .row-n {
+    color: var(--ballpoint);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  a.row:focus-visible {
+    outline-offset: -2px;
   }
 
   @media (max-width: 64rem) {
     .path {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .path li:nth-child(odd) {
+    .stage:nth-child(odd) {
       border-left: 0;
     }
-    .path li:nth-child(n + 3) {
-      border-top: var(--rule);
+    .stage:nth-child(n + 3) {
+      border-top: var(--rule-strong);
     }
   }
   @media (max-width: 36rem) {
     .path {
       grid-template-columns: minmax(0, 1fr);
     }
-    .path li + li {
+    .stage + .stage {
       border-left: 0;
-      border-top: var(--rule);
+      border-top: var(--rule-strong);
+    }
+    .flow {
+      flex: none;
+      width: 0.75rem;
+      background: none;
+      transform: rotate(90deg);
     }
   }
 </style>

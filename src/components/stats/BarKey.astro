@@ -1,0 +1,49 @@
+---
+/** The legend for Bar.astro and the year chart. `retracted` adds the red unit mark used under the year axis. */
+interface Props {
+  retracted?: boolean;
+}
+const { retracted = false } = Astro.props;
+---
+
+<p class="key">
+  <span><i class="k k--cases" aria-hidden="true"></i>Seed42 case</span>
+  <span><i class="k k--flags" aria-hidden="true"></i>Imported flag only</span>
+  {retracted && <span><i class="k k--ret" aria-hidden="true"></i>One retracted paper</span>}
+</p>
+
+<style>
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1) var(--s-5);
+    margin: 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .key span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+  }
+  .k {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  .k--cases {
+    background: var(--ink);
+  }
+  .k--flags {
+    background: var(--slate);
+  }
+  .k--ret {
+    width: 0.4rem;
+    height: 0.4rem;
+    background: var(--redpen);
+  }
+  @media (forced-colors: active) {
+    .k {
+      forced-color-adjust: none;
+    }
+  }
+</style>

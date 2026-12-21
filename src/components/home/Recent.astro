@@ -2,13 +2,15 @@
 /**
  * Recently added to the registry: the newest papers by first report date, a mix of Seed42 cases and flags
  * imported from other projects. Flags say whose report they are; they are never described in our voice.
- * The page picks the papers; this component only lays them out.
+ * A case carries an ink rule and its number; a flag carries a pale rule, its source, and whether anyone can
+ * check it from public files. The page picks the papers; this component only lays them out.
  */
 import Status from '../Status.astro';
 import SignalTag from '../SignalTag.astro';
+import { safeTitle } from '../papers/row';
 import { FLAG_SOURCES } from '../../lib/flags';
 import { fmtDate } from '../../lib/taxonomy';
-import type { Paper } from '../../lib/papers';
+import { checkableOf, type Paper } from '../../lib/papers';
 
 interface Props {
   papers: Paper[];
@@ -16,38 +18,44 @@ interface Props {
 const { papers } = Astro.props;
 
 const label = (id: string) => (id === 'seed42' ? 'Seed42' : (FLAG_SOURCES[id]?.label ?? id));
-const reportedBy = (p: Paper) => {
-  const others = [...new Set(p.reports.filter((r) => r.kind === 'flag').map((r) => label(r.source)))];
-  return others.join(' and ');
-};
+const reportedBy = (p: Paper) =>
+  [...new Set(p.reports.filter((r) => r.kind === 'flag').map((r) => label(r.source)))].join(' and ');
 const when = (iso: string) => fmtDate(new Date(`${iso}T00:00:00Z`));
+const CHECK = { yes: 'Checkable from public files', partly: 'Partly checkable from public files' } as const;
+const check = (p: Paper) => {
+  const c = checkableOf(p);
+  return c === 'yes' || c === 'partly' ? CHECK[c] : undefined;
+};
 ---
 
 <ul class="recent">
   {
     papers.map((p) => (
-      <li class="rc">
-        <div class="rc-status">
+      <li class:list={['rc', { 'rc--case': p.case }]}>
+        <div class="rc-side">
           <Status id={p.status} size="sm" />
+          <time datetime={p.firstReported}>{when(p.firstReported)}</time>
         </div>
         <div class="rc-main">
           <h3 class="rc-title">
-            <a href={p.path}>{p.title}</a>
+            <a href={p.path} set:html={safeTitle(p.title)} />
           </h3>
-          <p class="rc-meta">
-            {[p.journal, p.year].filter(Boolean).join(', ')}
-            {p.journal || p.year ? ' · ' : ''}
-            {p.case ? (
-              <>
+          <p class="rc-meta">{[p.journal, p.year].filter(Boolean).join(', ')}</p>
+        </div>
+        <div class="rc-from">
+          {p.case ? (
+            <>
+              <p class="rc-kind">
                 Seed42 case <span class="mono">{p.case.id}</span>
-                {reportedBy(p) && <>, also reported by {reportedBy(p)}</>}
-              </>
-            ) : (
-              <>Reported by {reportedBy(p)}</>
-            )}
-            {' · '}
-            <time datetime={p.firstReported}>{when(p.firstReported)}</time>
-          </p>
+              </p>
+              {reportedBy(p) && <p>Also reported by {reportedBy(p)}</p>}
+            </>
+          ) : (
+            <>
+              <p class="rc-kind">Flag from {reportedBy(p)}</p>
+              {check(p) && <p>{check(p)}</p>}
+            </>
+          )}
         </div>
         <div class="rc-sig">
           {p.signals.slice(0, 2).map((id) => (
@@ -64,31 +72,64 @@ const when = (iso: string) => fmtDate(new Date(`${iso}T00:00:00Z`));
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: var(--rule-strong);
+    background: var(--sheet);
+    border: var(--rule-strong);
   }
   .rc {
     position: relative;
     display: grid;
-    grid-template-columns: 7rem minmax(0, 1fr) 13rem;
+    grid-template-columns: 7.25rem minmax(0, 1fr) 13.5rem 11.5rem;
     gap: var(--s-5);
-    align-items: baseline;
-    padding: var(--s-4) var(--s-3);
-    margin-inline: calc(-1 * var(--s-3));
-    border-bottom: var(--rule);
+    align-items: start;
+    padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5);
+  }
+  .rc + .rc {
+    border-top: var(--rule);
+  }
+  .rc::before {
+    content: '';
+    position: absolute;
+    inset: -1px auto -1px -1px;
+    width: 4px;
+    background: var(--grid-2);
+  }
+  .rc--case::before {
+    z-index: 1;
+    background: var(--ink);
   }
   .rc:hover {
-    background: var(--sheet);
+    background: var(--ballpoint-wash);
+  }
+  .rc p {
+    margin: 0;
+  }
+  .rc-side {
+    display: grid;
+    justify-items: start;
+    gap: var(--s-2);
+  }
+  .rc-side time,
+  .rc-meta,
+  .rc-from {
+    font-size: var(--t-sm);
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .rc-side time {
+    font-size: var(--t-xs);
+    font-variant-numeric: tabular-nums;
   }
   .rc-title {
-    font-size: var(--t-md);
+    font-size: 1.1875rem;
     font-weight: 500;
-    line-height: 1.22;
+    line-height: 1.25;
     letter-spacing: -0.005em;
     text-wrap: pretty;
   }
   .rc-title a {
     color: var(--ink);
     text-decoration: none;
+    overflow-wrap: break-word;
   }
   /* The whole row is the link */
   .rc-title a::after {
@@ -96,7 +137,7 @@ const when = (iso: string) => fmtDate(new Date(`${iso}T00:00:00Z`));
     position: absolute;
     inset: 0;
   }
-  .rc-title a:hover {
+  .rc:hover .rc-title a {
     text-decoration: underline;
     text-decoration-thickness: 1.5px;
   }
@@ -108,9 +149,11 @@ const when = (iso: string) => fmtDate(new Date(`${iso}T00:00:00Z`));
     outline-offset: -2px;
   }
   .rc-meta {
-    margin: var(--s-1) 0 0;
-    font-size: var(--t-sm);
-    color: var(--ink-2);
+    margin-top: var(--s-1) !important;
+  }
+  .rc--case .rc-kind {
+    font-weight: 650;
+    color: var(--ink);
   }
   .rc-sig {
     display: flex;
@@ -118,20 +161,29 @@ const when = (iso: string) => fmtDate(new Date(`${iso}T00:00:00Z`));
     justify-content: flex-end;
     gap: var(--s-1);
   }
-  .rc-sig :global(.signal) {
-    font-size: var(--t-xs);
-  }
 
-  @media (max-width: 54rem) {
+  @media (max-width: 68rem) {
+    .rc {
+      grid-template-columns: 7.25rem minmax(0, 1fr) 13.5rem;
+      row-gap: var(--s-3);
+    }
+    .rc-sig {
+      grid-column: 2 / -1;
+      justify-content: flex-start;
+    }
+  }
+  @media (max-width: 48rem) {
     .rc {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--s-2);
     }
-    .rc-sig {
-      justify-content: flex-start;
+    .rc-side {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
-    .rc-status {
-      order: -1;
+    .rc-sig {
+      grid-column: auto;
     }
   }
 </style>
