@@ -7,6 +7,7 @@
  * count you would get by choosing it, with every other filter still applied.
  */
 import type { SearchRow } from '../../lib/papers';
+import { journalKey } from '../../lib/journals';
 import { plainTitle } from './row';
 
 export const PAGE_SIZE = 50;
@@ -18,6 +19,8 @@ export interface State {
   status: string;
   source: string;
   decade: string;
+  /** One journal, matched exactly on its canonical name. Not a fixed list: any name a link passes works. */
+  journal: string;
   /** Only papers with a Seed42 case. */
   kase: boolean;
   /** Only papers where a source says the anomaly changes a reported outcome. */
@@ -28,7 +31,7 @@ export interface State {
   sort: SortId | '';
   page: number;
 }
-export const emptyState = (): State => ({ q: '', signal: '', status: '', source: '', decade: '', kase: false, impact: false, checkable: false, sort: '', page: 1 });
+export const emptyState = (): State => ({ q: '', signal: '', status: '', source: '', decade: '', journal: '', kase: false, impact: false, checkable: false, sort: '', page: 1 });
 
 export const norm = (s: string) =>
   s
@@ -87,7 +90,8 @@ const TEXT = 1,
   DECADE = 16,
   CASE = 32,
   IMPACT = 64,
-  CHECKABLE = 128;
+  CHECKABLE = 128,
+  JOURNAL = 256;
 
 /** Ready to reproduce: no Seed42 case yet, and a live flag that can be rerun from public files. */
 const readyToReproduce = (r: SearchRow) => r[12] === 'yes' && !r[8];
@@ -98,6 +102,7 @@ export function run(entries: Entry[], s: State): Result {
   const doi = looksLikeDoi(s.q) ? normDoi(s.q) : '';
   const facets: Facets = { signal: {}, status: {}, source: {}, decade: {}, kase: 0, impact: 0, checkable: 0 };
   const hits: Entry[] = [];
+  const wantJournal = s.journal ? journalKey(s.journal) : '';
   const bump = (m: Record<string, number>, k: string) => (m[k] = (m[k] ?? 0) + 1);
 
   for (const e of entries) {
@@ -111,6 +116,7 @@ export function run(entries: Entry[], s: State): Result {
     if (s.kase && !r[8]) fail |= CASE;
     if (s.impact && r[10] !== 'changes-outcome') fail |= IMPACT;
     if (s.checkable && !readyToReproduce(r)) fail |= CHECKABLE;
+    if (wantJournal && journalKey(r[3]) !== wantJournal) fail |= JOURNAL;
 
     // A row counts towards a facet when nothing fails except possibly that facet's own filter.
     if (fail & TEXT) continue;
@@ -146,7 +152,7 @@ export function run(entries: Entry[], s: State): Result {
   return { hits, facets };
 }
 
-export const isFiltered = (s: State) => !!(s.q.trim() || s.signal || s.status || s.source || s.decade || s.kase || s.impact || s.checkable);
+export const isFiltered = (s: State) => !!(s.q.trim() || s.signal || s.status || s.source || s.decade || s.journal || s.kase || s.impact || s.checkable);
 
 /** The URL query for a state; defaults are left out so shared links stay short. */
 export function toQuery(s: State): string {
@@ -156,6 +162,7 @@ export function toQuery(s: State): string {
   if (s.status) p.set('status', s.status);
   if (s.source) p.set('source', s.source);
   if (s.decade) p.set('decade', s.decade);
+  if (s.journal) p.set('journal', s.journal);
   if (s.kase) p.set('case', '1');
   if (s.impact) p.set('impact', '1');
   if (s.checkable) p.set('checkable', '1');
@@ -179,6 +186,7 @@ export function fromQuery(search: string, allowed: Partial<Record<'signal' | 'st
   s.source = pick('source');
   s.decade = pick('decade');
   s.sort = pick('sort') as State['sort'];
+  s.journal = (p.get('journal') ?? '').trim().slice(0, 160);
   s.kase = p.get('case') === '1';
   s.impact = p.get('impact') === '1';
   s.checkable = p.get('checkable') === '1';

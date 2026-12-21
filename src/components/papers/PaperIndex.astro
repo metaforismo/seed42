@@ -5,7 +5,7 @@
  * - The server renders the first page only (50 rows), so the page works without JavaScript and can be indexed.
  * - The browser then loads /api/v2/search.json (on idle, or at the first interaction) and does the
  *   filtering, sorting and paging locally. Only ever one page of rows is in the DOM.
- * - State lives in the URL (?q=&signal=&status=&source=&decade=&case=1&impact=1&checkable=1&sort=&page=).
+ * - State lives in the URL (?q=&signal=&status=&source=&decade=&journal=&case=1&impact=1&checkable=1&sort=&page=).
  *
  * Rows come from ./row.ts, the filter logic from ./engine.ts.
  */
@@ -127,6 +127,11 @@ const SORTS = [
     </div>
   </div>
 
+  <div class="pr-chips" data-chips hidden>
+    <span class="pr-chips-fx mono" aria-hidden="true">fx</span>
+    <ul aria-label="Active filters" data-chip-list></ul>
+  </div>
+
   <div class="pr-table" data-top>
     <table aria-label="Papers in the registry" data-table>
       <thead>
@@ -142,13 +147,18 @@ const SORTS = [
     </table>
 
     <div class="pr-empty" data-empty hidden>
+      <p class="pr-empty-cell mono" aria-hidden="true"><span>fx</span><code data-empty-fx>=FILTER(registry)</code><b>0 rows</b></p>
       <p class="pr-empty-title" data-empty-title>No papers match.</p>
       <p data-empty-text>Try fewer words, or take a filter off.</p>
-      <button type="button" class="btn" data-clear>Clear filters</button>
+      <p class="pr-empty-actions">
+        <a class="btn btn-primary" data-empty-submit hidden href="/submit">Submit this paper</a>
+        <a class="btn" data-empty-open hidden href="/papers">Open the paper</a>
+        <button type="button" class="btn" data-clear>Clear filters</button>
+      </p>
     </div>
     <div class="pr-empty" data-error hidden>
       <p class="pr-empty-title">The full list did not load.</p>
-      <p>The first {PAGE_SIZE} papers are shown above. Check your connection and try again, or read the whole registry as <a href="/api/v2/papers.jsonl">one JSON Lines file</a>.</p>
+      <p>The first {PAGE_SIZE} papers of the whole registry are shown above, without your filters. Check your connection and try again, or read the whole registry as <a href="/api/v2/papers.jsonl">one JSON Lines file</a>.</p>
       <button type="button" class="btn" data-retry>Try again</button>
     </div>
   </div>
@@ -169,7 +179,9 @@ const SORTS = [
 
 <script>
   import { run, buildIndex, fromQuery, toQuery, emptyState, effectiveSort, isFiltered, looksLikeDoi, normDoi, PAGE_SIZE, type Entry, type State } from './engine';
-  import { rowHtml, fmtInt } from './row';
+  import { rowHtml, fmtInt, statusMark } from './row';
+  import { canonicalJournal, journalKey } from '../../lib/journals';
+  import { submitUrl, type StatusId } from '../../lib/taxonomy';
 
   const root = document.querySelector<HTMLElement>('[data-pindex]');
   if (root) init(root);
@@ -236,6 +248,101 @@ const SORTS = [
 
     const urlFor = (s: State) => `${location.pathname}${toQuery(s)}`;
 
+    /* ---- active filter chips ---- */
+    const chipBar = $<HTMLElement>('[data-chips]');
+    const chipList = $<HTMLElement>('[data-chip-list]');
+
+    type Chip = { key: keyof State; label: string; value: string };
+
+    /** The journal's own spelling once the index is here; a link may pass any case or a known abbreviation. */
+    const journalName = () => {
+      const want = journalKey(state.journal);
+      return entries?.find((e) => journalKey(e.row[3]) === want)?.row[3] ?? canonicalJournal(state.journal);
+    };
+    const optionLabel = (name: 'signal' | 'status' | 'source' | 'decade', v: string) =>
+      [...select(name).options].find((o) => o.value === v)?.dataset.label ?? v;
+
+    function activeChips(): Chip[] {
+      const c: Chip[] = [];
+      if (state.q.trim()) c.push({ key: 'q', label: 'Search', value: state.q.trim() });
+      if (state.journal) c.push({ key: 'journal', label: 'Journal', value: journalName() });
+      if (state.signal) c.push({ key: 'signal', label: 'Signal', value: optionLabel('signal', state.signal) });
+      if (state.status) c.push({ key: 'status', label: 'Status', value: optionLabel('status', state.status) });
+      if (state.source) c.push({ key: 'source', label: 'Reported by', value: optionLabel('source', state.source) });
+      if (state.decade) c.push({ key: 'decade', label: 'Published', value: optionLabel('decade', state.decade) });
+      if (state.kase) c.push({ key: 'kase', label: 'Cases', value: 'Seed42 only' });
+      if (state.impact) c.push({ key: 'impact', label: 'Impact', value: 'Changes the outcome' });
+      if (state.checkable) c.push({ key: 'checkable', label: 'Files', value: 'Ready to reproduce' });
+      return c;
+    }
+
+    const el = (tag: string, cls: string, text?: string) => {
+      const n = document.createElement(tag);
+      n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+
+    function renderChips() {
+      const chips = activeChips();
+      chipBar.hidden = chips.length === 0;
+      chipList.replaceChildren(
+        ...chips.map((c) => {
+          const b = el('button', 'pr-chip') as HTMLButtonElement;
+          b.type = 'button';
+          b.dataset.drop = c.key;
+          b.setAttribute('aria-label', `Remove filter, ${c.label.toLowerCase()}: ${c.value}`);
+          const value = el('span', 'pr-chip-v');
+          // fromQuery() only lets through a status the page offers, so this markup is ours.
+          if (c.key === 'status') value.innerHTML = statusMark(state.status as StatusId);
+          else value.textContent = c.value;
+          const x = el('span', 'pr-chip-x', '×');
+          x.setAttribute('aria-hidden', 'true');
+          b.append(el('span', 'pr-chip-k', c.label), value, x);
+          const li = document.createElement('li');
+          li.append(b);
+          return li;
+        }),
+      );
+    }
+
+    function dropFilter(key: keyof State) {
+      state = { ...state, [key]: emptyState()[key], page: 1 };
+      if (key === 'q' && state.sort === 'relevance') state.sort = '';
+      toForm();
+    }
+
+    function emptyMessage() {
+      const title = $('[data-empty-title]');
+      const text = $('[data-empty-text]');
+      const submit = $<HTMLAnchorElement>('[data-empty-submit]');
+      const open = $<HTMLAnchorElement>('[data-empty-open]');
+      const doi = looksLikeDoi(state.q) ? normDoi(state.q) : '';
+      const listed = doi ? exactDoi() : undefined;
+      const unknownJournal = !!state.journal && !entries!.some((e) => journalKey(e.row[3]) === journalKey(state.journal));
+      submit.hidden = !doi || !!listed;
+      open.hidden = !listed;
+      if (!submit.hidden) submit.href = submitUrl({ kind: 'case', doi });
+      if (listed) open.href = `/papers/${encodeURIComponent(listed.row[0])}/`;
+      if (listed) {
+        title.textContent = 'That paper is in the registry, but a filter hides it.';
+        text.textContent = 'Open the paper, or take the filters off.';
+      } else if (doi) {
+        title.textContent = 'No paper with that DOI is in the registry.';
+        text.textContent =
+          'That is not a clean bill of health. It only means nobody we follow has reported it. If you know of an anomaly in it, you can submit it.';
+      } else if (unknownJournal) {
+        title.textContent = 'No paper is listed under that journal name.';
+        text.textContent = 'The journal filter matches the whole name exactly. Take it off and search by words instead.';
+      } else {
+        title.textContent = 'No papers match.';
+        text.textContent = 'Try fewer words, or take a filter off.';
+      }
+      $('[data-empty-fx]').textContent = `=FILTER(registry, ${activeChips()
+        .map((c) => `${c.label.toLowerCase()}="${c.value}"`)
+        .join(', ')})`;
+    }
+
     /* ---- rendering ---- */
     let memoKey = '';
     let memo: ReturnType<typeof run> | null = null;
@@ -282,13 +389,9 @@ const SORTS = [
       empty.hidden = hits.length > 0;
       errorBox.hidden = true;
       table.removeAttribute('aria-busy');
-      if (!hits.length) {
-        const doi = looksLikeDoi(state.q);
-        $('[data-empty-title]').textContent = doi ? 'No paper with that DOI is in the registry.' : 'No papers match.';
-        $('[data-empty-text]').textContent = doi
-          ? 'That is not a clean bill of health. It only means nobody we follow has reported it. If you know of an anomaly in it, you can submit it.'
-          : 'Try fewer words, or take a filter off.';
-      }
+      if (!hits.length) emptyMessage();
+      renderChips();
+      table.dataset.sort = effectiveSort(state);
 
       count.textContent = hits.length
         ? `Showing ${fmtInt(from + 1)}–${fmtInt(from + slice.length)} of ${fmtInt(hits.length)} ${hits.length === 1 ? 'paper' : 'papers'}`
@@ -298,7 +401,7 @@ const SORTS = [
       clearBtns.forEach((b) => {
         if (!b.closest('[data-empty]')) b.hidden = !filtered;
       });
-      const nActive = [state.signal, state.status, state.source, state.decade].filter(Boolean).length + Number(state.kase) + Number(state.impact) + Number(state.checkable);
+      const nActive = [state.signal, state.status, state.source, state.decade, state.journal].filter(Boolean).length + Number(state.kase) + Number(state.impact) + Number(state.checkable);
       activeN.textContent = nActive ? `(${nActive})` : '';
 
       pager.hidden = pages === 1;
@@ -334,6 +437,7 @@ const SORTS = [
     /** Make sure the index is here, then render. */
     async function update(mode: 'push' | 'replace' | 'none') {
       if (!entries) {
+        renderChips();
         showLoading();
         try {
           await load();
@@ -416,6 +520,29 @@ const SORTS = [
         if (b.closest('[data-empty]')) input('q').focus();
       }),
     );
+    chipList.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-drop]');
+      if (!b) return;
+      clearTimeout(typing);
+      const at = [...chipList.querySelectorAll('button')].indexOf(b);
+      dropFilter(b.dataset.drop as keyof State);
+      void update('push').then(() => {
+        const left = chipList.querySelectorAll('button');
+        (left[Math.min(at, left.length - 1)] ?? count).focus({ preventScroll: true });
+      });
+    });
+    // A journal name in a row applies the journal filter in place.
+    tbody.addEventListener('click', (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-journal]');
+      if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      state.journal = a.dataset.journal!;
+      state.page = 1;
+      void update('push').then(() => {
+        $('[data-top]').scrollIntoView({ block: 'nearest' });
+        count.focus({ preventScroll: true });
+      });
+    });
     root.querySelector('[data-retry]')?.addEventListener('click', () => void update('none'));
 
     window.addEventListener('popstate', () => {
@@ -609,6 +736,97 @@ const SORTS = [
     font-stretch: 90%;
   }
 
+  /* ---------- Active filters: one removable cell per filter ---------- */
+  .pindex .pr-chips {
+    display: flex;
+    align-items: stretch;
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-bottom: 0;
+  }
+  .pindex .pr-chips[hidden] {
+    display: none;
+  }
+  .pindex .pr-chips-fx {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.75rem;
+    font-style: italic;
+    color: var(--ink-2);
+    background: var(--gutter);
+    border-right: var(--rule-strong);
+  }
+  .pindex .pr-chips ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    min-width: 0;
+    margin: 0;
+    padding: var(--s-2) var(--s-3);
+    list-style: none;
+  }
+  .pindex .pr-chips li {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .pindex .pr-chip {
+    display: inline-flex;
+    align-items: stretch;
+    max-width: 100%;
+    min-height: 2.25rem;
+    padding: 0;
+    font: inherit;
+    font-size: var(--t-sm);
+    color: var(--ink);
+    text-align: left;
+    background: var(--sheet);
+    border: 1px solid var(--ink-3);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .pindex .pr-chip > span {
+    display: flex;
+    align-items: center;
+    padding: 0.2em 0.6em;
+  }
+  .pindex .pr-chip-k {
+    flex: none;
+    font-stretch: 82%;
+    color: var(--ink-2);
+    background: var(--gutter);
+    border-right: var(--rule-strong);
+  }
+  .pindex .pr-chip > .pr-chip-v {
+    display: block;
+    align-self: center;
+    min-width: 0;
+    font-weight: 650;
+    font-stretch: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pindex .pr-chip > .pr-chip-x {
+    flex: none;
+    font-size: 1.1rem;
+    line-height: 1;
+    color: var(--ink-2);
+    border-left: var(--rule);
+  }
+  .pindex .pr-chip:hover {
+    border-color: var(--ink);
+    box-shadow: 2px 2px 0 var(--grid-2);
+  }
+  .pindex .pr-chip:hover > .pr-chip-x {
+    color: var(--sheet);
+    background: var(--ink);
+  }
+  .pindex .pr-chip:active {
+    box-shadow: none;
+    translate: 1px 1px;
+  }
+
   /* ---------- The grid ---------- */
   .pindex .pr-table {
     background: var(--sheet);
@@ -630,6 +848,10 @@ const SORTS = [
     padding: var(--s-3) var(--s-4);
   }
   .pindex thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    box-shadow: inset 0 -1px 0 var(--grid-2);
     background: var(--gutter);
     font-weight: 650;
     font-stretch: 80%;
@@ -667,6 +889,23 @@ const SORTS = [
   }
   .pindex tbody tr.pr:hover td {
     background: #f7f9fc;
+  }
+  /* The row under the pointer is the selected one: a ballpoint edge on its first cell */
+  .pindex tbody tr.pr:hover td:first-child {
+    box-shadow: inset 3px 0 0 var(--ballpoint);
+  }
+  .pindex table[data-sort='cited'] thead .pr-cites {
+    color: var(--ink);
+  }
+  .pindex table[data-sort='cited'] thead .pr-cites::after {
+    content: ' ↓';
+  }
+  .pindex table[aria-busy='true'] tbody {
+    opacity: 0.45;
+  }
+  .pindex td + td,
+  .pindex th + th {
+    border-left: var(--rule);
   }
   .pindex tbody tr.pr:focus-within td {
     background: var(--ballpoint-wash);
@@ -724,6 +963,33 @@ const SORTS = [
     font-weight: 600;
     font-stretch: 90%;
   }
+  /* Above the stretched row link, so it can be clicked */
+  .pindex .pr-journal {
+    position: relative;
+    z-index: 1;
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--grid-2);
+  }
+  .pindex .pr-journal:hover {
+    color: var(--ballpoint);
+    text-decoration-color: currentColor;
+  }
+  /* A blue-pen note in the margin: the journal has corrected, the flag still stands */
+  .pindex .pr-corrected {
+    position: relative;
+    z-index: 1;
+    display: inline-block;
+    margin-left: var(--s-2);
+    padding: 0 0.5em;
+    font-size: var(--t-xs);
+    font-weight: 600;
+    font-stretch: 88%;
+    color: var(--ballpoint);
+    background: var(--ballpoint-wash);
+    border-left: 2px solid var(--ballpoint);
+    cursor: help;
+  }
   .pindex .pr-signals .signal-mark {
     margin: 0 var(--s-1) var(--s-1) 0;
     font-size: var(--t-xs);
@@ -741,6 +1007,41 @@ const SORTS = [
   }
   .pindex .pr-empty p {
     color: var(--ink-2);
+  }
+  .pindex .pr-empty-cell {
+    display: flex;
+    align-items: stretch;
+    margin-bottom: var(--s-5);
+    font-size: var(--t-xs);
+    border: var(--rule-strong);
+  }
+  .pindex .pr-empty-cell > * {
+    padding: var(--s-2) var(--s-3);
+  }
+  .pindex .pr-empty-cell span {
+    font-style: italic;
+    background: var(--gutter);
+    border-right: var(--rule-strong);
+  }
+  .pindex .pr-empty-cell code {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .pindex .pr-empty-cell b {
+    flex: none;
+    font-weight: 500;
+    color: var(--ink);
+    border-left: var(--rule-strong);
+  }
+  .pindex .pr-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-4);
+    margin: 0;
+  }
+  .pindex .pr-empty-actions [hidden] {
+    display: none;
   }
   .pindex .pr-empty-title {
     font-family: var(--font-serif);
@@ -806,6 +1107,12 @@ const SORTS = [
       height: 1px;
       overflow: hidden;
       clip: rect(0 0 0 0);
+    }
+    .pindex td + td {
+      border-left: 0;
+    }
+    .pindex tbody tr.pr:hover td:first-child {
+      box-shadow: none;
     }
     .pindex tbody tr.pr {
       display: grid;

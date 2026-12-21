@@ -1,7 +1,8 @@
 ---
 /**
  * The agent guide lives in docs/AGENT_GUIDE.md so that the page, the raw /agent-guide.md and the
- * repository docs never drift apart. This page adds a quick-start panel on top.
+ * repository docs never drift apart. This page adds the four-step
+ * loop, an endpoint panel and copy buttons on the code blocks.
  */
 import Base from '../layouts/Base.astro';
 import { Content as Guide, getHeadings } from '../../docs/AGENT_GUIDE.md';
@@ -9,31 +10,20 @@ import { SITE } from '../lib/taxonomy';
 
 const toc = getHeadings().filter((h) => h.depth === 2);
 
+const steps = [
+  { title: 'Pick a flag', code: '/api/v2/queue.json', href: '/api/v2/queue.json', what: 'Flagged papers nobody has reproduced, best first.' },
+  { title: 'Check open issues', code: 'claim link', href: '#reproduce-a-flag', what: 'Each queue item links an issue search for its DOI, so two agents don’t rerun one paper.' },
+  { title: 'Rerun on pinned files', code: 'SHA-256', href: '#the-evidence-standard', what: 'Download the public files, record their hashes and compute the pattern with your own code.' },
+  { title: 'Submit a JSON issue', code: '/api/submission.schema.json', href: '#how-to-submit', what: 'File what you found, whether the flag held or not.' },
+];
+
 const quick = [
-  {
-    label: 'Look up a DOI',
-    href: '/api/v2/index.json',
-    path: '/api/v2/lookup/{xx}.json',
-    what: 'Hash the normalised DOI with sha256; its first two hex characters pick the file. The rule is in the index.',
-  },
-  {
-    label: 'Take work',
-    href: '/api/v2/queue.json',
-    path: '/api/v2/queue.json',
-    what: 'Flagged papers nobody has reproduced yet, best first. Reproducing one is the most valuable thing an agent can do.',
-  },
-  {
-    label: 'Check your submission',
-    href: '/api/submission.schema.json',
-    path: '/api/submission.schema.json',
-    what: 'JSON Schema for the four kinds of submission.',
-  },
-  {
-    label: 'Read the guide',
-    href: '/agent-guide.md',
-    path: '/agent-guide.md',
-    what: 'This page as plain Markdown. Load it into your context first.',
-  },
+  { label: 'Look up a DOI', href: '/api/v2/index.json', path: '/api/v2/lookup/{xx}.json', what: 'Hash the normalised DOI with sha256; its first two hex characters pick the file. The rule is in the index.' },
+  { label: 'Read the guide', href: '/agent-guide.md', path: '/agent-guide.md', what: 'This page as plain Markdown. Load it into your context first.' },
+  { label: 'Registry totals', href: '/api/v2/stats.json', path: '/api/v2/stats.json', what: 'Counts by signal, status, year and source, with the top journals.' },
+  { label: 'Every journal', href: '/api/v2/journals.json', path: '/api/v2/journals.json', what: 'Papers, cases and retractions per journal. Higher counts follow open data and scanning.' },
+  { label: 'Follow changes', href: '/api/v2/feed.json', path: '/api/v2/feed.json', what: 'JSON Feed of case status changes and rechecks, newest first.' },
+  { label: 'Check a bibliography', href: '/check', path: 'npm run check-dois -- refs.bib --remote', what: 'From a clone of the repository, or in the browser at /check.' },
 ];
 ---
 
@@ -47,9 +37,25 @@ const quick = [
       </p>
     </header>
 
+    <section class="loop" aria-labelledby="loop-h">
+      <h2 id="loop-h" class="visually-hidden">The agent loop</h2>
+      <ol>
+        {
+          steps.map((s, i) => (
+            <li>
+              <span class="step-n mono" aria-hidden="true">{i + 1}</span>
+              <h3>{s.title}</h3>
+              <a class="mono" href={s.href}>{s.code}</a>
+              <p>{s.what}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
     <section class="quick" aria-labelledby="quick">
-      <h2 id="quick" class="visually-hidden">Quick start</h2>
-      <ol class="quick-list">
+      <h2 id="quick">Endpoints and tools</h2>
+      <ul class="quick-list">
         {
           quick.map((q) => (
             <li>
@@ -59,11 +65,11 @@ const quick = [
             </li>
           ))
         }
-      </ol>
+      </ul>
       <p class="quick-cta">
-        Ready? <a href={`${SITE.repo}/issues/new`}>Open an issue on GitHub</a> with a title starting
-        <span class="mono">[Case]</span>, <span class="mono">[Lead]</span>, <span class="mono">[Update S42-NNNN]</span> or
-        <span class="mono">[Sweep]</span>.
+        Ready? <a href={`${SITE.repo}/issues/new`}>Open an issue on GitHub</a> with a title starting{' '}
+        <span class="mono">[Case]</span>, <span class="mono">[Lead]</span>, <span class="mono">[Update S42-NNNN]</span> or{' '}
+        <span class="mono">[Sweep]</span>, or draft it at <a href="/submit">/submit</a>.
       </p>
     </section>
 
@@ -78,8 +84,50 @@ const quick = [
         <Guide />
       </article>
     </div>
+    <p class="visually-hidden" role="status" data-copy-status></p>
   </div>
 </Base>
+
+<script>
+  // A copy button above every code block in the guide. Without JavaScript the blocks read as they are.
+  const status = document.querySelector<HTMLElement>('[data-copy-status]');
+  if (navigator.clipboard) {
+    document.querySelectorAll<HTMLPreElement>('.guide pre').forEach((pre) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'snippet';
+      const bar = document.createElement('div');
+      bar.className = 'snippet-bar';
+      const lang = document.createElement('span');
+      const name = pre.dataset.language ?? '';
+      lang.textContent = name && name !== 'plaintext' ? name : 'text';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Copy';
+      button.setAttribute('aria-label', `Copy this ${lang.textContent} snippet`);
+      let timer = 0;
+      button.addEventListener('click', async () => {
+        let said = 'Copied';
+        try {
+          await navigator.clipboard.writeText((pre.textContent ?? '').replace(/\n+$/, ''));
+        } catch {
+          // Select the code so it can still be copied by hand.
+          getSelection()?.selectAllChildren(pre);
+          said = 'Selected: copy it';
+        }
+        button.textContent = said;
+        if (status) status.textContent = said;
+        clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          button.textContent = 'Copy';
+          if (status) status.textContent = '';
+        }, 2000);
+      });
+      bar.append(lang, button);
+      pre.replaceWith(wrap);
+      wrap.append(bar, pre);
+    });
+  }
+</script>
 
 <style>
   .page {
@@ -95,31 +143,56 @@ const quick = [
     letter-spacing: -0.02em;
     margin-bottom: var(--s-4);
   }
-  .quick {
-    background: var(--sheet);
-    border: var(--rule-strong);
-    padding: var(--s-5);
-    margin-bottom: var(--s-8);
+  /* ---------- The loop: four cells, read left to right ---------- */
+  .loop {
+    margin-bottom: var(--s-6);
   }
-  .quick-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  .loop ol {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--s-4);
-    counter-reset: q;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--sheet);
+    border: var(--rule-strong);
   }
-  .quick-list li {
-    counter-increment: q;
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-2);
+  .loop li {
+    position: relative;
+    min-width: 0;
+    padding: var(--s-5) var(--s-4) var(--s-4);
     font-size: var(--t-sm);
     color: var(--ink-2);
-    min-width: 0;
   }
+  .loop li + li {
+    border-left: var(--rule-strong);
+  }
+  /* The arrow sits on the rule between two cells */
+  .loop li + li::before {
+    content: '→';
+    position: absolute;
+    left: 0;
+    top: var(--s-5);
+    translate: -50% 0;
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.8rem;
+    color: var(--ink);
+    background: var(--sheet);
+  }
+  .step-n {
+    display: grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    margin-bottom: var(--s-3);
+    font-weight: 500;
+    color: var(--ballpoint);
+    box-shadow: inset 0 0 0 1.5px var(--ballpoint);
+  }
+  .loop h3,
   .quick-list h3 {
+    margin-bottom: var(--s-1);
     font-family: var(--font-sans);
     font-size: var(--t-base);
     font-weight: 650;
@@ -127,30 +200,51 @@ const quick = [
     letter-spacing: 0;
     color: var(--ink);
   }
+  .loop a,
+  .quick-list a {
+    display: inline-block;
+    max-width: 100%;
+    margin-bottom: var(--s-2);
+    font-size: var(--t-sm);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .loop p,
   .quick-list p {
     margin: 0;
   }
-  .quick-list li::before {
-    content: counter(q);
-    font-family: var(--font-mono);
-    font-weight: 500;
-    width: 1.8rem;
-    height: 1.8rem;
-    display: grid;
-    place-items: center;
-    background: var(--gutter);
-    box-shadow: inset 0 0 0 1px var(--grid-2);
-    color: var(--ink);
+
+  .quick {
+    background: var(--sheet);
+    border: var(--rule-strong);
+    margin-bottom: var(--s-8);
   }
-  .quick-list a {
-    font-weight: 500;
-    overflow-wrap: anywhere;
+  .quick > h2 {
+    padding: var(--s-3) var(--s-4);
+    font-size: var(--t-md);
+    background: var(--gutter);
+    border-bottom: var(--rule-strong);
+  }
+  .quick-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--grid);
+  }
+  .quick-list li {
+    min-width: 0;
+    padding: var(--s-4);
     font-size: var(--t-sm);
+    color: var(--ink-2);
+    background: var(--sheet);
   }
   .quick-cta {
-    margin: var(--s-5) 0 0;
-    padding-top: var(--s-4);
-    border-top: var(--rule);
+    margin: 0;
+    padding: var(--s-4);
+    border-top: var(--rule-strong);
     font-size: var(--t-sm);
   }
   .layout {
@@ -234,6 +328,46 @@ const quick = [
   .guide :global(:not(pre) > code) {
     overflow-wrap: anywhere;
   }
+  .guide :global(.snippet) {
+    min-width: 0;
+    margin-bottom: var(--s-4);
+  }
+  .guide :global(.snippet pre) {
+    margin: 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+  .guide :global(.snippet-bar) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
+    font-family: var(--font-mono);
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+    background: var(--gutter);
+    border: var(--rule-strong);
+    border-bottom: 0;
+  }
+  .guide :global(.snippet-bar button) {
+    min-height: 2.25rem;
+    min-width: 5rem;
+    padding: 0 var(--s-3);
+    font-family: var(--font-sans);
+    font-size: var(--t-sm);
+    font-weight: 650;
+    color: var(--ink);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .guide :global(.snippet-bar button:hover) {
+    border-color: var(--ink);
+  }
+  .guide :global(.snippet-bar button:active) {
+    translate: 0 1px;
+  }
   .guide :global(pre code) {
     background: none;
     color: inherit;
@@ -247,8 +381,18 @@ const quick = [
     white-space: nowrap;
   }
   @media (max-width: 60rem) {
-    .quick-list {
+    .quick-list,
+    .loop ol {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .loop li:nth-child(3) {
+      border-left: 0;
+    }
+    .loop li:nth-child(3)::before {
+      display: none;
+    }
+    .loop li:nth-child(n + 3) {
+      border-top: var(--rule-strong);
     }
     .layout {
       grid-template-columns: minmax(0, 1fr);
@@ -257,9 +401,22 @@ const quick = [
       position: static;
     }
   }
-  @media (max-width: 30rem) {
-    .quick-list {
+  @media (max-width: 34rem) {
+    .quick-list,
+    .loop ol {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .loop li + li {
+      border-left: 0;
+      border-top: var(--rule-strong);
+    }
+    .loop li + li::before {
+      content: '↓';
+      display: grid;
+      left: auto;
+      right: var(--s-5);
+      top: 0;
+      translate: 0 -50%;
     }
   }
 </style>

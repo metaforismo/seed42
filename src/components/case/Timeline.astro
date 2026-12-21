@@ -1,7 +1,8 @@
 ---
 /**
- * History as a dated list of events, oldest first, each marked with the pen mark of its status.
- * `url` is optional on every event.
+ * History as a ledger: the date column on the left in the data font, an ink rail, and one entry per event,
+ * oldest first, each marked with the pen mark of its status. `url` is optional on every event; when there is
+ * one, the link names the site it goes to.
  */
 import type { CollectionEntry } from 'astro:content';
 import Status from '../Status.astro';
@@ -12,69 +13,90 @@ interface Props {
 }
 const { history } = Astro.props;
 const events = [...history].sort((a, b) => a.date.valueOf() - b.date.valueOf());
+const host = (url: string) => new URL(url).hostname.replace(/^www\./, '');
+/** Time since the previous entry, in days: long silences are part of the record. */
+const since = (i: number) => {
+  if (i === 0) return '';
+  const n = Math.round((events[i].date.valueOf() - events[i - 1].date.valueOf()) / 86_400_000);
+  return n === 0 ? 'same day' : n === 1 ? '1 day later' : `${n.toLocaleString('en-GB')} days later`;
+};
 ---
 
 <ol class="timeline">
   {
-    events.map((h, i) => (
-      <li class:list={[`ev-${h.status}`]}>
-        <div class="when">
-          <time class="mono" datetime={h.date.toISOString().slice(0, 10)}>
-            {fmtDate(h.date)}
-          </time>
-        </div>
-        <div class="what">
-          <p class="mark">
-            <Status id={h.status} tooltip={false} />
-            {i === events.length - 1 && events.length > 1 && <span class="now">Latest</span>}
-          </p>
-          <p class="note">{h.note}</p>
-          {h.url && (
-            <p class="src">
-              <a href={h.url}>Read the source</a>
+    events.map((h, i) => {
+      const latest = i === events.length - 1 && events.length > 1;
+      return (
+        <li class:list={[`ev-${h.status}`, { latest }]}>
+          <div class="when">
+            <time class="mono" datetime={h.date.toISOString().slice(0, 10)}>
+              {fmtDate(h.date)}
+            </time>
+            {i > 0 && <span class="since">{since(i)}</span>}
+          </div>
+          <div class="what">
+            <p class="mark">
+              <Status id={h.status} tooltip={false} />
+              {latest && <span class="now">Latest entry</span>}
             </p>
-          )}
-        </div>
-      </li>
-    ))
+            <p class="note">{h.note}</p>
+            {h.url && (
+              <p class="src">
+                <a href={h.url}>
+                  Read the source on {host(h.url)} <span aria-hidden="true">↗</span>
+                </a>
+              </p>
+            )}
+          </div>
+        </li>
+      );
+    })
   }
 </ol>
 
 <style>
   .timeline {
+    --date: 8.5rem;
     list-style: none;
     margin: 0;
     padding: 0;
+    background: var(--sheet);
+    border: var(--rule-strong);
   }
   li {
     position: relative;
     display: grid;
-    grid-template-columns: 8.5rem minmax(0, 1fr);
-    column-gap: var(--s-6);
-    padding-bottom: var(--s-5);
+    grid-template-columns: var(--date) minmax(0, 1fr);
   }
-  li:last-child {
-    padding-bottom: 0;
+  li + li {
+    border-top: var(--rule);
   }
-  /* the rail */
+  /* The rail: one ink line down the edge of the date column. It starts at the first node and stops at the last. */
   li::before {
     content: '';
     position: absolute;
-    left: calc(8.5rem + var(--s-6) / 2 - 1px);
-    top: 0.5rem;
-    bottom: -0.5rem;
+    left: calc(var(--date) - 1px);
+    top: -1px;
+    bottom: 0;
     width: 2px;
-    background: var(--grid-2);
+    background: var(--ink);
+  }
+  li:first-child::before {
+    top: 1.5rem;
   }
   li:last-child::before {
+    bottom: auto;
+    height: 1.5rem;
+  }
+  li:only-child::before {
     display: none;
   }
-  /* the node: a small cell, coloured like the pen that made the mark */
+  /* The node: a small cell, coloured like the pen that made the mark */
   li::after {
     content: '';
     position: absolute;
-    left: calc(8.5rem + var(--s-6) / 2 - 6px);
-    top: 0.45rem;
+    left: calc(var(--date) - 6px);
+    top: 1.2rem;
     width: 12px;
     height: 12px;
     background: var(--sheet);
@@ -89,9 +111,11 @@ const events = [...history].sort((a, b) => a.date.valueOf() - b.date.valueOf());
     background: var(--ballpoint-wash);
     outline-color: var(--ballpoint);
   }
-  .ev-concern::after,
+  .ev-concern::after {
+    outline-color: var(--redpen);
+  }
   .ev-retracted::after {
-    background: var(--sheet);
+    background: var(--redpen);
     outline-color: var(--redpen);
   }
   .ev-explained::after,
@@ -99,49 +123,73 @@ const events = [...history].sort((a, b) => a.date.valueOf() - b.date.valueOf());
     background: var(--gutter);
     outline: 1.5px dashed var(--pencil);
   }
+  /* The latest entry is the selected cell of the column */
+  .latest::after {
+    box-shadow: 0 0 0 4px var(--sheet), 0 0 0 5.5px var(--ink);
+  }
   .when {
+    display: grid;
+    align-content: start;
+    padding: 0.95rem var(--s-5) var(--s-4) var(--s-3);
     text-align: right;
-    padding-top: 0.2rem;
     font-size: var(--t-sm);
+    background: var(--gutter);
+  }
+  .since {
+    font-size: var(--t-xs);
+    font-stretch: 85%;
     color: var(--ink-2);
+  }
+  .what {
+    padding: var(--s-3) var(--s-4) var(--s-4) var(--s-5);
+    min-width: 0;
   }
   .what p {
     margin: 0;
   }
   .mark {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s-3);
-    margin-bottom: var(--s-1) !important;
+    gap: var(--s-1) var(--s-3);
+    margin-bottom: var(--s-2) !important;
   }
   .now {
     font-size: var(--t-xs);
-    font-weight: 600;
+    font-weight: 650;
     font-stretch: 85%;
     color: var(--ink-2);
   }
   .note {
     max-width: 62ch;
+    overflow-wrap: break-word;
   }
   .src {
-    margin-top: var(--s-1) !important;
+    margin-top: var(--s-2) !important;
     font-size: var(--t-sm);
+    overflow-wrap: anywhere;
   }
 
+  /* Narrow: the rail moves to the left edge and the date sits above its entry */
   @media (max-width: 40rem) {
+    .timeline {
+      --date: 1.25rem;
+    }
     li {
-      grid-template-columns: 1fr;
-      padding-left: var(--s-5);
-      row-gap: var(--s-1);
-    }
-    li::before {
-      left: 5px;
-    }
-    li::after {
-      left: 0;
+      grid-template-columns: minmax(0, 1fr);
+      padding-left: 2.25rem;
     }
     .when {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 var(--s-3);
+      padding: 0.95rem var(--s-3) 0 0;
       text-align: left;
+      background: none;
+    }
+    .what {
+      padding: var(--s-2) var(--s-3) var(--s-4) 0;
     }
   }
 </style>

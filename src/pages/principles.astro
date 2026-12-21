@@ -2,15 +2,74 @@
 import Base from '../layouts/Base.astro';
 import Status from '../components/Status.astro';
 import PageHead from '../components/explain/PageHead.astro';
+import PenNote from '../components/explain/PenNote.astro';
+import { getCollection } from 'astro:content';
 import { getPapers } from '../lib/papers';
-import { getFlags, FLAG_SOURCES } from '../lib/flags';
-import { STATUSES, STATUS_IDS, SITE, replyUrl } from '../lib/taxonomy';
+import { getFlags, getRechecks, FLAG_SOURCES } from '../lib/flags';
+import { STATUSES, STATUS_IDS, SITE, submitUrl } from '../lib/taxonomy';
+import '../components/marks.css';
 
 const papers = await getPapers();
 const nCases = papers.filter((p) => p.case).length;
 const nFlags = getFlags().length;
 const sources = Object.values(FLAG_SOURCES);
 const nf = (n: number) => n.toLocaleString('en-GB');
+
+const nRechecks = getRechecks().length;
+const nLeads = (await getCollection('leads')).length;
+const byStatus = (id: string) => papers.filter((p) => p.status === id).length;
+
+/* The four things the registry holds, asked the same four questions so they can be read across. */
+const kinds = [
+  {
+    id: 'case',
+    name: 'Case',
+    n: nCases,
+    unit: nCases === 1 ? 'paper' : 'papers',
+    mark: 'Solid ink box',
+    who: 'Seed42 editors, in our own words, with sources and the innocent explanation.',
+    rerun: 'Reproduced by us, or curated from a public report. The status says which.',
+    lives: 'Its own case page, linked from the paper.',
+    href: '/cases',
+    link: 'Browse cases',
+  },
+  {
+    id: 'flag',
+    name: 'Flag',
+    n: nFlags,
+    unit: nFlags === 1 ? 'report' : 'reports',
+    mark: 'Dashed: someone else’s claim',
+    who: 'Another project. Our editors restate it, keep its headline as a quote and link back.',
+    rerun: 'No. Not rerun by us.',
+    lives: 'The paper’s page.',
+    href: '/papers',
+    link: 'Browse all papers',
+  },
+  {
+    id: 'recheck',
+    name: 'Recheck',
+    n: nRechecks,
+    unit: nRechecks === 1 ? 'rerun' : 'reruns',
+    mark: 'Blue pen in the margin',
+    who: 'Seed42 editors, after rerunning a flag someone reported as not holding.',
+    rerun: 'Yes, and it did not hold, or held only in part.',
+    lives: 'The paper’s page, above the flag.',
+    href: '/queue',
+    link: 'Rerun a flag',
+  },
+  {
+    id: 'lead',
+    name: 'Lead',
+    n: nLeads,
+    unit: nLeads === 1 ? 'claim' : 'claims',
+    mark: 'Pencil',
+    who: 'Seed42 editors, noting a public claim we cannot yet tie to a paper or check. It never names authors.',
+    rerun: 'No. There is nothing to rerun yet.',
+    lives: 'The leads file, not a paper page.',
+    href: '/api/leads.json',
+    link: 'Leads as JSON',
+  },
+];
 
 const rules = [
   { h: 'Name papers, not people', p: 'Authors appear only as they do in the citation. No careers, motives or private messages.' },
@@ -29,20 +88,104 @@ const rules = [
       Seed42 records what is visible in public data. It does not decide who did what, or why.
     </PageHead>
 
-    <section class="kinds" aria-labelledby="kinds-h">
-      <h2 id="kinds-h" class="visually-hidden">Two kinds of report</h2>
-      <div class="kind">
-        <p class="count mono">{nf(nCases)}</p>
-        <h3>Cases</h3>
-        <p>Papers that Seed42 reproduced or curated, written up in our own words with sources and the innocent explanation. Where we reproduced it, the check is published for anyone to rerun.</p>
-        <p><a href="/cases">Browse cases</a></p>
+    <section class="anatomy" aria-labelledby="kinds-h">
+      <div class="anatomy-head">
+        <h2 id="kinds-h">Four kinds of record</h2>
+        <p class="note-a"><PenNote>we reran this one ↓</PenNote></p>
       </div>
-      <div class="kind kind--flag">
-        <p class="count mono">{nf(nFlags)}</p>
-        <h3>Flags</h3>
-        <p>Reports made by other projects, imported by us and <strong>not rerun</strong>. Our editors restate each one in the registry’s format, with the source’s own words and a link back to its report.</p>
-        <p><a href="/papers">Browse all papers</a></p>
+      <div class="kinds">
+        {
+          kinds.map((k) => (
+            <article class={`kind kind--${k.id}`} aria-labelledby={`kind-${k.id}`}>
+              <header>
+                <h3 id={`kind-${k.id}`}>{k.name}</h3>
+                <p class="count">
+                  <span class="mono">{nf(k.n)}</span> {k.unit}
+                </p>
+              </header>
+              <dl>
+                <div>
+                  <dt>Who writes it</dt>
+                  <dd>{k.who}</dd>
+                </div>
+                <div>
+                  <dt>Rerun by Seed42?</dt>
+                  <dd>{k.rerun}</dd>
+                </div>
+                <div>
+                  <dt>How it is marked</dt>
+                  <dd>
+                    <span class="swatch" aria-hidden="true" />
+                    {k.mark}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Where it lives</dt>
+                  <dd>{k.lives}</dd>
+                </div>
+              </dl>
+              <p class="kind-link">
+                <a href={k.href}>{k.link}</a>
+              </p>
+            </article>
+          ))
+        }
       </div>
+    </section>
+
+    <section class="block" aria-labelledby="life-h">
+      <h2 id="life-h">From a flag to an answer</h2>
+      <p class="intro">Each step is a dated, linked event. A rerun decides which way a flag goes.</p>
+      <ol class="flow">
+        <li class="step">
+          <div class="node node--flag">
+            <span class="status-mark status-mark--flagged status-mark--sm">Flag imported</span>
+            <p>Another project reports an anomaly. We list it and say it has not been rerun.</p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="node">
+            <h3>Independent rerun</h3>
+            <p>Someone runs the check again, on public files, with their own code.</p>
+          </div>
+        </li>
+        <li class="step step--fork">
+          <ul class="fork" aria-label="Two outcomes of a rerun">
+            <li class="node node--recheck">
+              <p class="branch-if">If it does not</p>
+              <h3>Recheck</h3>
+              <p>We publish what was run and what came out, above the flag. The path ends here.</p>
+            </li>
+            <li class="node">
+              <p class="branch-if">If it holds</p>
+              <span class="status-mark status-mark--reproduced status-mark--sm">Case, reproduced</span>
+              <p>The paper gets a case page. The flag stays linked beneath it.</p>
+            </li>
+          </ul>
+        </li>
+        <li class="step">
+          <div class="node">
+            <h3>Authors and journal written to</h3>
+            <p>
+              For a case. If the finding was already public, we publish, then write. If not, we write first and wait 14 days. A reply is
+              published in full.
+            </p>
+          </div>
+        </li>
+        <li class="step">
+          <div class="node">
+            <h3>Where it ends up</h3>
+            <p class="ends">
+              <span class="status-mark status-mark--explained status-mark--sm">Explained</span>
+              <span class="status-mark status-mark--corrected status-mark--sm">Corrected</span>
+              <span class="status-mark status-mark--retracted status-mark--sm">Retracted</span>
+              <span class="status-mark status-mark--withdrawn status-mark--sm">Withdrawn</span>
+            </p>
+            <p>Or it stays open. The entry is kept either way.</p>
+          </div>
+        </li>
+      </ol>
+      <p class="note-b"><PenNote rotate={-1.5}>nothing gets deleted</PenNote></p>
     </section>
 
     <section class="block" id="flags" aria-labelledby="flags-h">
@@ -105,6 +248,16 @@ const rules = [
                 <Status id={id} />
               </dt>
               <dd>{STATUSES[id].explain}</dd>
+              <dd class="st-n">
+                {byStatus(id) ? (
+                  <a href={`/papers?status=${id}`}>
+                    <span class="mono">{nf(byStatus(id))}</span> {byStatus(id) === 1 ? 'paper' : 'papers'}
+                    <span class="visually-hidden"> marked {STATUSES[id].label.toLowerCase()}</span>
+                  </a>
+                ) : (
+                  <span>None yet</span>
+                )}
+              </dd>
             </div>
           ))
         }
@@ -116,7 +269,7 @@ const rules = [
         <h2 id="reply">Right of reply</h2>
         <p>
           Any reply is published on the paper’s page in full and unedited, whenever it arrives. Authors, editors and institutions can{' '}
-          <a href={replyUrl}>reply directly</a>. For a paper that only has a flag, also contact the source project.
+          <a href={submitUrl({ kind: 'reply' })}>reply directly</a>. For a paper that only has a flag, also contact the source project.
         </p>
       </div>
       <div>
@@ -151,35 +304,207 @@ const rules = [
     padding-bottom: 0.14em;
   }
 
+  /* ---------- Four kinds of record, read across ---------- */
+  .anatomy-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--s-2) var(--s-5);
+    margin-bottom: var(--s-4);
+  }
+  .anatomy-head h2 {
+    font-size: var(--t-lg);
+  }
+  .note-a {
+    margin: 0;
+    flex: 1;
+    min-width: 12rem;
+    padding-left: var(--s-4);
+  }
   .kinds {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s-4);
-    max-width: 52rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: var(--s-4);
+    row-gap: var(--s-4);
   }
   .kind {
-    padding: var(--s-5);
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    row-gap: 0;
     background: var(--sheet);
     border: var(--rule-strong);
   }
-  /* A flag is someone else's claim: a dashed outline, not our solid one */
+  /* Each kind wears the mark it has on the site */
+  .kind--case {
+    border: 1.5px solid var(--ink);
+  }
   .kind--flag {
     border: 1.5px dashed var(--grid-2);
     background: transparent;
   }
-  .kind p {
-    margin: 0 0 var(--s-2);
-    font-size: var(--t-sm);
+  .kind--recheck {
+    border-left: 4px solid var(--ballpoint);
   }
-  .kind .count {
-    font-size: var(--t-xl);
-    line-height: 1;
-    margin-bottom: var(--s-1);
-    color: var(--ink);
+  .kind--lead {
+    border: 1.5px dashed var(--pencil);
+  }
+  .kind header {
+    padding: var(--s-4);
+    border-bottom: var(--rule);
   }
   .kind h3 {
-    margin-bottom: var(--s-2);
+    margin-bottom: var(--s-1);
+    font-size: var(--t-lg);
   }
+  .count {
+    margin: 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .count .mono {
+    font-size: var(--t-md);
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .kind dl {
+    display: grid;
+    align-content: start;
+    gap: var(--s-4);
+    margin: 0;
+    padding: var(--s-4);
+    font-size: var(--t-sm);
+  }
+  .kind dt {
+    font-weight: 650;
+    font-stretch: 82%;
+    color: var(--ink-2);
+  }
+  .kind dd {
+    margin: var(--s-1) 0 0;
+  }
+  .swatch {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.9rem;
+    margin-right: var(--s-2);
+    vertical-align: -0.1em;
+  }
+  .kind--case .swatch {
+    border: 1.5px solid var(--ink);
+  }
+  .kind--flag .swatch {
+    border: 1.5px dashed var(--ink-3);
+  }
+  .kind--recheck .swatch {
+    border-left: 4px solid var(--ballpoint);
+    background: var(--ballpoint-wash);
+  }
+  .kind--lead .swatch {
+    border: 1.5px dashed var(--pencil);
+    background: var(--gutter);
+  }
+  .kind-link {
+    align-self: end;
+    margin: 0;
+    padding: var(--s-3) var(--s-4);
+    font-size: var(--t-sm);
+    font-weight: 650;
+    border-top: var(--rule);
+  }
+
+  /* ---------- Lifecycle ---------- */
+  .flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s-6);
+    margin: var(--s-5) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .step {
+    position: relative;
+    display: flex;
+  }
+  /* Connector: a ruled line with an arrowhead, drawn in the gap before each step */
+  .step + .step::before,
+  .step + .step::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+  }
+  .step + .step::before {
+    right: 100%;
+    width: var(--s-6);
+    border-top: 1.5px solid var(--ink);
+  }
+  .step + .step::after {
+    right: 100%;
+    width: 7px;
+    height: 7px;
+    border-top: 1.5px solid var(--ink);
+    border-right: 1.5px solid var(--ink);
+    transform: translate(-1px, calc(-50% + 0.75px)) rotate(45deg);
+  }
+  .node {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: var(--s-2);
+    min-width: 0;
+    padding: var(--s-4);
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  .node h3 {
+    font-family: var(--font-sans);
+    font-size: var(--t-base);
+    font-weight: 650;
+    font-stretch: 90%;
+    line-height: 1.2;
+    letter-spacing: 0;
+  }
+  .node p {
+    margin: 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .node .status-mark {
+    white-space: normal;
+  }
+  .node--flag {
+    border: 1.5px dashed var(--grid-2);
+  }
+  .fork {
+    flex: 1;
+    display: grid;
+    gap: var(--s-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .node--recheck {
+    background: transparent;
+    border-left: 4px solid var(--ballpoint);
+  }
+  .node .branch-if {
+    font-weight: 650;
+    font-stretch: 82%;
+    color: var(--ink);
+  }
+  .ends {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+  }
+  .note-b {
+    margin: var(--s-4) 0 0;
+    text-align: right;
+  }
+
   .policy {
     list-style: none;
     counter-reset: p;
@@ -290,7 +615,7 @@ const rules = [
   }
   .statuses div {
     display: grid;
-    grid-template-columns: 12rem 1fr;
+    grid-template-columns: 12rem minmax(0, 1fr) 7rem;
     gap: var(--s-4);
     padding: var(--s-3) var(--s-4);
     border-bottom: var(--rule);
@@ -305,10 +630,47 @@ const rules = [
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
+  .statuses .st-n {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .statuses div:target {
+    background: var(--ballpoint-wash);
+    box-shadow: inset 3px 0 0 var(--ballpoint);
+  }
   .more {
     margin-top: var(--s-8);
   }
 
+  @media (max-width: 70rem) {
+    .kinds {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* The flow turns downwards */
+    .flow {
+      grid-template-columns: minmax(0, 34rem);
+      gap: var(--s-6);
+    }
+    .step + .step::before {
+      right: auto;
+      left: var(--s-6);
+      top: auto;
+      bottom: 100%;
+      width: 0;
+      height: var(--s-6);
+      border-top: 0;
+      border-left: 1.5px solid var(--ink);
+    }
+    .step + .step::after {
+      right: auto;
+      left: var(--s-6);
+      top: 0;
+      transform: translate(calc(-50% + 0.75px), calc(-100% - 1px)) rotate(135deg);
+    }
+    .note-b {
+      text-align: left;
+    }
+  }
   @media (max-width: 62rem) {
     .rules {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -342,11 +704,14 @@ const rules = [
       border-bottom: 0;
     }
     .kinds {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .statuses div {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--s-2);
+    }
+    .statuses .st-n {
+      text-align: left;
     }
   }
 </style>

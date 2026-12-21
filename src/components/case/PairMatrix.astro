@@ -1,0 +1,374 @@
+---
+/**
+ * Every pair behind S42-0001, one cell each: a mouse per row, a day per column, and in the cell the gap between
+ * the two published values. A formula bar underneath reads the selected cell: where it is, both values, their
+ * difference to the last decimal, and what that means.
+ *
+ * It is a plain table without JavaScript (every cell spells out its two values for a screen reader, and the bar
+ * shows one example). With it, the table becomes a grid: hover to look, click or use the arrow keys to select.
+ *
+ * Highlighter marks the cells that share their decimals. The selection is ballpoint, like any selected cell.
+ */
+import type { fullDataFor } from './check';
+
+interface Props {
+  full: NonNullable<ReturnType<typeof fullDataFor>>;
+  /** What the first and second value of each pair are, from the case's own column headers. */
+  names: [string, string];
+}
+const { full, names } = Astro.props;
+type Pair = (typeof full.pairs)[number];
+
+const signed = (n: number, s: string) => (n > 0 ? `+${s}` : n < 0 ? `−${s}` : s);
+const exact = (p: Pair) => signed(p.gap, Math.abs(p.gap).toFixed(full.places));
+/** The gap, rounded for a small cell: whole numbers as they are, anything else marked with "~". */
+const short = (p: Pair) => (Number.isInteger(p.gap) ? String(p.gap).replace('-', '−') : `~${Math.round(p.gap)}`);
+const verdict = (p: Pair) => (p.identical ? 'Identical' : p.match ? 'Exact whole-number offset' : 'No decimal match');
+
+const rows = full.mice.map((mouse) => ({
+  mouse,
+  cells: full.days.map((day) => full.pairs.find((p) => p.day === day && p.mouse === mouse)!),
+}));
+// Start on the first pair that differs by a whole number: it shows the rule better than two identical values.
+const start = full.pairs.find((p) => p.match && !p.identical) ?? full.pairs[0];
+---
+
+<div class="matrix" data-matrix>
+  <table>
+    <caption class="visually-hidden">
+      The gap between the two published values, for each of the {full.total} pairs. {full.same} pairs share all their decimals.
+    </caption>
+    <thead>
+      <tr>
+        <th class="corner" scope="col">Day</th>
+        {full.days.map((d) => <th scope="col"><span class="visually-hidden">Day </span>{d}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      {
+        rows.map((r) => (
+          <tr>
+            <th scope="row">{r.mouse}</th>
+            {r.cells.map((c) => (
+              <td
+                class:list={[{ hit: c.match, 'is-on': c === start }]}
+                data-ref={`Day ${c.day} · ${c.mouse}`}
+                data-a={c.a}
+                data-b={c.b}
+                data-gap={exact(c)}
+                data-verdict={verdict(c)}
+              >
+                <span aria-hidden="true">{short(c)}</span>
+                <span class="visually-hidden">{`${c.a} and ${c.b}, difference ${exact(c)}. ${verdict(c)}.`}</span>
+              </td>
+            ))}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+
+  <div class="bar" aria-hidden="true">
+    <span class="ref" data-out="ref">Day {start.day} · {start.mouse}</span>
+    <span class="fx">fx</span>
+    <span class="sum">
+      <span class="v" title={names[0]} data-out="a">{start.a}</span> − <span class="v" title={names[1]} data-out="b">{start.b}</span>
+      <span class="res">= <b data-out="gap">{exact(start)}</b></span>
+    </span>
+    <span class="says" data-out="verdict">{verdict(start)}</span>
+  </div>
+
+  <p class="key">
+    <span><i class="k k--hit" aria-hidden="true"></i>shares every decimal</span>
+    <span><i class="k" aria-hidden="true"></i>does not</span>
+    <span class="how">Each cell is the gap: {names[0]}, minus {names[1]}.</span>
+    <span class="hint">Hover or tap a cell, or use the arrow keys, to read both values.</span>
+  </p>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-matrix]').forEach((root) => {
+    const table = root.querySelector('table')!;
+    const grid = [...table.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll<HTMLElement>('td')]);
+    const cells = grid.flat();
+    const outs = root.querySelectorAll<HTMLElement>('[data-out]');
+    let picked = cells.find((c) => c.classList.contains('is-on')) ?? cells[0];
+    let shown = picked;
+
+    /** Read a cell in the bar and draw the selection around it. */
+    const show = (td: HTMLElement) => {
+      shown.classList.remove('is-on');
+      td.classList.add('is-on');
+      shown = td;
+      outs.forEach((o) => (o.textContent = td.dataset[o.dataset.out!] ?? ''));
+    };
+    /** Keep a cell selected, so the bar comes back to it when the pointer leaves. */
+    const pick = (td: HTMLElement) => {
+      picked.tabIndex = -1;
+      picked.setAttribute('aria-selected', 'false');
+      td.tabIndex = 0;
+      td.setAttribute('aria-selected', 'true');
+      picked = td;
+      show(td);
+    };
+
+    table.setAttribute('role', 'grid');
+    cells.forEach((c) => {
+      c.setAttribute('role', 'gridcell');
+      c.setAttribute('aria-selected', 'false');
+      c.tabIndex = -1;
+    });
+    pick(picked);
+
+    const cellOf = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('td');
+    table.addEventListener('pointerover', (e) => {
+      const td = cellOf(e);
+      if (td && e.pointerType !== 'touch') show(td);
+    });
+    table.addEventListener('pointerleave', () => show(picked));
+    table.addEventListener('focusin', (e) => {
+      const td = cellOf(e);
+      if (td) pick(td);
+    });
+    table.addEventListener('click', (e) => {
+      const td = cellOf(e);
+      if (!td) return;
+      pick(td);
+      td.focus({ preventScroll: true });
+    });
+    table.addEventListener('keydown', (e) => {
+      if (e.altKey || e.metaKey) return;
+      const r = grid.findIndex((row) => row.includes(picked));
+      const c = grid[r].indexOf(picked);
+      const lastC = grid[r].length - 1;
+      const to = {
+        ArrowLeft: [r, c - 1],
+        ArrowRight: [r, c + 1],
+        ArrowUp: [r - 1, c],
+        ArrowDown: [r + 1, c],
+        Home: [e.ctrlKey ? 0 : r, 0],
+        End: [e.ctrlKey ? grid.length - 1 : r, lastC],
+      }[e.key];
+      if (!to) return;
+      e.preventDefault();
+      grid[to[0]]?.[to[1]]?.focus();
+    });
+  });
+</script>
+
+<style>
+  .matrix {
+    max-width: 42rem;
+    margin-top: var(--s-4);
+    border: var(--rule-strong);
+    background: var(--sheet);
+  }
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: var(--t-xs);
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+  th,
+  td {
+    height: 1.75rem;
+    padding: 0;
+    border: 1px solid var(--grid);
+    text-align: center;
+    line-height: 1;
+  }
+  tr > :first-child {
+    width: 5.25rem;
+    border-left: 0;
+  }
+  tr > :last-child {
+    border-right: 0;
+  }
+  thead th {
+    border-top: 0;
+  }
+  th {
+    font-family: var(--font-sans);
+    font-weight: 560;
+    font-stretch: 80%;
+    color: var(--ink-2);
+    background: var(--gutter);
+  }
+  tbody th,
+  .corner {
+    padding-inline: var(--s-2);
+    text-align: left;
+    white-space: nowrap;
+  }
+  td {
+    position: relative;
+    color: var(--ink-2);
+    background: var(--sheet);
+  }
+  /* A pair that does not match is the ordinary case: an empty, dashed cell */
+  td:not(.hit) {
+    font-style: italic;
+    outline: 1px dashed var(--ink-3);
+    outline-offset: -3px;
+  }
+  td.hit {
+    color: var(--ink);
+    background: var(--highlighter);
+  }
+  :global(.js) td {
+    cursor: cell;
+  }
+  /* The selected cell: a ballpoint ring with the fill handle */
+  td.is-on::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: -2px;
+    border: var(--select);
+    pointer-events: none;
+  }
+  td.is-on::after {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    right: -5px;
+    bottom: -5px;
+    width: 6px;
+    height: 6px;
+    background: var(--ballpoint);
+    box-shadow: 0 0 0 1px var(--sheet);
+    pointer-events: none;
+  }
+  td:focus-visible {
+    z-index: 3;
+    outline: 2px solid var(--ballpoint);
+    outline-offset: 3px;
+    border-radius: 0;
+  }
+
+  /* The formula bar */
+  .bar {
+    display: grid;
+    grid-template-columns: 8.75rem auto minmax(0, 1fr) auto;
+    align-items: stretch;
+    border-top: var(--rule-strong);
+    font-family: var(--font-mono);
+    font-size: var(--t-sm);
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+  .bar > * {
+    padding: 0.55em 0.75em;
+  }
+  .ref {
+    font-family: var(--font-sans);
+    font-weight: 650;
+    font-stretch: 85%;
+    color: var(--ballpoint);
+    background: var(--ballpoint-wash);
+    white-space: nowrap;
+  }
+  .fx {
+    font-style: italic;
+    color: var(--ink-2);
+    border-inline: var(--rule);
+  }
+  .res {
+    margin-left: 0.6em;
+    white-space: nowrap;
+  }
+  .res b {
+    font-weight: 500;
+  }
+  .says {
+    min-width: 11rem;
+    font-family: var(--font-sans);
+    font-weight: 650;
+    font-stretch: 85%;
+    text-align: right;
+  }
+
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1) var(--s-4);
+    margin: 0;
+    max-width: none !important;
+    padding: var(--s-2) var(--s-3) var(--s-3);
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+    background: var(--gutter);
+    border-top: var(--rule);
+  }
+  .k {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.7rem;
+    margin-right: 0.4em;
+    background: var(--sheet);
+    outline: 1px dashed var(--ink-3);
+    outline-offset: -1px;
+  }
+  .k--hit {
+    background: var(--highlighter);
+    outline: 0;
+  }
+  .how,
+  .hint {
+    flex-basis: 100%;
+  }
+  .hint {
+    display: none;
+  }
+  :global(.js) .hint {
+    display: block;
+  }
+
+  @media (max-width: 48rem) {
+    .bar {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .fx {
+      display: none;
+    }
+    .says {
+      min-width: 0;
+      background: var(--ballpoint-wash);
+    }
+    .ref,
+    .says {
+      grid-row: 1;
+    }
+    .sum {
+      grid-column: 1 / -1;
+      border-top: var(--rule);
+    }
+  }
+  @media (max-width: 40rem) {
+    tr > :first-child {
+      width: 3.4rem;
+    }
+    tbody th,
+    .corner {
+      padding-inline: var(--s-1);
+      font-stretch: 65%;
+    }
+    td {
+      height: 2rem;
+      font-size: 0.6875rem;
+      letter-spacing: -0.06em;
+    }
+    td:not(.hit) {
+      outline-offset: -1px;
+    }
+    .bar {
+      font-size: var(--t-xs);
+    }
+  }
+  @media print {
+    .hint {
+      display: none !important;
+    }
+  }
+</style>

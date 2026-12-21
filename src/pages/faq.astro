@@ -3,7 +3,7 @@ import { getPapers } from '../lib/papers';
 import { getFlags, FLAG_SOURCES } from '../lib/flags';
 import PageHead from '../components/explain/PageHead.astro';
 import Base from '../layouts/Base.astro';
-import { SITE, newCaseUrl, replyUrl } from '../lib/taxonomy';
+import { SITE, submitUrl } from '../lib/taxonomy';
 
 const papers = await getPapers();
 const nCases = papers.filter((p) => p.case).length;
@@ -19,11 +19,19 @@ const issuesUrl = `${SITE.repo}/issues/new/choose`;
       <Fragment slot="title">Questions and answers</Fragment>
       The short version, for anyone arriving from a post or a headline.
       <div slot="after" class="tools">
+        <div class="find" id="find" hidden>
+          <label for="faq-q">Filter questions</label>
+          <div class="find-row">
+            <input id="faq-q" type="search" placeholder="Try “author” or “flag”" autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn" id="faq-clear" hidden>Clear</button>
+          </div>
+          <p class="find-count" id="faq-count" role="status"></p>
+        </div>
         <button type="button" class="btn toggle" id="toggle" hidden>Open all answers</button>
       </div>
     </PageHead>
 
-    <div class="list" id="faq">
+    <div class="list" id="faq" data-base={`${SITE.url}/faq`}>
       <details id="what">
         <summary><h2>What is Seed42?</h2></summary>
         <div class="answer">
@@ -95,7 +103,7 @@ const issuesUrl = `${SITE.repo}/issues/new/choose`;
         <summary><h2>A paper of mine is listed. What can I do?</h2></summary>
         <div class="answer">
           <p>
-            Reply. Use the <a href={replyUrl}>reply form</a> with the case number or the paper’s DOI. Your reply is published on the
+            Reply. Use the <a href={submitUrl({ kind: 'reply' })}>reply form</a> with the case number or the paper’s DOI. Your reply is published on the
             paper’s page in full and unedited, whenever it arrives. You can link raw data, a correction or lab records.
           </p>
           <ul>
@@ -145,48 +153,196 @@ const issuesUrl = `${SITE.repo}/issues/new/choose`;
       </details>
     </div>
 
+    <p class="none" id="faq-none" hidden>No question matches that. Try one word, or <a href={issuesUrl}>ask on GitHub</a>.</p>
+    <p class="visually-hidden" role="status" id="faq-copied"></p>
+
     <p class="still">
-      Not answered here? <a href={issuesUrl}>Ask on GitHub</a>, or <a href={newCaseUrl}>report a case</a> if you have found something.
+      Not answered here? <a href={issuesUrl}>Ask on GitHub</a>, or <a href={submitUrl({ kind: 'case' })}>report a case</a> if you have found something.
     </p>
   </div>
 </Base>
 
 <script>
   // Opening a link such as /faq#ai opens that answer. Everything also works with scripts off.
-  const all = () => Array.from(document.querySelectorAll<HTMLDetailsElement>('#faq details'));
+  const list = document.getElementById('faq')!;
+  const all = Array.from(list.querySelectorAll<HTMLDetailsElement>('details'));
+  const visible = () => all.filter((d) => !d.hidden);
+
+  const find = document.getElementById('find')!;
+  const input = document.getElementById('faq-q') as HTMLInputElement;
+  const clear = document.getElementById('faq-clear') as HTMLButtonElement;
+  const count = document.getElementById('faq-count')!;
+  const none = document.getElementById('faq-none')!;
+  const copied = document.getElementById('faq-copied')!;
+  const toggle = document.getElementById('toggle') as HTMLButtonElement;
+
+  const norm = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  // Read once, before the copy buttons are added, so "copy" does not match every answer.
+  const hay = all.map((d) => norm(d.textContent ?? ''));
+
+  const sync = () => {
+    const shown = visible();
+    toggle.hidden = shown.length === 0;
+    toggle.textContent = shown.every((d) => d.open) ? 'Close all answers' : 'Open all answers';
+  };
+  const filter = () => {
+    const words = norm(input.value).split(/\s+/).filter(Boolean);
+    all.forEach((d, i) => (d.hidden = !words.every((w) => hay[i].includes(w))));
+    const n = visible().length;
+    clear.hidden = !input.value;
+    none.hidden = n > 0;
+    count.textContent = words.length ? `Showing ${n} of ${all.length} questions` : `${all.length} questions`;
+    sync();
+  };
+  const reset = () => {
+    input.value = '';
+    filter();
+  };
+  input.addEventListener('input', filter);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && input.value) {
+      e.preventDefault();
+      reset();
+    }
+  });
+  clear.addEventListener('click', () => {
+    reset();
+    input.focus();
+  });
+  find.hidden = false;
+
   const openFromHash = () => {
     const id = decodeURIComponent(location.hash.slice(1));
-    const el = id ? document.getElementById(id) : null;
-    if (el instanceof HTMLDetailsElement) {
+    const el = all.find((d) => d.id === id);
+    if (el) {
+      if (el.hidden) reset();
       el.open = true;
       el.scrollIntoView();
     }
   };
+
+  toggle.addEventListener('click', () => {
+    const open = !visible().every((d) => d.open);
+    visible().forEach((d) => (d.open = open));
+    sync();
+  });
+  all.forEach((d) => d.addEventListener('toggle', sync));
+
+  if (navigator.clipboard) {
+    all.forEach((d) => {
+      const url = `${list.dataset.base}#${d.id}`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'copy-link';
+      button.textContent = 'Copy link';
+      button.setAttribute('aria-label', `Copy link to: ${d.querySelector('h2')!.textContent}`);
+      let timer = 0;
+      button.addEventListener('click', async () => {
+        let said = 'Copied';
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch {
+          // Put the address in the bar, where it can be copied by hand.
+          history.replaceState(null, '', `#${d.id}`);
+          said = 'Copy it from the address bar';
+        }
+        button.textContent = said;
+        copied.textContent = said;
+        clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          button.textContent = 'Copy link';
+          copied.textContent = '';
+        }, 2000);
+      });
+      d.querySelector('.answer')!.append(button);
+    });
+  }
+
+  filter();
   openFromHash();
   window.addEventListener('hashchange', openFromHash);
-
-  const toggle = document.getElementById('toggle') as HTMLButtonElement | null;
-  if (toggle) {
-    toggle.hidden = false;
-    const sync = () => {
-      toggle.textContent = all().every((d) => d.open) ? 'Close all answers' : 'Open all answers';
-    };
-    toggle.addEventListener('click', () => {
-      const open = !all().every((d) => d.open);
-      all().forEach((d) => (d.open = open));
-      sync();
-    });
-    all().forEach((d) => d.addEventListener('toggle', sync));
-    sync();
-  }
 </script>
 
 <style>
   .tools {
     min-height: 2.6rem;
   }
-  .toggle[hidden] {
+  .toggle[hidden],
+  .find[hidden],
+  .find .btn[hidden],
+  .none[hidden] {
     display: none;
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--s-3) var(--s-5);
+    max-width: 52rem;
+  }
+  .find {
+    flex: 1 1 18rem;
+    max-width: 30rem;
+  }
+  .find label {
+    display: block;
+    margin-bottom: var(--s-1);
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 88%;
+    color: var(--ink-2);
+  }
+  .find-row {
+    display: flex;
+    gap: var(--s-2);
+  }
+  .find input {
+    flex: 1;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0 var(--s-3);
+    font: inherit;
+    font-size: 1rem;
+    color: var(--ink);
+    background: var(--sheet);
+    border: 1px solid var(--ink-3);
+    border-radius: var(--radius);
+  }
+  .find-count {
+    margin: var(--s-1) 0 0;
+    min-height: 1.4em;
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+  }
+  .toggle {
+    margin-bottom: 1.55rem;
+  }
+  .none {
+    padding-block: var(--s-5);
+    color: var(--ink-2);
+  }
+  /* The open answer is the selected row */
+  details[open] summary h2 {
+    color: var(--ballpoint);
+  }
+  .answer :global(.copy-link) {
+    min-height: 2.25rem;
+    padding: 0 var(--s-3);
+    font: inherit;
+    font-size: var(--t-sm);
+    color: var(--ballpoint);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .answer :global(.copy-link:hover) {
+    border-color: var(--ballpoint);
   }
   .list {
     max-width: 52rem;

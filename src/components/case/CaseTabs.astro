@@ -1,0 +1,129 @@
+---
+/**
+ * The sections of a case as sheet tabs. The strip stays at the top while the case scrolls; the tab of the section
+ * being read is the open sheet. Plain in-page links without JavaScript. On a narrow screen the strip scrolls
+ * sideways inside itself, and keeps the open tab in view.
+ */
+interface Props {
+  items: { id: string; label: string; n?: number }[];
+}
+const { items } = Astro.props;
+---
+
+<nav class="tabs" aria-label="Sections of this case" data-tabs>
+  <ul>
+    {
+      items.map((s) => (
+        <li>
+          <a href={`#${s.id}`}>
+            {s.label}
+            {s.n !== undefined && <span class="mono n">{s.n}</span>}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((nav) => {
+    const strip = nav.querySelector('ul')!;
+    const tabs = [...nav.querySelectorAll<HTMLAnchorElement>('a')].flatMap((a) => {
+      const section = document.getElementById(a.hash.slice(1));
+      return section ? [{ a, section }] : [];
+    });
+    let open: HTMLAnchorElement | undefined;
+    const mark = (a: HTMLAnchorElement | undefined) => {
+      if (a === open) return;
+      open?.removeAttribute('aria-current');
+      open = a;
+      if (!a) return;
+      a.setAttribute('aria-current', 'true');
+      const box = strip.getBoundingClientRect();
+      const tab = a.getBoundingClientRect();
+      strip.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
+    };
+    /** The open section is the last one whose top has passed the upper third; at the very end, the last one. */
+    const read = () => {
+      const line = innerHeight / 3;
+      const atEnd = scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      mark(atEnd ? tabs.at(-1)?.a : tabs.filter((t) => t.section.getBoundingClientRect().top <= line).at(-1)?.a);
+    };
+    let queued = false;
+    const queue = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        read();
+      });
+    };
+    addEventListener('scroll', queue, { passive: true });
+    addEventListener('resize', queue);
+    read();
+  });
+</script>
+
+<style>
+  .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    max-width: 58rem;
+    margin-bottom: var(--s-6);
+    background: var(--paper);
+    border-bottom: 1px solid var(--ink);
+  }
+  ul {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  li {
+    flex: none;
+  }
+  a {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    min-height: var(--tabs-h, 2.75rem);
+    padding: 0 var(--s-4);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 88%;
+    white-space: nowrap;
+    color: var(--ink-2);
+    text-decoration: none;
+    background: var(--gutter);
+    border: solid var(--grid-2);
+    border-width: 1px 1px 0 0;
+  }
+  li:first-child a {
+    border-left-width: 1px;
+  }
+  a:hover {
+    color: var(--ink);
+    background: var(--sheet);
+  }
+  /* The open sheet: white, with a ballpoint edge, as in a workbook */
+  a[aria-current] {
+    color: var(--ink);
+    background: var(--sheet);
+    box-shadow: inset 0 3px 0 var(--ballpoint);
+  }
+  a:focus-visible {
+    outline-offset: -3px;
+  }
+  .n {
+    font-weight: 400;
+    font-size: var(--t-xs);
+  }
+  @media (max-width: 40rem) {
+    a {
+      padding-inline: var(--s-3);
+    }
+  }
+</style>

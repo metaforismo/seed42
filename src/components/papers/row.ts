@@ -7,6 +7,7 @@
  */
 import { SIGNALS, STATUSES, type SignalId, type StatusId } from '../../lib/taxonomy';
 import type { SearchRow } from '../../lib/papers';
+import { papersJournalUrl } from '../stats/format';
 
 export const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -19,6 +20,7 @@ export const plainTitle = (t: string) => t.replace(/<\/?[a-z][^>]*>/gi, '');
 export const fmtInt = (n: number) => n.toLocaleString('en-GB');
 
 export const IMPACT_TIP = 'The source says this changes a reported outcome.';
+export const CORRECTION_TIP = 'A correction notice is on record; status stays Flagged until verified to resolve the anomaly.';
 
 export const statusMark = (id: StatusId, size: 'sm' | 'md' | 'lg' = 'sm') =>
   `<span class="status-mark status-mark--${id} status-mark--${size}" title="${esc(STATUSES[id]?.explain ?? '')}">${esc(STATUSES[id]?.label ?? id)}</span>`;
@@ -28,8 +30,12 @@ export const signalMark = (id: SignalId) =>
 
 /** `sourceLabels` maps a source id ("audit-science") to its name. */
 export function rowHtml(r: SearchRow, sourceLabels: Record<string, string>): string {
-  const [slug, , title, journal, year, citations, status, signals, caseId, sources, impact] = r;
-  const meta = [journal, year].filter(Boolean).join(' · ');
+  const [slug, , title, journal, year, citations, status, signals, caseId, sources, impact, , , corrected] = r;
+  // The journal name is itself the exact journal filter.
+  const journalLink = journal ? `<a class="pr-journal" href="${esc(papersJournalUrl(journal))}" data-journal="${esc(journal)}">${esc(journal)}</a>` : '';
+  const meta = [journalLink, year == null ? '' : String(Number(year))].filter(Boolean).join(' · ');
+  // A correction on record does not clear a flag, so say both: the status mark and the notice.
+  const cue = corrected && status === 'flagged';
   const src = sources.map((s) => esc(sourceLabels[s] ?? s)).join(', ');
   return (
     `<tr class="pr${caseId ? ' pr--case' : ''}">` +
@@ -37,9 +43,10 @@ export function rowHtml(r: SearchRow, sourceLabels: Record<string, string>): str
     `<td class="pr-paper">` +
     (caseId ? `<span class="pr-case mono">Seed42 case ${esc(caseId)}</span>` : '') +
     `<a class="pr-title" href="/papers/${encodeURIComponent(slug)}/">${safeTitle(title)}</a>` +
-    (meta || impact
-      ? `<span class="pr-meta">${esc(meta)}` +
+    (meta || impact || cue
+      ? `<span class="pr-meta">${meta}` +
         (impact === 'changes-outcome' ? `${meta ? ' · ' : ''}<span class="pr-impact" title="${IMPACT_TIP}">changes the outcome</span>` : '') +
+        (cue ? `<span class="pr-corrected" title="${CORRECTION_TIP}">correction notice on record</span>` : '') +
         `</span>`
       : '') +
     `</td>` +

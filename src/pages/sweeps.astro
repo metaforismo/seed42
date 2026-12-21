@@ -7,10 +7,15 @@ import Reservation from '../components/explain/Reservation.astro';
 import { fmtDate, submitUrl } from '../lib/taxonomy';
 import { getFlags, FLAG_SOURCES } from '../lib/flags';
 import { papersCounts } from '../lib/api-v2';
+import { getPapers, checkableOf } from '../lib/papers';
 
 const nf = (n: number) => n.toLocaleString('en-GB');
 const counts = await papersCounts();
 const flags = getFlags();
+const papers = await getPapers();
+/** Same rule as the "ready to reproduce" filter on /papers, so the number matches the list it links to. */
+const ready = (source: string) =>
+  papers.filter((p) => !p.case && checkableOf(p) === 'yes' && p.reports.some((r) => r.source === source)).length;
 /** What we hold from each source we import: flags, papers, and when the importer last saw it listed. */
 const imported = Object.values(FLAG_SOURCES).map((src) => {
   const mine = flags.filter((f) => f.source === src.id);
@@ -18,6 +23,7 @@ const imported = Object.values(FLAG_SOURCES).map((src) => {
     ...src,
     flags: mine.length,
     papers: counts.by_source[src.id] ?? 0,
+    ready: ready(src.id),
     gone: mine.filter((f) => f.gone).length,
     checked: mine.reduce((a, f) => (f.checked > a ? f.checked : a), ''),
   };
@@ -49,9 +55,24 @@ const extras = (data: Record<string, unknown>) =>
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
 
-// Rows in each card: header, run by, published, signals, scanned, flagged, method, caveat, notes, sources, plus extras.
+/**
+ * The paper counts inside a sweep's own wording ("About 1 million papers", "across 2,101 papers"),
+ * for the scale bars. A sentence that gives no paper count gets no bar: we do not estimate one.
+ */
+const paperCount = (s: string): number | null => {
+  const m = s.match(/(\d[\d,.]*)\s*(million)?\s+(?:(?!of\b)[a-z-]+\s+){0,2}papers/i);
+  if (!m) return null;
+  return Math.round(Number(m[1].replace(/,/g, '')) * (m[2] ? 1e6 : 1));
+};
+/* One logarithmic scale for every card, from 100 to 10 million papers. */
+const LOG_MIN = 2;
+const LOG_MAX = 7;
+const width = (n: number) => Math.min(100, Math.max(3, ((Math.log10(n) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100));
+const approx = (text: string, n: number) => `${/about/i.test(text) ? 'about ' : ''}${nf(n)}`;
+
+// Rows in each card: header, run by, signals, scale, scanned, flagged, in Seed42, method, caveat, notes, sources, plus extras.
 const maxExtras = Math.max(0, ...rendered.map(({ s }) => extras(s.data as Record<string, unknown>).length));
-const rowCount = 10 + maxExtras;
+const rowCount = 11 + maxExtras;
 ---
 
 <Base title="Sweeps and sources" description="Large automated scans of the scientific literature and the projects behind them: which ones Seed42 imports as flags, which it only lists, and where each can go wrong.">
@@ -69,7 +90,22 @@ const rowCount = 10 + maxExtras;
           imported.map((src) => (
             <li class="imp">
               <p class="imp-name"><a href={src.url} rel="noopener">{src.label}</a></p>
-              <p class="imp-count"><span class="mono num">{nf(src.flags)}</span> flags on {nf(src.papers)} papers</p>
+              <dl class="imp-count">
+                <div>
+                  <dt>Flags</dt>
+                  <dd class="mono">{nf(src.flags)}</dd>
+                </div>
+                <div>
+                  <dt>Papers</dt>
+                  <dd class="mono">{nf(src.papers)}</dd>
+                </div>
+                <div>
+                  <dt>Ready to reproduce</dt>
+                  <dd class="mono">
+                    {src.ready ? <a href={`/papers?source=${src.id}&checkable=1`}>{nf(src.ready)}</a> : '0'}
+                  </dd>
+                </div>
+              </dl>
               <p class="imp-method">{src.method}</p>
               <p class="imp-meta">
                 Last seen listed {fmtDate(new Date(src.checked))}.{src.gone > 0 && ` ${nf(src.gone)} no longer listed, kept with a note.`}
@@ -83,19 +119,43 @@ const rowCount = 10 + maxExtras;
         Imported flags are the source’s claims. Our editors restate each one in Seed42’s format beside the source’s own headline and link to their report, without rerunning it.{' '}
         <a href="/principles#flags">How we treat flags</a>
       </p>
+      <ul class="onward">
+        <li>
+          <a href="/stats">
+            <strong>See how sweeps shape journal and year counts</strong>
+            <span>A journal with open data gets scanned more. Read the totals with that in mind.</span>
+          </a>
+        </li>
+        <li>
+          <a href="/queue">
+            <strong>Reproduce an imported flag</strong>
+            <span>Pick one that can be rerun from public files and publish what you get.</span>
+          </a>
+        </li>
+      </ul>
     </section>
 
     <h2 class="all-h">All sweeps</h2>
+    <p class="scale-note">
+      The bars share one scale, where each mark is ten times the one before: 100, 1,000 and so on up to 10 million papers. A sweep
+      that gives no paper count has no bar.
+    </p>
 
     <ul class="cards" style={`--rows:${rowCount}`}>
       {
         rendered.map(({ s, Content }) => {
           const more = extras(s.data as Record<string, unknown>);
+          const imp = imported.find((x) => x.id === s.id);
+          const scale = [
+            { label: 'Scanned', text: s.data.scanned, n: paperCount(s.data.scanned), kind: 'scanned' },
+            { label: 'Flagged', text: s.data.flagged, n: paperCount(s.data.flagged), kind: 'flagged' },
+          ];
           return (
-            <li id={s.id} class="card">
+            <li id={s.id} class:list={['card', { 'card--imported': imp }]}>
               <header class="r-head">
                 <p class="date mono">{fmtDate(s.data.published)}</p>
-                <h2>{s.data.name}</h2>
+                <h3>{s.data.name}</h3>
+                <p class:list={['badge', { 'badge--in': imp }]}>{imp ? 'Imported into Seed42' : 'Listed only'}</p>
               </header>
               <div class="r">
                 <p class="k">Run by</p>
@@ -109,6 +169,22 @@ const rowCount = 10 + maxExtras;
                   ))}
                 </p>
               </div>
+              <div class="r scale">
+                <p class="k">Scale, in papers</p>
+                {
+                  scale.map((x) => (
+                    <div class="sc">
+                      <p class="sc-label">
+                        <span>{x.label}</span>
+                        <span class="mono">{x.n ? approx(x.text, x.n) : 'no paper count given'}</span>
+                      </p>
+                      <span class:list={['track', { 'track--none': !x.n }]} aria-hidden="true">
+                        {x.n && <i class={`bar bar--${x.kind}`} style={`width:${width(x.n).toFixed(1)}%`} />}
+                      </span>
+                    </div>
+                  ))
+                }
+              </div>
               <div class="r">
                 <p class="k">Papers scanned</p>
                 <p class="v">{s.data.scanned}</p>
@@ -121,13 +197,13 @@ const rowCount = 10 + maxExtras;
                 <p class="k">In Seed42</p>
                 <p class="v">
                   {
-                    FLAG_SOURCES[s.id] ? (
+                    imp ? (
                       <>
-                        <strong>{nf(flags.filter((f) => f.source === s.id).length)} flags imported.</strong>{' '}
-                        <a href={`/papers?source=${s.id}`}>Browse the papers</a>
+                        <strong>{nf(imp.flags)} flags imported.</strong> {nf(imp.ready)} {imp.ready === 1 ? 'paper' : 'papers'} ready to
+                        reproduce. <a href={`/papers?source=${s.id}`}>Browse the papers</a>
                       </>
                     ) : (
-                      <span class="muted">Listed only. We do not import its findings.</span>
+                      <span class="muted">We do not import its findings.</span>
                     )
                   }
                 </p>
@@ -225,6 +301,9 @@ const rowCount = 10 + maxExtras;
     background: var(--sheet);
     border: var(--rule-strong);
   }
+  .imp + .imp {
+    margin-top: var(--s-3);
+  }
   .imp p {
     margin: 0 0 var(--s-2);
     font-size: var(--t-sm);
@@ -234,9 +313,65 @@ const rowCount = 10 + maxExtras;
     font-size: var(--t-md) !important;
     line-height: 1.2;
   }
-  .imp-count .num {
-    font-size: var(--t-md);
+  .imp-count {
+    display: flex;
+    flex-wrap: wrap;
+    margin: var(--s-3) 0;
+  }
+  .imp-count div {
+    min-width: 8rem;
+    margin: -1px 0 0 -1px;
+    padding: var(--s-2) var(--s-4) var(--s-2) var(--s-3);
+    border: var(--rule-strong);
+  }
+  .imp-count dt {
+    font-size: var(--t-xs);
+    font-stretch: 85%;
+    color: var(--ink-2);
+  }
+  .imp-count dd {
+    margin: 0;
+    font-size: var(--t-lg);
     font-weight: 500;
+    line-height: 1.2;
+  }
+  .onward {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-4);
+    margin: var(--s-5) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .onward li {
+    display: flex;
+  }
+  .onward a {
+    flex: 1;
+    padding: var(--s-4);
+    text-decoration: none;
+    color: var(--ink-2);
+    font-size: var(--t-sm);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-left: 3px solid var(--ballpoint);
+  }
+  .onward a:hover {
+    background: var(--ballpoint-wash);
+  }
+  .onward strong {
+    display: block;
+    margin-bottom: var(--s-1);
+    font-size: var(--t-base);
+    color: var(--ballpoint);
+  }
+  .onward strong::after {
+    content: ' →';
+  }
+  .scale-note {
+    max-width: 62ch;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
   }
   .imp-method {
     color: var(--ink-2);
@@ -279,6 +414,9 @@ const rowCount = 10 + maxExtras;
     scroll-margin-top: var(--s-4);
     min-width: 0;
   }
+  .card--imported {
+    border-color: var(--ink);
+  }
   .card:target {
     outline: var(--select);
     outline-offset: 3px;
@@ -295,9 +433,68 @@ const rowCount = 10 + maxExtras;
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
-  .r-head h2 {
+  .r-head h3 {
     font-size: var(--t-lg);
     line-height: 1.1;
+  }
+  .badge {
+    display: inline-block;
+    margin: var(--s-3) 0 0;
+    padding: 0.15em 0.55em;
+    font-size: var(--t-xs);
+    font-weight: 650;
+    font-stretch: 88%;
+    color: var(--ink-2);
+    border: 1px dashed var(--pencil);
+    background: var(--sheet);
+  }
+  .badge--in {
+    color: var(--sheet);
+    background: var(--ink);
+    border: 1px solid var(--ink);
+  }
+  .sc + .sc {
+    margin-top: var(--s-2);
+  }
+  .sc-label {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--s-2);
+    margin: 0 0 var(--s-1);
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+  }
+  .sc-label .mono {
+    color: var(--ink);
+  }
+  /* Five decades, one gridline each */
+  .track {
+    display: block;
+    height: 0.75rem;
+    background: repeating-linear-gradient(to right, var(--grid-2) 0 1px, transparent 1px 20%) var(--sheet);
+    border: var(--rule-strong);
+    border-left: 0;
+  }
+  .track--none {
+    border: 1px dashed var(--pencil);
+    background: none;
+  }
+  .bar {
+    display: block;
+    height: 100%;
+  }
+  .bar--scanned {
+    background: var(--slate);
+  }
+  .bar--flagged {
+    background: var(--highlighter);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  @media (forced-colors: active) {
+    .bar {
+      background: CanvasText;
+    }
   }
   .r {
     padding-block: var(--s-3);
@@ -376,6 +573,15 @@ const rowCount = 10 + maxExtras;
     margin-top: var(--s-6);
   }
 
+  @media (max-width: 40rem) {
+    .onward {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .imp-count div {
+      flex: 1;
+      min-width: 0;
+    }
+  }
   @media (max-width: 52rem) {
     .more-grid {
       grid-template-columns: 1fr;

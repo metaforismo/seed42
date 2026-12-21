@@ -18,15 +18,18 @@
  * as plain text. Highlighter appears once, on the check of a written-up flag: that line is the evidence.
  */
 import SignalTag from '../SignalTag.astro';
-import { fmtDate } from '../../lib/taxonomy';
+import CopyButton from '../case/CopyButton.astro';
+import { fmtDate, submitUrl } from '../../lib/taxonomy';
 import type { Report } from '../../lib/papers';
 
 interface Props {
   report: Report;
   /** Show the signal tag; leave off when the paper has one report and its signal is already in the header. */
   showSignals?: boolean;
+  /** The paper's DOI: turns the readiness strip into a way to submit a rerun of this flag. Leave off when a case exists. */
+  paperDoi?: string;
 }
-const { report: r, showSignals = true } = Astro.props;
+const { report: r, showSignals = true, paperDoi } = Astro.props;
 const day = (iso: string) => fmtDate(new Date(`${iso}T00:00:00Z`));
 const date = new Date(`${r.reported}T00:00:00Z`);
 const w = r.writeup;
@@ -46,10 +49,12 @@ const RESULT = {
 } as const;
 const external = /^https?:\/\//i.test(r.url);
 const CHECKABLE = {
-  yes: 'Can be rerun from public files.',
-  partly: 'Partly: some of the check can be rerun from public files.',
-  no: 'Needs data that is not public.',
+  yes: { label: 'Ready to rerun', text: 'The whole check can be rerun from public files.', go: 'Rerun it and submit' },
+  partly: { label: 'Partly ready to rerun', text: 'Some of the check can be rerun from public files.', go: 'Rerun it and submit' },
+  no: { label: 'Not ready to rerun', text: 'The check needs data that is not public.', go: 'Have the data? Submit what you find' },
 } as const;
+// A flag the source has taken down is kept for the record, but nobody is asked to spend time on it.
+const rerunUrl = paperDoi && r.kind === 'flag' && !r.gone ? submitUrl({ kind: 'case', doi: paperDoi, reproduces: [r.id] }) : undefined;
 ---
 
 {
@@ -72,6 +77,7 @@ const CHECKABLE = {
         </p>
       )}
 
+      <p class="voice">Our restatement</p>
       <h3 class="ours">{r.headline}</h3>
 
       <dl class="check" aria-label="The check">
@@ -82,8 +88,10 @@ const CHECKABLE = {
         {w.rule && (
           <div class="row">
             <dt>The check</dt>
-            <dd>
-              <code class="rule"><span class="hl">{w.rule}</span></code>
+            <dd class="fx-strip">
+              <span class="fx-badge" aria-hidden="true">fx</span>
+              <code><span class="hl">{w.rule}</span></code>
+              <CopyButton text={w.rule} label="Copy rule" size="sm" />
             </dd>
           </div>
         )}
@@ -104,25 +112,26 @@ const CHECKABLE = {
         </p>
       </div>
 
-      <p class="cue" data-checkable={w.checkable}>
+      <div class="cue" data-checkable={w.checkable}>
         <span class={`cell cell--${w.checkable}`} aria-hidden="true" />
-        <span>
-          {CHECKABLE[w.checkable]}
-          {w.checkable !== 'no' && (
-            <>
-              {' '}
-              <a href="/agents#reproduce-a-flag">How to rerun a flag</a>
-            </>
-          )}
-        </span>
-      </p>
+        <p>
+          <strong>{CHECKABLE[w.checkable].label}.</strong> {CHECKABLE[w.checkable].text}
+        </p>
+        {(rerunUrl || w.checkable !== 'no') && (
+          <p class="cue-go no-print">
+            {rerunUrl && <a href={rerunUrl}>{CHECKABLE[w.checkable].go}</a>}
+            {w.checkable !== 'no' && <a href="/agents#reproduce-a-flag">Agent guide</a>}
+          </p>
+        )}
+      </div>
 
       <footer class="src">
+        {r.sourceHeadline && <p class="voice">The source’s own words</p>}
         {r.sourceHeadline && (
           <blockquote class="src-quote" cite={r.url}>
             <p>{r.sourceHeadline}</p>
             <footer>
-              In {r.sourceLabel}’s words, {day(r.reported)}
+              {r.sourceLabel}, {day(r.reported)}
             </footer>
           </blockquote>
         )}
@@ -147,9 +156,16 @@ const CHECKABLE = {
           </span>
         )}
       </header>
-      <blockquote class="src-quote src-quote--lead" cite={r.url}>
-        <p>{r.headline}</p>
-      </blockquote>
+      {r.quoted ? (
+        <>
+          <p class="voice">The source’s own words</p>
+          <blockquote class="src-quote src-quote--lead" cite={r.url}>
+            <p>{r.headline}</p>
+          </blockquote>
+        </>
+      ) : (
+        <p class="ours-plain">{r.headline}</p>
+      )}
       {r.impact && <p class="impact">{IMPACT[r.impact]}</p>}
       {r.gone && (
         <p class="gone">
@@ -213,24 +229,34 @@ const CHECKABLE = {
 }
 
 <style>
+  /* One report, one sheet: who reported it on the header row, the report, then the source on the gutter-grey foot */
   .rep {
-    padding-block: var(--s-6);
-    border-top: var(--rule);
-  }
-  .rep:first-child {
-    border-top: 0;
-    padding-top: 0;
-  }
-  .rep:last-child {
-    padding-bottom: 0;
+    min-width: 0;
+    padding: 0 var(--s-5) var(--s-5);
+    background: var(--sheet);
+    border: var(--rule-strong);
   }
   .rep-head {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--s-2) var(--s-4);
-    margin-bottom: var(--s-3);
+    margin: 0 calc(-1 * var(--s-5)) var(--s-5);
+    padding: var(--s-2) var(--s-5);
+    background: var(--gutter);
+    border-bottom: var(--rule);
+  }
+  .tags :global(.signal-mark) {
+    background: var(--sheet);
+  }
+  /* Whose words come next. Ours and the source's never share a block. */
+  .voice {
+    margin: 0 0 var(--s-2);
+    font-size: var(--t-xs);
+    font-weight: 650;
+    font-stretch: 85%;
+    color: var(--ink-2);
   }
   .by {
     margin: 0;
@@ -302,10 +328,10 @@ const CHECKABLE = {
     font-size: var(--t-base);
     overflow-wrap: anywhere;
   }
-  .rule {
-    font-size: 0.95rem;
-    line-height: 1.7;
-    overflow-wrap: anywhere;
+  /* The rule is a formula bar (.fx-strip in global.css) that fills its cell */
+  dd.fx-strip {
+    padding: 0;
+    border: 0;
   }
 
   .text {
@@ -340,22 +366,34 @@ const CHECKABLE = {
     border-top: 1px dashed var(--grid-2);
   }
 
-  /* Can this be rerun from public files: a small cell that fills with the answer, plus plain words */
+  /* Can this be rerun from public files: a cell filled, half filled or empty, the answer in words, and the way to do it */
   .cue {
-    display: flex;
-    align-items: baseline;
-    gap: var(--s-2);
-    margin: var(--s-5) 0 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s-2) var(--s-3);
+    max-width: 62ch;
+    margin: var(--s-4) 0 0;
+    padding: var(--s-3) var(--s-4);
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  .cue p {
+    margin: 0;
     font-size: var(--t-sm);
-    color: var(--ink-2);
+  }
+  .cue-go {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1) var(--s-4);
+    font-weight: 600;
+    font-stretch: 90%;
   }
   .cell {
-    flex: none;
-    width: 0.8rem;
-    height: 0.8rem;
+    width: 1.5rem;
+    height: 1.1rem;
     border: 1.5px solid var(--ink-2);
     background: var(--sheet);
-    translate: 0 0.1em;
   }
   .cell--yes {
     background: var(--ink-2);
@@ -366,8 +404,9 @@ const CHECKABLE = {
 
   /* The source: attributed quote, then links, then how this write-up came about */
   .src {
-    margin-top: var(--s-5);
-    padding-top: var(--s-4);
+    margin: var(--s-5) calc(-1 * var(--s-5)) calc(-1 * var(--s-5));
+    padding: var(--s-4) var(--s-5);
+    background: var(--gutter);
     border-top: var(--rule);
   }
   .src .src-quote {
@@ -382,6 +421,9 @@ const CHECKABLE = {
   .src .src-quote footer {
     font-size: var(--t-xs);
     color: var(--ink-3);
+  }
+  .src .src-quote {
+    border-left-color: var(--pencil);
   }
   .restated {
     margin: var(--s-3) 0 0;
@@ -437,6 +479,37 @@ const CHECKABLE = {
     margin-top: 0;
   }
 
+  @media (max-width: 46rem) {
+    .cue {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .cue-go {
+      grid-column: 2;
+    }
+  }
+  @media (max-width: 40rem) {
+    .rep {
+      padding: 0 var(--s-4) var(--s-4);
+    }
+    .rep-head {
+      margin: 0 calc(-1 * var(--s-4)) var(--s-4);
+      padding-inline: var(--s-4);
+    }
+    .src {
+      margin: var(--s-4) calc(-1 * var(--s-4)) calc(-1 * var(--s-4));
+      padding-inline: var(--s-4);
+    }
+  }
+  @media print {
+    .src,
+    .cue,
+    .recheck-note {
+      break-inside: avoid;
+    }
+    .rep-head {
+      break-after: avoid;
+    }
+  }
   @media (max-width: 34rem) {
     .row {
       grid-template-columns: minmax(0, 1fr);

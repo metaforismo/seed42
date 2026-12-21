@@ -5,9 +5,10 @@
  * - Without JavaScript it is a complete, sorted static table (newest report first).
  * - With `filterable`, JavaScript adds search, status / signal / field filters and sorting.
  *   The state lives in the URL (?q=&status=&signal=&field=&sort=) so a filtered view can be shared.
+ *   Any link with `data-ledger-status="<id>"` elsewhere on the page applies that status in place.
  * - On narrow screens each row becomes a card.
- * - Looks like /papers (toolbar, ledger grid) on purpose; the counts are plain, because with 22 cases a
- *   count on every filter says less than the list itself.
+ * - Looks like /papers (toolbar, ledger grid) on purpose. Each status chip carries the count you would
+ *   get by choosing it, with every other filter still applied.
  *
  * Props: `cases` is the only required prop; `filterable` adds the controls.
  */
@@ -40,6 +41,9 @@ const usedSignal = new Set(cases.flatMap((c) => c.data.signals));
 const fields = [...new Set(cases.map((c) => c.data.field))].sort((a, b) => a.localeCompare(b));
 const usedStatuses = STATUS_IDS.filter((s) => usedStatus.has(s));
 const total = cases.length;
+const statusCount = (id: string) => cases.filter((c) => c.data.status === id).length;
+/* Citation bars are drawn on a square-root scale, so one very large paper does not flatten the rest. */
+const maxCites = Math.max(1, ...cases.map((c) => c.data.paper.citations?.count ?? 0));
 
 const SORTS = [
   { id: 'reported-desc', label: 'Newest report first' },
@@ -73,10 +77,12 @@ const SORTS = [
             <div class="chips" role="group" aria-labelledby="f-status-label">
               <button type="button" class="chip" data-status-chip="" aria-pressed="true">
                 <span class="chip-all">All</span>
+                <span class="chip-n mono" data-chip-n>{total}</span>
               </button>
               {usedStatuses.map((id) => (
-                <button type="button" class="chip" data-status-chip={id} aria-pressed="false" aria-label={STATUSES[id].label}>
+                <button type="button" class="chip" data-status-chip={id} aria-pressed="false">
                   <Status id={id} tooltip={false} />
+                  <span class="chip-n mono" data-chip-n>{statusCount(id)}</span>
                 </button>
               ))}
             </div>
@@ -138,7 +144,7 @@ const SORTS = [
           <th scope="col">What doesn’t add up</th>
           <th scope="col" class="c-sig">Signal</th>
           <th scope="col" class="c-status">Status</th>
-          <th scope="col" class="c-date">Reported</th>
+          <th scope="col" class="c-date">Reported and cited</th>
         </tr>
       </thead>
       <tbody data-rows>
@@ -194,7 +200,14 @@ const SORTS = [
                     {fmtDate(c.data.reported)}
                   </time>
                   {p.citations && (
-                    <span class="cites">{p.citations.count.toLocaleString('en-GB')} citations</span>
+                    <span class="cites">
+                      <span>
+                        <b class="mono">{p.citations.count.toLocaleString('en-GB')}</b> citations
+                      </span>
+                      <span class="cite-bar" aria-hidden="true">
+                        <i style={`width:${Math.max(4, Math.sqrt(p.citations.count / maxCites) * 100).toFixed(1)}%`} />
+                      </span>
+                    </span>
                   )}
                 </td>
               </tr>
@@ -277,13 +290,20 @@ const SORTS = [
           const q = cleanQuery(state.q);
           const words = q.split(/\s+/).filter(Boolean);
           let shown = 0;
+          // What each status chip would show: every filter applied except status itself.
+          const byStatus: Record<string, number> = {};
+          let anyStatus = 0;
           for (const row of rows) {
             const hay = row.dataset.q ?? '';
-            const ok =
+            const rest =
               words.every((w) => hay.includes(w)) &&
               (!state.signal || (row.dataset.signals ?? '').split(' ').includes(state.signal)) &&
-              (!state.status || row.dataset.status === state.status) &&
               (!state.field || row.dataset.field === state.field);
+            if (rest) {
+              anyStatus++;
+              byStatus[row.dataset.status!] = (byStatus[row.dataset.status!] ?? 0) + 1;
+            }
+            const ok = rest && (!state.status || row.dataset.status === state.status);
             row.hidden = !ok;
             if (ok) shown++;
           }
@@ -306,7 +326,17 @@ const SORTS = [
           });
           if (table) table.hidden = shown === 0;
           if (empty) empty.hidden = shown > 0;
-          chips.forEach((c) => c.setAttribute('aria-pressed', String((c.dataset.statusChip ?? '') === state.status)));
+          chips.forEach((c) => {
+            const id = c.dataset.statusChip ?? '';
+            const n = id ? (byStatus[id] ?? 0) : anyStatus;
+            c.querySelector('[data-chip-n]')!.textContent = String(n);
+            c.setAttribute('aria-pressed', String(id === state.status));
+            c.disabled = n === 0 && id !== state.status;
+          });
+          document.querySelectorAll<HTMLElement>('[data-ledger-status]').forEach((a) => {
+            if (a.dataset.ledgerStatus === state.status) a.setAttribute('aria-current', 'true');
+            else a.removeAttribute('aria-current');
+          });
 
           const next = new URLSearchParams();
           if (state.q.trim()) next.set('q', state.q.trim());
@@ -315,7 +345,7 @@ const SORTS = [
           if (state.field) next.set('field', state.field);
           if (state.sort !== DEFAULT_SORT) next.set('sort', state.sort);
           const qs = next.toString();
-          history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
+          history.replaceState(null, '', (qs ? `?${qs}` : location.pathname) + location.hash);
         };
 
         form.addEventListener('submit', (e) => e.preventDefault());
@@ -330,6 +360,18 @@ const SORTS = [
           c.addEventListener('click', () => {
             state.status = c.dataset.statusChip ?? '';
             apply();
+          }),
+        );
+        // Status cells outside the ledger filter it in place; choosing the current one again clears it.
+        document.querySelectorAll<HTMLAnchorElement>('a[data-ledger-status]').forEach((a) =>
+          a.addEventListener('click', (e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            const id = a.dataset.ledgerStatus!;
+            state.status = state.status === id ? '' : id;
+            apply();
+            root.scrollIntoView({ block: 'start' });
+            chips.find((c) => c.dataset.statusChip === state.status)?.focus({ preventScroll: true });
           }),
         );
         clearBtns.forEach((b) =>
@@ -443,6 +485,22 @@ const SORTS = [
     font-weight: 650;
     font-stretch: 90%;
   }
+  .chip-n {
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+  }
+  .chip[aria-pressed='true'] .chip-n {
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .chip:disabled {
+    cursor: default;
+    opacity: 0.5;
+    border-style: dashed;
+  }
+  .chip:disabled:hover {
+    border-color: var(--grid-2);
+  }
 
   .result-bar {
     display: flex;
@@ -520,6 +578,17 @@ const SORTS = [
   tbody tr:focus-within td {
     background: var(--ballpoint-wash);
   }
+  /* The row in hand is the selected one */
+  tbody tr:hover td:first-child,
+  tbody tr:focus-within td:first-child {
+    box-shadow: inset 3px 0 0 var(--ballpoint);
+  }
+  tbody tr:hover .headline {
+    color: var(--ballpoint);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
   .c-id {
     width: 7.5rem;
     white-space: nowrap;
@@ -547,11 +616,6 @@ const SORTS = [
     content: '';
     position: absolute;
     inset: 0;
-  }
-  .headline:hover {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.18em;
   }
   .headline:focus-visible {
     outline: none;
@@ -589,9 +653,24 @@ const SORTS = [
   }
   .cites {
     display: block;
-    margin-top: var(--s-1);
+    margin-top: var(--s-2);
     font-size: var(--t-xs);
     color: var(--ink-2);
+  }
+  .cites b {
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .cite-bar {
+    display: block;
+    height: 4px;
+    margin-top: var(--s-1);
+    background: var(--gutter);
+  }
+  .cite-bar i {
+    display: block;
+    height: 100%;
+    background: var(--slate);
   }
 
   .empty {
@@ -736,6 +815,13 @@ const SORTS = [
     }
     .cites {
       margin: 0;
+    }
+    .cite-bar {
+      display: none;
+    }
+    tbody tr:hover td:first-child,
+    tbody tr:focus-within td:first-child {
+      box-shadow: none;
     }
     .headline {
       font-size: 1.125rem;

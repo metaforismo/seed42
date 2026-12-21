@@ -5,7 +5,7 @@
  * server-rendered row and filling it with textContent, so the two versions share one markup and one set of styles.
  */
 import Bar from './Bar.astro';
-import { fmtInt, papersSearchUrl } from './format';
+import { fmtInt, papersJournalUrl } from './format';
 import { SIGNALS } from '../../lib/taxonomy';
 import type { JournalStat } from '../../lib/stats';
 
@@ -52,7 +52,7 @@ const labels = Object.fromEntries(Object.entries(SIGNALS).map(([id, s]) => [id, 
         journals.map((j) => (
           <tr role="row">
             <th role="rowheader" scope="row" class="c-name">
-              <a href={papersSearchUrl(j.journal)} data-f="journal">{j.journal}</a>
+              <a href={papersJournalUrl(j.journal)} data-f="journal">{j.journal}</a>
             </th>
             <td role="cell" class="c-papers">
               <span class="papers">
@@ -79,7 +79,7 @@ const labels = Object.fromEntries(Object.entries(SIGNALS).map(([id, s]) => [id, 
 </div>
 
 <script>
-  import { fmtInt, papersSearchUrl } from './format';
+  import { fmtInt, papersJournalUrl } from './format';
   import type { JournalStat } from '../../lib/stats';
 
   type SortKey = 'total' | 'retracted' | 'citations_total';
@@ -138,7 +138,7 @@ const labels = Object.fromEntries(Object.entries(SIGNALS).map(([id, s]) => [id, 
       const cell = (f: string) => tr.querySelector<HTMLElement>(`[data-f="${f}"]`)!;
       const name = cell('journal') as HTMLAnchorElement;
       name.textContent = j.journal;
-      name.href = papersSearchUrl(j.journal);
+      name.href = papersJournalUrl(j.journal);
       cell('total').textContent = fmtInt(j.total);
       for (const k of ['cases', 'retracted', 'changes_outcome', 'citations_total'] as const) {
         const td = cell(k);

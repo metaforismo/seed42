@@ -21,3 +21,5 @@ export const yearFacts = (y: { total: number; retracted: number; cases: number; 
   ];
 
 export const papersSearchUrl = (q: string) => `/papers?q=${encodeURIComponent(q)}`;
+/** The papers of exactly one journal (canonical name), not a text search. */
+export const papersJournalUrl = (journal: string) => `/papers?journal=${encodeURIComponent(journal)}`;

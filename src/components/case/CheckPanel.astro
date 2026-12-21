@@ -14,6 +14,7 @@
 import type { CollectionEntry } from 'astro:content';
 import Sheet from '../Sheet.astro';
 import CopyButton from './CopyButton.astro';
+import PairMatrix from './PairMatrix.astro';
 import { RULES, fullDataFor, isCommand, fmtChance, nf, type CheckBlock } from './check';
 import { fmtDate } from '../../lib/taxonomy';
 
@@ -43,15 +44,7 @@ const bands =
       ]
     : undefined;
 
-const grid = full
-  ? full.mice.map((m) => ({ mouse: m, cells: full.days.map((day) => full.pairs.find((p) => p.day === day && p.mouse === m)!) }))
-  : [];
 const missList = full ? full.misses.map((m) => `day ${m.day}, ${m.mouse}`).join(' and ') : '';
-const gridLabel = full
-  ? `One cell for each of the ${full.total} pairs: ${full.days.length} days across, ${full.mice.length} mice down. ${full.same} pairs share their decimals${
-      full.misses.length ? `; the ones that do not are ${missList}` : ''
-    }.`
-  : '';
 ---
 
 <section class="check" id="check" aria-labelledby="h-check">
@@ -75,7 +68,15 @@ const gridLabel = full
       <div class="body">
         <h3>The rule we tested</h3>
         <p>{rule}</p>
-        {formula && <p class="formula"><code>{formula}</code></p>}
+        {
+          formula && (
+            <div class="fx-strip formula">
+              <span class="fx-badge" aria-hidden="true">fx</span>
+              <code>{formula}</code>
+              <CopyButton text={formula} label="Copy formula" size="sm" />
+            </div>
+          )
+        }
       </div>
     </li>
 
@@ -106,19 +107,7 @@ const gridLabel = full
               {full.identical} are identical. The other {full.differByWhole} differ by a whole number, from {full.lowestGap} to {full.highestGap}.
               {full.misses.length > 0 && <> The {full.misses.length === 2 ? 'two' : full.misses.length} that do not: {missList}.</>}
             </p>
-            <div class="matrix" role="img" aria-label={gridLabel}>
-              <div class="mx-days" aria-hidden="true">
-                <span>Day 1</span>
-                <span>Day {full.days.at(-1)}</span>
-              </div>
-              <div class="mx-grid" style={`--cols:${full.days.length}`} aria-hidden="true">
-                {grid.flatMap((row) => row.cells.map((c) => <i class:list={{ hit: c.match }} title={`Day ${c.day}, ${c.mouse}: ${c.a} and ${c.b}`} />))}
-              </div>
-              <p class="mx-key" aria-hidden="true">
-                <span class="key key--hit"></span> shares its decimals
-                <span class="key key--miss"></span> does not
-              </p>
-            </div>
+            <PairMatrix full={full} names={[ev?.columns[0] ?? 'first value', ev?.columns[1] ?? 'second value']} />
           </div>
         </li>
       ) : (
@@ -145,14 +134,16 @@ const gridLabel = full
                 ? check.chance.text
                 : `If the two values in a pair were measured independently and recorded to ${full!.places} decimals, a pair would share its decimals about once in ${nf(1 / full!.perPair)}. Across ${full!.total} pairs, that is about ${fmtChance(full!.expected)} expected.`}
             </p>
-            <dl class="cells">
+            <dl class="odds">
               <div>
                 <dt>Expected by chance</dt>
                 <dd class="mono">{check?.chance ? check.chance.expected : fmtChance(full!.expected)}</dd>
+                {!check?.chance && <dd class="of">of {full!.total} pairs</dd>}
               </div>
-              <div>
+              <div class="found">
                 <dt>Found</dt>
-                <dd class="mono">{check?.chance ? check.chance.observed : full!.same}</dd>
+                <dd class="mono"><span class="hl">{check?.chance ? check.chance.observed : full!.same}</span></dd>
+                {!check?.chance && <dd class="of">of {full!.total} pairs</dd>}
               </div>
             </dl>
           </div>
@@ -269,21 +260,10 @@ const gridLabel = full
     color: var(--ink-2);
   }
 
-  /* The rule, as a formula bar */
+  /* The rule, as a formula bar (.fx-strip in global.css) */
   .formula {
+    max-width: 42rem;
     margin: var(--s-3) 0 0;
-  }
-  .formula code {
-    display: inline-block;
-    max-width: 100%;
-    padding: 0.4em 0.75em;
-    background: var(--paper);
-    border: var(--rule-strong);
-    overflow-wrap: anywhere;
-  }
-  .formula code::before {
-    content: '= ';
-    color: var(--ink-3);
   }
 
   /* The sheet sits flush inside its step */
@@ -312,83 +292,51 @@ const gridLabel = full
     letter-spacing: -0.02em;
   }
 
-  /* One cell per pair */
-  .matrix {
-    margin-top: var(--s-4);
-    max-width: 19rem;
-  }
-  .mx-days {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: var(--s-1);
-    font-size: var(--t-xs);
-    color: var(--ink-2);
-  }
-  .mx-grid {
+  /* Chance against what was found, in two cells set to the same baseline. The found number is the anomaly. */
+  .odds {
     display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    gap: 3px;
-  }
-  .mx-grid i {
-    aspect-ratio: 1.7;
-    background: var(--sheet);
-    outline: 1px dashed var(--ink-3);
-    outline-offset: -1px;
-  }
-  .mx-grid i.hit {
-    background: var(--highlighter);
-    outline: 0;
-  }
-  .mx-key {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-1) var(--s-2);
-    margin: var(--s-2) 0 0;
-    font-size: var(--t-xs);
-    color: var(--ink-2);
-  }
-  .key {
-    display: inline-block;
-    width: 0.9rem;
-    height: 0.7rem;
-  }
-  .key--hit {
-    background: var(--highlighter);
-  }
-  .key--miss {
-    margin-left: var(--s-3);
-    outline: 1px dashed var(--ink-3);
-    outline-offset: -1px;
-  }
-
-  /* Two cells side by side, like a pair of spreadsheet cells */
-  .cells {
-    display: inline-grid;
-    grid-template-columns: repeat(2, minmax(7rem, auto));
-    margin: var(--s-3) 0 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 30rem;
+    margin: var(--s-4) 0 0;
     border: var(--rule-strong);
   }
-  .cells > div {
-    display: grid;
+  .odds > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
-  .cells > div + div {
+  .odds > div + div {
     border-left: var(--rule-strong);
   }
-  .cells dt {
-    padding: 0.3em 0.8em;
+  .odds dt {
+    padding: 0.35em var(--s-3);
     background: var(--gutter);
     border-bottom: var(--rule);
-    font-size: var(--t-xs);
+    font-size: var(--t-sm);
     font-weight: 650;
     font-stretch: 85%;
     color: var(--ink-2);
   }
-  .cells dd {
+  .odds dd {
     margin: 0;
-    padding: 0.35em 0.8em;
-    font-size: var(--t-lg);
+    padding: 0 var(--s-3) var(--s-3);
     text-align: right;
+  }
+  .odds dd.mono {
+    padding-block: var(--s-4) var(--s-1);
+    font-size: clamp(1.5rem, 5vw, var(--t-xl));
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .odds .found dd.mono {
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .odds .of {
+    font-size: var(--t-xs);
+    color: var(--ink-2);
   }
 
   /* Rerun */
@@ -414,6 +362,19 @@ const gridLabel = full
   }
   .rerun p {
     margin-bottom: var(--s-2);
+  }
+
+  /* On paper the command is dark text in a ruled box, not a block of ink */
+  @media print {
+    .steps {
+      box-shadow: none;
+    }
+    .cmd pre {
+      color: var(--ink);
+      background: var(--sheet);
+      border: var(--rule-strong);
+      white-space: pre-wrap;
+    }
   }
 
   @media (max-width: 40rem) {

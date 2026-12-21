@@ -2,6 +2,7 @@
 /**
  * Copies a string to the clipboard. The button is hidden until JavaScript runs,
  * so there is never a dead control; the text it copies is always visible next to it.
+ * It says "Copied" only when the text really is on the clipboard.
  */
 interface Props {
   text: string;
@@ -9,11 +10,13 @@ interface Props {
   label: string;
   /** Label after a successful copy. */
   done?: string;
+  /** 'sm' sits inside a formula strip or a record cell. */
+  size?: 'sm' | 'md';
 }
-const { text, label, done = 'Copied' } = Astro.props;
+const { text, label, done = 'Copied', size = 'md' } = Astro.props;
 ---
 
-<button type="button" class="copy" data-copy={text} data-label={label} data-done={done} hidden>
+<button type="button" class:list={['copy', { 'copy--sm': size === 'sm' }]} data-copy={text} data-label={label} data-done={done} hidden>
   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
     <rect x="4.5" y="4.5" width="8" height="8" stroke="currentColor" stroke-width="1.4" />
     <path d="M9.5 4.5V1.5h-8v8h3" stroke="currentColor" stroke-width="1.4" />
@@ -22,28 +25,45 @@ const { text, label, done = 'Copied' } = Astro.props;
 </button>
 
 <script>
-  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+  /** Pages served without https have no clipboard API. The old command still works there, where a browser has it. */
+  function copyBySelection(text: string): boolean {
+    const legacy = document as unknown as { execCommand?: (command: string) => boolean };
+    if (typeof legacy.execCommand !== 'function') return false;
+    const back = document.activeElement as HTMLElement | null;
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.readOnly = true;
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = legacy.execCommand('copy');
+    } catch {
+      /* not allowed here */
+    }
+    ta.remove();
+    back?.focus({ preventScroll: true });
+    return ok;
+  }
+
+  async function copy(text: string): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return copyBySelection(text);
+    }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('button.copy[data-copy]').forEach((btn) => {
     btn.hidden = false;
     const label = btn.querySelector<HTMLElement>('[data-copy-label]')!;
     let timer: number | undefined;
     btn.addEventListener('click', async () => {
-      const text = btn.dataset.copy ?? '';
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        // Fallback for insecure contexts and older browsers.
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-      }
-      label.textContent = btn.dataset.done ?? 'Copied';
-      btn.classList.add('is-done');
+      const ok = await copy(btn.dataset.copy ?? '');
+      label.textContent = ok ? (btn.dataset.done ?? 'Copied') : 'Select and copy by hand';
+      btn.classList.toggle('is-done', ok);
       clearTimeout(timer);
       timer = window.setTimeout(() => {
         label.textContent = btn.dataset.label ?? '';
@@ -75,8 +95,20 @@ const { text, label, done = 'Copied' } = Astro.props;
   .copy[hidden] {
     display: none;
   }
+  .copy--sm {
+    padding: 0.4em 0.6em;
+    min-height: 1.75rem;
+    font-size: var(--t-xs);
+  }
+  .copy--sm svg {
+    width: 12px;
+    height: 12px;
+  }
   .copy:hover {
     border-color: var(--ink);
+  }
+  .copy:active {
+    translate: 0 1px;
   }
   .copy.is-done {
     color: var(--ballpoint);

@@ -7,6 +7,8 @@ import PaperStrip from '../../components/case/PaperStrip.astro';
 import CheckPanel from '../../components/case/CheckPanel.astro';
 import Timeline from '../../components/case/Timeline.astro';
 import Response from '../../components/case/Response.astro';
+import CaseTabs from '../../components/case/CaseTabs.astro';
+import PrintButton from '../../components/case/PrintButton.astro';
 import CopyButton from '../../components/case/CopyButton.astro';
 import { splitBody } from '../../components/case/sections';
 import { settleLine } from '../../components/case/settle';
@@ -46,6 +48,14 @@ const lastUpdate = d.history.reduce((a, b) => (b.date > a.date ? b : a));
 const generic = settleLine(d.signals, d.status);
 // A case-specific line wins while the case is open; once settled, the status line already says how.
 const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undefined : generic.text;
+
+const sheets = [
+  { id: 'found', label: 'What was found' },
+  hasCheck && { id: 'check', label: 'The check' },
+  { id: 'innocent', label: 'Innocent explanation' },
+  { id: 'standing', label: 'Where it stands' },
+  { id: 'sources', label: 'Sources', n: d.sources.length },
+].filter((s) => !!s);
 ---
 
 <Base title={`${caseId}: ${p.journal}, ${p.year}`} description={d.headline}>
@@ -67,6 +77,8 @@ const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undef
         {d.signals.map((id) => <SignalTag id={id} />)}
       </p>
     </header>
+
+    <CaseTabs items={sheets} />
 
     <div class="col">
       <PaperStrip data={d} recordPath={paper?.path} flags={flags} />
@@ -136,13 +148,16 @@ const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undef
           {
             d.sources.map((s) => (
               <li>
-                <a href={s.url}>{s.label}</a>
-                {s.archived && (
-                  <>
-                    {' '}
-                    <a class="small" href={s.archived}>(archived)</a>
-                  </>
-                )}
+                <span>
+                  <a href={s.url}>{s.label}</a>
+                  {s.archived && (
+                    <>
+                      {' '}
+                      <a class="small" href={s.archived}>(archived)</a>
+                    </>
+                  )}
+                  <span class="print-only src-url mono">{s.url}</span>
+                </span>
               </li>
             ))
           }
@@ -155,11 +170,15 @@ const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undef
           <p class="cite-text mono">{citeText}</p>
           <p class="actions"><CopyButton text={citeText} label="Copy citation" /></p>
         </details>
-        <p class="small">
-          <a href={updateUrl(caseId)}>Report a problem with this entry</a>
-          <span class="muted"> · </span>
-          <a href={sourceFile}>Its history on GitHub</a>
-        </p>
+        <div class="use-side">
+          <PrintButton label="Print dossier" />
+          <p class="small no-print">
+            <a href={updateUrl(caseId)}>Report a problem with this entry</a>
+            <span class="muted"> · </span>
+            <a href={sourceFile}>Its history on GitHub</a>
+          </p>
+        </div>
+        <p class="print-only small"><strong>Cite this entry.</strong> {citeText}</p>
       </div>
 
       <nav class="pager" aria-label="Previous and next case">
@@ -190,6 +209,7 @@ const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undef
 
 <style>
   .case {
+    --tabs-h: 2.75rem;
     padding-top: var(--s-5);
     padding-bottom: var(--s-8);
   }
@@ -223,9 +243,14 @@ const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undef
     gap: var(--s-4);
     margin: 0 0 var(--s-4);
   }
+  /* The case number, stamped in the reference box of a formula bar */
   .case-id {
+    padding: 0.18em 0.5em;
     font-size: var(--t-md);
     font-weight: 500;
+    line-height: 1.3;
+    background: var(--sheet);
+    border: 1.5px solid var(--ink);
   }
   .case-head h1 {
     font-size: clamp(1.875rem, 3.4vw, 2.75rem);
@@ -247,9 +272,11 @@ const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undef
     max-width: 58rem;
     min-width: 0;
   }
-  .block {
+  /* Clear of the sheet tabs, which stay at the top while the case scrolls */
+  .block,
+  .col > :global(.check) {
     min-width: 0;
-    scroll-margin-top: var(--s-5);
+    scroll-margin-top: calc(var(--tabs-h) + var(--s-5));
   }
   .block > h2 {
     font-size: var(--t-lg);
@@ -351,6 +378,7 @@ const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undef
     margin: 0 0 var(--s-3);
   }
   .sources {
+    counter-reset: source;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -362,6 +390,18 @@ const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undef
   }
   .sources a {
     overflow-wrap: anywhere;
+  }
+  .sources li {
+    counter-increment: source;
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    align-items: baseline;
+  }
+  .sources li::before {
+    content: counter(source);
+    font-family: var(--font-mono);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
   }
 
   /* ---------- cite and report: one quiet line ---------- */
@@ -376,6 +416,17 @@ const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undef
   }
   .use p {
     margin: 0;
+  }
+  .use-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-2) var(--s-5);
+  }
+  .src-url {
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
   }
   .cite {
     flex: 1 1 18rem;
@@ -448,6 +499,20 @@ const settle = d.settle && !generic.settled ? d.settle : generic.settled ? undef
     line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+
+  @media print {
+    .case {
+      padding-block: var(--s-4) 0;
+    }
+    .col {
+      gap: var(--s-5);
+      max-width: none;
+    }
+    .pencil,
+    .sources li {
+      break-inside: avoid;
+    }
   }
 
   @media (max-width: 52rem) {

@@ -16,6 +16,7 @@
 import { createHash } from 'node:crypto';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { getFlags, getNotices, getRechecks, getWriteups, FLAG_SOURCES, NOTICE_SOURCES, type Flag, type Writeup } from './flags';
+import { canonicalJournal } from './journals';
 import type { SignalId, StatusId } from './taxonomy';
 
 export const normDoi = (doi: string) =>
@@ -305,12 +306,17 @@ export function checkableOf(p: Paper): Checkable {
   );
 }
 
+/** Canonical journal name for a paper, or empty string when missing. */
+export function canonicalJournalOf(p: Paper): string {
+  return p.journal ? canonicalJournal(p.journal) : '';
+}
+
 /**
  * The compact search index the /papers page loads in the browser.
  * Positional rows keep it small: 2,000 papers ≈ 90 KB gzipped.
  * Field order is part of the contract; append new fields at the end.
  */
-export const SEARCH_FIELDS = ['slug', 'doi', 'title', 'journal', 'year', 'citations', 'status', 'signals', 'case', 'sources', 'impact', 'reported', 'checkable'] as const;
+export const SEARCH_FIELDS = ['slug', 'doi', 'title', 'journal', 'year', 'citations', 'status', 'signals', 'case', 'sources', 'impact', 'reported', 'checkable', 'corrected'] as const;
 export type SearchRow = [
   slug: string,
   doi: string,
@@ -325,6 +331,7 @@ export type SearchRow = [
   impact: Impact | null,
   reported: string,
   checkable: Checkable,
+  corrected: boolean,
 ];
 
 export function searchRow(p: Paper): SearchRow {
@@ -332,7 +339,7 @@ export function searchRow(p: Paper): SearchRow {
     p.slug,
     p.doi,
     p.title,
-    p.journal ?? '',
+    canonicalJournalOf(p),
     p.year ?? null,
     p.citations ?? null,
     p.status,
@@ -342,5 +349,6 @@ export function searchRow(p: Paper): SearchRow {
     p.impact ?? null,
     p.firstReported,
     checkableOf(p),
+    p.notices.corrected,
   ];
 }

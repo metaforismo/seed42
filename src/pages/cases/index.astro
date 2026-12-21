@@ -3,10 +3,24 @@ import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Ledger from '../../components/Ledger.astro';
 import { getPapers } from '../../lib/papers';
+import { queueCounts } from '../../lib/api-v2';
+import { STATUSES, STATUS_IDS } from '../../lib/taxonomy';
+import '../../components/marks.css';
 
 const cases = await getCollection('cases');
 const nPapers = (await getPapers()).length;
 const fmt = (n: number) => n.toLocaleString('en-GB');
+const queue = await queueCounts();
+
+const tally = STATUS_IDS.map((id) => ({ id, n: cases.filter((c) => c.data.status === id).length }));
+const rerun = cases.filter((c) => c.data.reproduce).length;
+/* One cell per case, grouped by status in the order of the strip. */
+const cells = STATUS_IDS.flatMap((id) =>
+  cases
+    .filter((c) => c.data.status === id)
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((c) => ({ id: c.id, status: id })),
+);
 ---
 
 <Base title="Cases" description="Seed42's own dossiers: papers where we reproduced the anomaly or curated the evidence, with sources and status.">
@@ -22,7 +36,63 @@ const fmt = (n: number) => n.toLocaleString('en-GB');
       </p>
     </header>
 
-    <Ledger cases={cases} filterable label="Seed42 cases" />
+    <section class="tally" aria-labelledby="tally-h">
+      <div class="tally-head">
+        <h2 id="tally-h">Where the {fmt(cases.length)} cases stand</h2>
+        <p>
+          <span class="mono">{fmt(rerun)}</span> {rerun === 1 ? 'has' : 'have'} a published script anyone can rerun
+        </p>
+      </div>
+      <ul class="tally-grid">
+        {
+          tally.map(({ id, n }) => {
+            const body = (
+              <>
+                <span class="tally-n mono">{fmt(n)}</span>
+                <span class={`status-mark status-mark--${id} status-mark--sm`}>{STATUSES[id].label}</span>
+              </>
+            );
+            return (
+              <li>
+                {n ? (
+                  <a class="tally-cell" href={`/cases?status=${id}#ledger`} data-ledger-status={id} title={STATUSES[id].explain}>
+                    {body}
+                  </a>
+                ) : (
+                  <span class="tally-cell tally-cell--none" title={STATUSES[id].explain}>
+                    {body}
+                  </span>
+                )}
+              </li>
+            );
+          })
+        }
+      </ul>
+      {/* A second view of the same numbers for the eye; the table below carries it for everyone. */}
+      <div class="strip" aria-hidden="true">
+        {
+          cells.map((c) => (
+            <a class={`sq sq--${c.status}`} href={`/cases/${c.id}`} tabindex="-1" title={`${c.id.toUpperCase()}: ${STATUSES[c.status].label}`} />
+          ))
+        }
+      </div>
+      <p class="strip-key" aria-hidden="true">One cell per case. Point at a cell for its number.</p>
+    </section>
+
+    <div id="ledger">
+      <Ledger cases={cases} filterable label="Seed42 cases" />
+    </div>
+
+    <aside class="work" aria-labelledby="work-h">
+      <div>
+        <h2 id="work-h">Want to help turn a flag into a case?</h2>
+        <p>
+          <span class="mono">{fmt(queue.checkable_yes)}</span> flagged papers have no case yet and can be rerun from public files. Pick
+          one, run the check yourself, and publish what you get, whether it holds or not.
+        </p>
+      </div>
+      <a class="btn btn-primary" href="/queue">Open the work queue</a>
+    </aside>
 
     <p class="note">What each status means is on <a href="/principles#moves-h">Principles</a>.</p>
   </div>
@@ -52,6 +122,192 @@ const fmt = (n: number) => n.toLocaleString('en-GB');
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
+  /* ---------- Status ledger strip ---------- */
+  .tally {
+    margin-bottom: var(--s-6);
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  .tally-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s-2) var(--s-5);
+    padding: var(--s-3) var(--s-4);
+    border-bottom: var(--rule-strong);
+  }
+  .tally-head h2 {
+    font-size: var(--t-md);
+  }
+  .tally-head p {
+    margin: 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .tally-grid {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--grid);
+  }
+  .tally-grid li {
+    display: flex;
+  }
+  .tally-cell {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--s-3);
+    min-width: 0;
+    padding: var(--s-3);
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--sheet);
+  }
+  .tally-cell .status-mark {
+    white-space: normal;
+  }
+  .tally-n {
+    font-size: var(--t-xl);
+    font-weight: 500;
+    line-height: 1;
+  }
+  .tally-cell--none {
+    color: var(--ink-3);
+    background: var(--paper);
+  }
+  a.tally-cell:hover {
+    background: var(--ballpoint-wash);
+  }
+  a.tally-cell:focus-visible {
+    outline-offset: -3px;
+  }
+  /* The selected cell, with its fill handle */
+  a.tally-cell[aria-current='true'] {
+    position: relative;
+    box-shadow: inset 0 0 0 2px var(--ballpoint);
+  }
+  a.tally-cell[aria-current='true']::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 7px;
+    height: 7px;
+    background: var(--ballpoint);
+  }
+
+  .strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    padding: var(--s-3) var(--s-4) var(--s-2);
+    border-top: var(--rule-strong);
+  }
+  .sq {
+    width: 1.35rem;
+    height: 1.35rem;
+    border: 1px solid var(--grid-2);
+    background: var(--sheet);
+  }
+  .sq:hover {
+    border-color: var(--ink);
+    translate: 0 -2px;
+  }
+  .sq--flagged {
+    background: var(--highlighter);
+    border-color: var(--highlighter-edge);
+  }
+  .sq--reproduced {
+    background: var(--highlighter);
+    border-color: var(--highlighter-edge);
+    box-shadow: inset 0 -3px 0 var(--ink);
+  }
+  .sq--responded {
+    border: 2px solid var(--ballpoint);
+    border-radius: 50%;
+  }
+  .sq--concern {
+    box-shadow: inset 0 -3px 0 var(--redpen);
+  }
+  .sq--corrected {
+    background: var(--ballpoint-wash);
+    border-color: var(--ballpoint);
+  }
+  .sq--retracted {
+    border-color: var(--redpen);
+    background: linear-gradient(to top right, transparent calc(50% - 1px), var(--redpen) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+  }
+  .sq--explained {
+    border: 1px dashed var(--pencil);
+  }
+  .sq--withdrawn {
+    border-color: var(--pencil);
+    background: linear-gradient(to top right, transparent calc(50% - 0.75px), var(--pencil) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px));
+  }
+  .strip-key {
+    margin: 0;
+    padding: 0 var(--s-4) var(--s-3);
+    font-size: var(--t-xs);
+    color: var(--ink-2);
+  }
+  @media (hover: none) {
+    .strip-key {
+      display: none;
+    }
+    .strip {
+      padding-bottom: var(--s-3);
+    }
+  }
+  @media (forced-colors: active) {
+    .sq {
+      forced-color-adjust: none;
+    }
+  }
+
+  #ledger {
+    scroll-margin-top: var(--s-4);
+  }
+
+  .work {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-4) var(--s-6);
+    margin-top: var(--s-6);
+    padding: var(--s-5);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-left: 3px solid var(--ballpoint);
+  }
+  .work h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-2);
+  }
+  .work p {
+    margin: 0;
+    max-width: 58ch;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  @media (max-width: 68rem) {
+    .tally-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 30rem) {
+    .tally-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
   .note {
     margin-top: var(--s-4);
     font-size: var(--t-sm);

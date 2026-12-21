@@ -189,6 +189,12 @@ svg {
   border-radius: var(--radius);
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out);
+}
+.btn:active {
+  translate: 0 1px;
 }
 .btn:hover {
   border-color: var(--ink);
@@ -208,10 +214,17 @@ svg {
   height: 7px;
   background: var(--highlighter);
   outline: 1.5px solid var(--ink);
+  transform-origin: 0 0;
+  transition: transform 160ms var(--ease-out);
 }
 .btn-primary:hover {
   background: var(--ballpoint);
   border-color: var(--ballpoint);
+}
+/* The handle is picked up, as if about to be dragged down the column */
+.btn-primary:hover::after,
+.btn-primary:focus-visible::after {
+  transform: scale(1.35);
 }
 
 /* Larger button for the one action a screen is about */
@@ -357,6 +370,124 @@ svg {
   margin-bottom: 0;
 }
 
+/*
+ * Record cells: a paper's bibliographic facts as a run of labelled spreadsheet cells.
+ *   <dl class="cells-run"><div><dt>Journal</dt><dd>…</dd></div>…</dl>
+ * Cells grow to fill each row, so there is never a hole at the end. Add .wide for a cell that takes a whole row.
+ */
+.cells-run {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin: 0;
+  background: var(--grid);
+  border-top: var(--rule);
+}
+.cells-run > div {
+  flex: 1 1 10rem;
+  min-width: 0;
+  padding: var(--s-2) var(--s-4) var(--s-3);
+  background: var(--sheet);
+}
+.cells-run > .wide {
+  flex-basis: 100%;
+}
+.cells-run dt {
+  font-size: var(--t-xs);
+  font-weight: 650;
+  font-stretch: 85%;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.cells-run dd {
+  margin: 0;
+  font-size: var(--t-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.cells-run .with-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+}
+
+/*
+ * Formula strip: the rule that was tested, in a formula bar with its fx cell.
+ *   <div class="fx-strip"><span class="fx-badge" aria-hidden="true">fx</span><code>…</code><CopyButton … /></div>
+ */
+.fx-strip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: stretch;
+  background: var(--sheet);
+  border: var(--rule-strong);
+}
+.fx-badge {
+  display: grid;
+  place-items: center;
+  padding: 0 var(--s-3);
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  font-style: italic;
+  color: var(--ink-2);
+  background: var(--gutter);
+  border-right: var(--rule);
+}
+.fx-strip > code {
+  padding: var(--s-2) var(--s-3);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.fx-strip > .copy {
+  align-self: center;
+  margin-right: var(--s-2);
+}
+@media (max-width: 34rem) {
+  .fx-strip:has(> .copy:not([hidden])) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .fx-strip > .copy {
+    grid-column: 2;
+    justify-self: start;
+    margin: 0 0 var(--s-2) var(--s-3);
+  }
+  .fx-strip:has(> .copy:not([hidden])) > .fx-badge {
+    grid-row: 1 / span 2;
+  }
+}
+
+/* A disclosure opens like a drawer where the browser can animate to its natural height */
+summary {
+  text-underline-offset: 0.18em;
+}
+details.cite > summary:hover {
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (interpolate-size: allow-keywords) {
+    details.cite {
+      interpolate-size: allow-keywords;
+    }
+    details.cite::details-content {
+      block-size: 0;
+      overflow-y: clip;
+      transition:
+        block-size 200ms var(--ease-out),
+        content-visibility 200ms allow-discrete;
+    }
+    details.cite[open]::details-content {
+      block-size: auto;
+    }
+  }
+}
+
+/* Only on paper: a citation line, the date it was printed from */
+.print-only {
+  display: none;
+}
+
 /* Reduced motion: no delays, no movement. Marks and notes simply appear in their final state. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -368,5 +499,139 @@ svg {
     transition-duration: 1ms !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Print: any page becomes a lab report. The site's controls go; the evidence, its marks and its caveats stay.
+ * Marks print in colour (print-color-adjust), because a highlighter or a red pen stroke is information here.
+ * Component styles are scoped, which outranks a plain class, so what must go is removed with !important.
+ */
+@page {
+  margin: 16mm 15mm 18mm;
+}
+@media print {
+  :root {
+    --paper: #ffffff;
+    --shadow-sheet: none;
+    --shadow-slip: none;
+    --pad: 0px;
+  }
+  html {
+    font-size: 87.5%;
+    scroll-behavior: auto;
+  }
+  body {
+    line-height: 1.45;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* Controls and navigation */
+  .skip,
+  .menu-btn,
+  .site-header nav,
+  .site-footer .foot-col,
+  .site-footer .foot-keys,
+  .crumb,
+  .crumbs,
+  .pager,
+  .copy,
+  .btn,
+  .no-print,
+  main nav,
+  main form,
+  main button,
+  main input,
+  main select,
+  main textarea,
+  main [data-tools],
+  main details.cite {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+
+  /* The letterhead and the colophon */
+  .site-header {
+    border-top-width: 3px;
+  }
+  .site-header .bar {
+    min-height: 0;
+    padding-block: var(--s-3);
+  }
+  .site-footer {
+    margin-top: var(--s-5) !important;
+    border-top-width: 2px;
+    break-inside: avoid;
+  }
+  .site-footer .foot {
+    display: block !important;
+    padding-block: var(--s-3) var(--s-2) !important;
+  }
+  .site-footer .foot-brand > :not(.foot-note) {
+    display: none !important;
+  }
+  .site-footer .foot-note,
+  .site-footer .foot-legal p {
+    max-width: none !important;
+  }
+  .site-footer .foot-legal {
+    padding-block: var(--s-2) 0 !important;
+  }
+
+  .wrap {
+    max-width: none;
+  }
+  .section {
+    padding-block: var(--s-5);
+  }
+  a {
+    text-decoration-color: var(--grid-2);
+  }
+  p,
+  li,
+  blockquote {
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* Keep each unit whole. Long cards (a full report, the whole check) may break, but only between their parts:
+     forbidding a break inside a page-long card would push it to a new page and leave a blank one behind. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+  tr,
+  figure,
+  .paper,
+  .pencil-box,
+  .reservation,
+  .fx-strip,
+  .src-quote,
+  .matrix,
+  .steps > .step,
+  dl.check,
+  .timeline > li,
+  .cells-run > div {
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+  /* The /stats cell field fits under the page's heading instead of being pushed to a page of its own */
+  main svg.field {
+    max-height: 100mm;
+  }
+  /* A table that scrolls on screen has nowhere to scroll on paper */
+  .sheet-scroll {
+    overflow: visible !important;
   }
 }

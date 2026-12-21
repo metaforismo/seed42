@@ -2,41 +2,39 @@
 /**
  * The authors' side of the case.
  *
- * A quote is verbatim, set in the serif with quotation marks and a blue rule, and credited.
+ * A quote is verbatim: a reply slip in blue ballpoint, with a tear-off stub that says who replied and when, the words
+ * in the serif with quotation marks, and a link to the original.
  * A summary is our own paraphrase of a linked source: set in the interface sans, in a dashed pencil box,
  * labelled "not a quote", with no quotation marks. The two must never be mistaken for each other.
+ * With no response, the same slip is left blank, with an invitation to fill it in.
  */
 import type { CollectionEntry } from 'astro:content';
-import { fmtDate, replyUrlFor } from '../../lib/taxonomy';
+import { fmtDate, submitUrl } from '../../lib/taxonomy';
 
 interface Props {
   response?: CollectionEntry<'cases'>['data']['response'];
   caseId: string;
 }
 const { response, caseId } = Astro.props;
-const reply = replyUrlFor(caseId);
+const reply = submitUrl({ kind: 'reply', caseId });
 ---
 
 {
   response ? (
     response.kind === 'quote' ? (
-      <figure class="resp resp--quote">
-        <p class="kind">In their words</p>
+      <figure class="slip">
+        <figcaption class="stub">
+          <span class="kind">In their words</span>
+          <span>{response.by}</span>
+          <time class="mono" datetime={response.date.toISOString().slice(0, 10)}>{fmtDate(response.date)}</time>
+          {response.url && <a href={response.url}>Read the original <span aria-hidden="true">↗</span></a>}
+        </figcaption>
         <blockquote cite={response.url}>
           <p>{response.text}</p>
         </blockquote>
-        <figcaption>
-          {response.by}, <time datetime={response.date.toISOString().slice(0, 10)}>{fmtDate(response.date)}</time>.
-          {response.url && (
-            <>
-              {' '}
-              <a href={response.url}>Read the original</a>
-            </>
-          )}
-        </figcaption>
       </figure>
     ) : (
-      <div class="resp resp--summary">
+      <div class="summary">
         <p class="kind">Our summary, not a quote</p>
         <p class="text">{response.text}</p>
         <p class="by">
@@ -51,50 +49,79 @@ const reply = replyUrlFor(caseId);
       </div>
     )
   ) : (
-    <div class="resp resp--none">
-      <p>No response recorded yet.</p>
+    <div class="slip slip--blank">
+      <div class="stub">
+        <span class="kind">Author reply</span>
+        <span>Case <span class="mono">{caseId}</span></span>
+      </div>
+      <div class="open">
+        <p class="none">No response on record yet.</p>
+        <p>
+          If you are an author of this paper, this space is yours. Your reply is published here in full, in your own words. An
+          explanation, a correction, or a note that you are looking into it are all welcome.
+        </p>
+        <a class="btn" href={reply}>Write a reply</a>
+      </div>
     </div>
   )
 }
-<p class="invite">
-  {response ? 'Are you an author of this paper? ' : 'If you are an author of this paper, '}
-  <a href={reply}>send your own reply</a>. It is published here in full.
-</p>
+{
+  response && (
+    <p class="invite">
+      Are you an author of this paper? <a href={reply}>Send your own reply</a>. It is published here in full.
+    </p>
+  )
+}
 
 <style>
-  .resp {
-    margin: 0;
-    max-width: 56rem;
-  }
   .kind {
-    margin: 0 0 var(--s-3);
+    margin: 0;
     font-size: var(--t-sm);
     font-weight: 650;
     font-stretch: 85%;
   }
 
-  /* Quote: verbatim, the authors' own voice. Blue ballpoint rule and the serif. */
-  .resp--quote {
-    position: relative;
-    padding: var(--s-5) var(--s-5) var(--s-4) var(--s-6);
-    background: var(--ballpoint-wash);
-    border-left: 4px solid var(--ballpoint);
+  /* The reply slip: a separate piece of paper in blue ballpoint, its stub torn along the dashed line */
+  .slip {
+    display: grid;
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+    margin: 0;
+    background: var(--sheet);
+    border: 1.5px solid var(--ballpoint);
+    box-shadow: var(--shadow-slip);
   }
-  .resp--quote .kind {
+  .stub {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s-1);
+    padding: var(--s-4);
+    font-size: var(--t-sm);
+    line-height: 1.4;
+    color: var(--ink);
+    background: var(--ballpoint-wash);
+    border-right: 1.5px dashed var(--ballpoint);
+  }
+  .stub .kind {
+    margin-bottom: var(--s-1);
     color: var(--ballpoint);
+  }
+  .stub a {
+    margin-top: var(--s-2);
   }
   blockquote {
     margin: 0;
+    padding: var(--s-5) var(--s-5) var(--s-5) var(--s-6);
     quotes: '\201C' '\201D';
   }
   blockquote p {
     font-family: var(--font-serif);
     font-optical-sizing: auto;
     font-size: 1.375rem;
-    line-height: 1.38;
+    line-height: 1.42;
     letter-spacing: -0.005em;
     margin: 0;
-    max-width: 52ch;
+    max-width: 48ch;
     text-indent: -0.42em;
   }
   blockquote p::before {
@@ -103,43 +130,76 @@ const reply = replyUrlFor(caseId);
   blockquote p::after {
     content: close-quote;
   }
-  figcaption {
-    margin-top: var(--s-3);
-    font-size: var(--t-sm);
-    color: var(--ink-2);
+
+  /* Blank slip: still blue, because the space belongs to the authors */
+  .open {
+    padding: var(--s-4) var(--s-5) var(--s-5);
+  }
+  .open p {
+    margin: 0 0 var(--s-4);
+    max-width: 56ch;
+  }
+  .open .none {
+    margin-bottom: var(--s-2);
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    font-size: var(--t-md);
+    line-height: 1.25;
   }
 
-  /* Summary: ours, plain, boxed in pencil. No quotation marks, no serif. */
-  .resp--summary {
+  /* Summary: ours, plain, boxed in pencil. No quotation marks, no serif, no blue. */
+  .summary {
     padding: var(--s-4) var(--s-5);
     background: var(--sheet);
     border: 1.5px dashed var(--pencil);
   }
-  .resp--summary .kind {
+  .summary .kind {
+    margin-bottom: var(--s-3);
     color: var(--ink-2);
   }
-  .resp--summary .text {
-    font-size: var(--t-base);
+  .summary .text {
     margin-bottom: var(--s-3);
     max-width: 62ch;
   }
-  .resp--summary .by {
+  .summary .by {
     font-size: var(--t-sm);
     color: var(--ink-2);
     margin: 0;
   }
 
-  .resp--none {
-    padding: var(--s-4) var(--s-5);
-    border: 1px dashed var(--grid-2);
-    color: var(--ink-2);
-  }
-  .resp--none p {
-    margin: 0;
-  }
   .invite {
     margin: var(--s-3) 0 0;
     font-size: var(--t-sm);
     color: var(--ink-2);
+  }
+
+  @media (max-width: 40rem) {
+    .slip {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stub {
+      padding: var(--s-3) var(--s-4);
+      border-right: 0;
+      border-bottom: 1.5px dashed var(--ballpoint);
+    }
+    blockquote {
+      padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5);
+    }
+    blockquote p {
+      font-size: var(--t-md);
+    }
+    .open,
+    .summary {
+      padding: var(--s-4);
+    }
+  }
+  @media print {
+    .slip,
+    .summary {
+      break-inside: avoid;
+    }
+    .invite {
+      display: none;
+    }
   }
 </style>

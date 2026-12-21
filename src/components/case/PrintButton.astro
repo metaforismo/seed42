@@ -1,0 +1,51 @@
+---
+/** Prints the page (or saves it as a PDF) through the print styles in global.css. Hidden until JavaScript runs. */
+interface Props {
+  label: string;
+}
+const { label } = Astro.props;
+---
+
+<button type="button" class="print" data-print hidden>
+  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+    <path d="M3.5 5V1.5h7V5M3.5 10.5h-2V5h11v5.5h-2" />
+    <path d="M3.5 8.5h7v4h-7z" />
+  </svg>
+  {label}
+</button>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-print]').forEach((btn) => {
+    btn.hidden = false;
+    btn.addEventListener('click', () => window.print());
+  });
+</script>
+
+<style>
+  .print {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    min-height: 2.25rem;
+    padding: 0.55em 0.8em;
+    font: inherit;
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+    line-height: 1;
+    color: var(--ink);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .print[hidden] {
+    display: none;
+  }
+  .print:hover {
+    border-color: var(--ink);
+  }
+  .print:active {
+    translate: 0 1px;
+  }
+</style>

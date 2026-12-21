@@ -1,12 +1,13 @@
 ---
 /**
- * The paper this case is about, in one box: title, where it was published, its DOI, and the way across to the
- * paper's record (which merges every report about it). Optional fields stay out of the way: no authors, no
- * citations, no flags from other sources.
+ * The paper this case is about, as a bibliographic slip: the title, then its facts in labelled cells, then the way
+ * across to the paper's record (which merges every report about it). Optional fields stay out of the way: no authors,
+ * no citations, no related papers, no flags from other sources.
  */
 import type { CollectionEntry } from 'astro:content';
 import CopyButton from './CopyButton.astro';
-import { fmtDate } from '../../lib/taxonomy';
+import { canonicalJournal } from '../../lib/journals';
+import { fmtDate, pubpeerSearchUrl } from '../../lib/taxonomy';
 
 interface Props {
   data: CollectionEntry<'cases'>['data'];
@@ -18,6 +19,12 @@ interface Props {
 const { data: d, recordPath, flags = [] } = Astro.props;
 const p = d.paper;
 const doiUrl = `https://doi.org/${p.doi}`;
+const RELATION = {
+  'earlier-source': 'Where the material first appeared',
+  'also-affected': 'Also involved in this case',
+  notice: 'The notice about this case',
+  other: 'Mentioned in this case',
+} as const;
 // Group by source: "Audit Science" once, linking to the report when there is only one.
 const bySource = [...new Map(flags.map((f) => [f.source, f.sourceLabel])).entries()].map(([source, label]) => {
   const mine = flags.filter((f) => f.source === source);
@@ -27,50 +34,73 @@ const bySource = [...new Map(flags.map((f) => [f.source, f.sourceLabel])).entrie
 
 <section class="paper" aria-label="The paper">
   <p class="title"><cite>{p.title}</cite></p>
-  <p class="meta">
-    {p.authors && <span>{p.authors}</span>}
-    <span><cite>{p.journal}</cite>, {p.year}</span>
-    <span>{d.field}</span>
+  <dl class="cells-run">
+    {p.authors && <div><dt>Authors</dt><dd>{p.authors}</dd></div>}
+    <div>
+      <dt>Journal</dt>
+      <dd><a href={`/papers?journal=${encodeURIComponent(canonicalJournal(p.journal))}`} title="Every paper from this journal in the registry">{p.journal}</a></dd>
+    </div>
+    <div class="short"><dt>Year</dt><dd class="mono">{p.year}</dd></div>
+    <div><dt>Field</dt><dd>{d.field}</dd></div>
     {
       p.citations && (
-        <span>
-          {p.citations.count.toLocaleString('en-GB')} citations <span class="muted">({p.citations.source}, {fmtDate(p.citations.asOf)})</span>
-        </span>
+        <div>
+          <dt>Citations</dt>
+          <dd>
+            <span class="mono">{p.citations.count.toLocaleString('en-GB')}</span>{' '}
+            <span class="muted">{p.citations.source}, {fmtDate(p.citations.asOf)}</span>
+          </dd>
+        </div>
       )
     }
+    <div class="wide">
+      <dt>DOI</dt>
+      <dd class="with-copy">
+        <a class="mono" href={doiUrl}>{p.doi}</a>
+        <CopyButton text={p.doi} label="Copy DOI" size="sm" />
+      </dd>
+    </div>
+    {
+      p.related && p.related.length > 0 && (
+        <div class="wide">
+          <dt>Related papers</dt>
+          <dd>
+            <ul class="related">
+              {p.related.map((r) => (
+                <li>
+                  <span class="muted">{RELATION[r.relation]}:</span> {r.title && <cite>{r.title}. </cite>}
+                  <a class="mono" href={`https://doi.org/${r.doi}`}>{r.doi}</a>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      )
+    }
+  </dl>
+  <p class="more">
+    {recordPath && <a href={recordPath}>The paper’s full record</a>}
+    <a href={pubpeerSearchUrl(p.doi)}>Search PubPeer <span aria-hidden="true">↗</span></a>
+    {
+      bySource.map((s) => (
+        <span>
+          Also reported by{' '}
+          {s.href ? (
+            <a href={s.href} rel={s.external ? 'noopener' : undefined}>
+              {s.label}
+            </a>
+          ) : (
+            s.label
+          )}
+          {s.n > 1 && <span class="muted"> ({s.n} reports)</span>}
+        </span>
+      ))
+    }
   </p>
-  <p class="line">
-    <span class="muted">DOI</span>
-    <a class="mono doi" href={doiUrl}>{p.doi}</a>
-    <CopyButton text={p.doi} label="Copy DOI" />
-  </p>
-  {
-    (recordPath || bySource.length > 0) && (
-      <p class="line more">
-        {recordPath && <a href={recordPath}>See the paper’s full record</a>}
-        {
-          bySource.map((s) => (
-            <span>
-              Also reported by{' '}
-              {s.href ? (
-                <a href={s.href} rel={s.external ? 'noopener' : undefined}>
-                  {s.label}
-                </a>
-              ) : (
-                s.label
-              )}
-              {s.n > 1 && <span class="muted"> ({s.n} reports)</span>}
-            </span>
-          ))
-        }
-      </p>
-    )
-  }
 </section>
 
 <style>
   .paper {
-    padding: var(--s-4) var(--s-5);
     background: var(--sheet);
     border: var(--rule-strong);
     border-left: 4px solid var(--ink);
@@ -79,47 +109,40 @@ const bySource = [...new Map(flags.map((f) => [f.source, f.sourceLabel])).entrie
     margin: 0;
   }
   .title {
+    padding: var(--s-4) var(--s-4);
     font-family: var(--font-serif);
     font-optical-sizing: auto;
     font-size: var(--t-md);
     line-height: 1.22;
     letter-spacing: -0.006em;
     text-wrap: balance;
+    overflow-wrap: break-word;
     max-width: 52rem;
   }
   .title cite {
     font-style: normal;
   }
-  .meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--s-5);
-    margin-top: var(--s-2) !important;
-    font-size: var(--t-sm);
+  .cells-run > .short {
+    flex: 0.4 1 5rem;
   }
   .muted {
     color: var(--ink-2);
   }
-  .line {
+  .related {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .related li + li {
+    margin-top: var(--s-1);
+  }
+  .more {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-1) var(--s-4);
-    margin-top: var(--s-3) !important;
+    gap: var(--s-1) var(--s-5);
+    padding: var(--s-3) var(--s-4);
     font-size: var(--t-sm);
-  }
-  .line.more {
-    margin-top: var(--s-2) !important;
-  }
-  .doi {
-    overflow-wrap: anywhere;
-  }
-  @media (max-width: 40rem) {
-    .paper {
-      padding: var(--s-4);
-    }
-    .meta {
-      gap: 0 var(--s-4);
-    }
+    background: var(--gutter);
+    border-top: var(--rule);
   }
 </style>

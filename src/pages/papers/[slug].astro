@@ -1,4 +1,5 @@
 ---
+import { getEntry } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Status from '../../components/Status.astro';
 import SignalTag from '../../components/SignalTag.astro';
@@ -6,7 +7,8 @@ import Reservation from '../../components/explain/Reservation.astro';
 import CopyButton from '../../components/case/CopyButton.astro';
 import Report from '../../components/papers/Report.astro';
 import { safeTitle, plainTitle, fmtInt } from '../../components/papers/row';
-import { getPapers } from '../../lib/papers';
+import PrintButton from '../../components/case/PrintButton.astro';
+import { getPapers, canonicalJournalOf } from '../../lib/papers';
 import { SIGNALS, STATUSES, SITE, fmtDate, submitUrl, existingIssuesUrl } from '../../lib/taxonomy';
 
 export async function getStaticPaths() {
@@ -20,17 +22,23 @@ const short = title.length > 78 ? `${title.slice(0, 77).trimEnd()}…` : title;
 const flags = p.reports.filter((r) => r.kind === 'flag');
 const liveFlags = flags.filter((r) => !r.gone);
 const shown = p.reports.filter((r) => !(r.kind === 'case' && !r.role)); // our own case has its own box
-const meta = [p.journal, p.year, p.citations != null ? `${fmtInt(p.citations)} citations` : ''].filter(Boolean).join(' · ');
+const journal = canonicalJournalOf(p);
+// Most cases document a public report with its sources; only some have been rerun by an editor. Say which.
+const caseEntry = p.case && (await getEntry('cases', p.case.id.toLowerCase()));
+const caseRerun = Boolean(caseEntry?.data.history.some((h) => h.status === 'reproduced'));
 const sourceNames = [...new Set(flags.map((r) => r.sourceLabel))];
 
 // Dated notices (Retraction Watch) are shown one by one with their links. The yes/no summary covers what they
 // don't: a case status or a flag source can record a notice we have no dated entry for.
 const jn = p.journalNotices;
+// A correction does not settle a flag by itself: the paper stays flagged until someone checks one against the other.
+const openCorrection = p.notices.corrected && p.status === 'flagged';
+const corrections = jn.filter((n) => n.type === 'correction');
 const hasJn = (t: (typeof jn)[number]['type']) => jn.some((n) => n.type === t);
 const notices = [
   p.notices.retracted && !hasJn('retraction') && 'Retracted by the journal.',
   p.notices.concern && !hasJn('concern') && 'The journal has published an expression of concern.',
-  p.notices.corrected && !hasJn('correction') && 'A correction has been published.',
+  p.notices.corrected && !hasJn('correction') && !openCorrection && 'A correction has been published.',
 ].filter(Boolean) as string[];
 const NOTICE_LABEL = {
   retraction: 'Retraction',
@@ -72,6 +80,7 @@ const onlyPartly = canRerun && liveFlags.every((r) => r.writeup?.checkable === '
 const reproduceUrl = submitUrl({ kind: 'case', doi: p.doi, reproduces: liveFlags.map((f) => f.id) });
 const notHeldUrl = submitUrl({ kind: 'update', type: 'not-reproduced', doi: p.doi, flag: liveFlags[0]?.id });
 const newsUrl = submitUrl(p.case ? { kind: 'update', caseId: p.case.id } : { kind: 'update', doi: p.doi });
+const correctionUrl = submitUrl({ kind: 'update', type: 'status-change', ...(p.case ? { caseId: p.case.id } : { doi: p.doi }) });
 const replyUrl = submitUrl(p.case ? { kind: 'reply', caseId: p.case.id } : { kind: 'reply', doi: p.doi });
 
 // A citation for the record: the case if there is one, else the first live flag's source, else the paper.
@@ -90,16 +99,75 @@ const citeText = p.case
     <nav class="crumb" aria-label="Breadcrumb"><a href="/papers"><span aria-hidden="true">←</span> All papers</a></nav>
 
     <header class="head">
-      {meta && <p class="byline">{meta}</p>}
-      <h1 set:html={safeTitle(p.title)} />
-      <p class="doi">
-        <a class="mono" href={`https://doi.org/${p.doi}`}>{p.doi}</a>
-        <CopyButton text={p.doi} label="Copy DOI" />
-      </p>
-      <div class="marks">
-        <Status id={p.status} size="lg" />
-        {p.signals.map((s) => <SignalTag id={s} />)}
+      <div class="record">
+        <div class="marks">
+          <Status id={p.status} size="lg" />
+          {p.signals.map((s) => <SignalTag id={s} />)}
+        </div>
+        <h1 set:html={safeTitle(p.title)} />
+        <dl class="cells-run">
+          {
+            journal && (
+              <div class="journal">
+                <dt>Journal</dt>
+                <dd>
+                  <a href={`/papers?journal=${encodeURIComponent(journal)}`} title="Every paper from this journal in the registry">{journal}</a>
+                </dd>
+              </div>
+            )
+          }
+          {p.year && <div><dt>Year</dt><dd class="mono">{p.year}</dd></div>}
+          {p.citations != null && <div><dt>Citations</dt><dd class="mono">{fmtInt(p.citations)}</dd></div>}
+          <div><dt>First reported</dt><dd><time datetime={p.firstReported}>{day(p.firstReported)}</time></dd></div>
+          <div class="ids">
+            <dt>DOI</dt>
+            <dd class="with-copy">
+              <a class="mono" href={`https://doi.org/${p.doi}`}>{p.doi}</a>
+              <CopyButton text={p.doi} label="Copy DOI" size="sm" />
+            </dd>
+          </div>
+          {
+            p.pmcid && (
+              <div>
+                <dt>Free full text</dt>
+                <dd class="with-copy">
+                  <a class="mono" href={`https://pmc.ncbi.nlm.nih.gov/articles/${p.pmcid}/`} aria-label={`${p.pmcid} on PubMed Central`}>
+                    {p.pmcid} <span aria-hidden="true">↗</span>
+                  </a>
+                </dd>
+              </div>
+            )
+          }
+        </dl>
       </div>
+      {
+        openCorrection && (
+          <section class="correction" aria-labelledby="corr-h">
+            <h2 id="corr-h"><span>Correction notice on record</span></h2>
+            <p>
+              {corrections.length > 0 ? (
+                <>
+                  The journal has published a correction to this paper:{' '}
+                  {corrections.map((n, i) => (
+                    <>
+                      {i > 0 && ', '}
+                      {n.url ? <a href={n.url}>notice of {day(n.date)}</a> : `notice of ${day(n.date)}`}
+                    </>
+                  ))}
+                  .
+                </>
+              ) : (
+                <>
+                  Our data records a published correction to this paper, without its date or a link. Look for the notice on{' '}
+                  <a href={`https://doi.org/${p.doi}`}>the journal’s page</a>.
+                </>
+              )}{' '}
+              The paper stays <strong>Flagged</strong> until someone checks whether the correction resolves the reported anomaly.
+            </p>
+            <p class="corr-go no-print"><a href={correctionUrl}>Read the correction? Submit an update</a></p>
+          </section>
+        )
+      }
       {
         jn.length > 0 && (
           <section class="jn" aria-labelledby="jn-h">
@@ -139,9 +207,10 @@ const citeText = p.case
     {
       p.case && (
         <section class="case" aria-labelledby="case-h">
-          <p class="kicker" id="case-h">
-            Seed42 case <span class="mono">{p.case.id}</span> · {STATUSES[p.case.status].label}
-          </p>
+          <h2 class="case-bar" id="case-h">
+            <span>Seed42 case</span> <span class="mono">{p.case.id}</span>
+            <span class="case-status">{STATUSES[p.case.status].label}</span>
+          </h2>
           <p class="case-headline">{p.case.headline}</p>
           <a class="btn btn-primary" href={p.case.path}>Read the case</a>
         </section>
@@ -153,7 +222,7 @@ const citeText = p.case
         <section class="reports" aria-labelledby="reports-h">
           <h2 id="reports-h">{p.case ? 'Other reports about this paper' : shown.length === 1 ? 'What has been reported' : `What has been reported (${shown.length})`}</h2>
           <div class="list">
-            {shown.map((r) => <Report report={r} showSignals={shown.length > 1} />)}
+            {shown.map((r) => <Report report={r} showSignals={shown.length > 1} paperDoi={p.case ? undefined : p.doi} />)}
           </div>
         </section>
       )
@@ -164,8 +233,10 @@ const citeText = p.case
         {
           p.case ? (
             <p>
-              Seed42 reproduced the anomaly from public data or figures. That shows what does not add up. It does not show why, and an
-              anomaly is not an accusation.
+              {caseRerun
+                ? 'Seed42 reproduced the anomaly from public data or figures.'
+                : 'A case sets out a publicly reported anomaly with its sources. Seed42 has not recorded its own reproduction of this one.'}{' '}
+              A case shows what does not add up. It does not show why, and an anomaly is not an accusation.
             </p>
           ) : (
             <p>
@@ -237,6 +308,8 @@ const citeText = p.case
         <p class="cite-text mono">{citeText}</p>
         <p class="cite-actions"><CopyButton text={citeText} label="Copy citation" /></p>
       </details>
+      <PrintButton label="Print record" />
+      <p class="print-only"><strong>Cite this record.</strong> {citeText}</p>
     </footer>
   </article>
 </Base>
@@ -259,39 +332,73 @@ const citeText = p.case
   .crumb a:hover {
     text-decoration: underline;
   }
-  .byline {
-    margin: 0 0 var(--s-3);
-    font-size: var(--t-sm);
-    font-weight: 600;
-    font-stretch: 90%;
-    color: var(--ink-2);
-  }
-  h1 {
-    font-size: clamp(1.75rem, 3.6vw, 2.5rem);
-    line-height: 1.12;
-    letter-spacing: -0.02em;
-    overflow-wrap: anywhere;
-    margin-bottom: var(--s-4);
-  }
-  .doi {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-2) var(--s-3);
-    margin: 0 0 var(--s-5);
-    font-size: var(--t-sm);
-    overflow-wrap: anywhere;
+  /* The record: marks, title and bibliographic cells on one sheet */
+  .record {
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-top: 3px solid var(--ink);
   }
   .marks {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--s-2) var(--s-3);
+    padding: var(--s-5) var(--s-5) 0;
   }
+  h1 {
+    padding: var(--s-4) var(--s-5) var(--s-5);
+    font-size: clamp(1.625rem, 3.4vw, 2.375rem);
+    line-height: 1.14;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  .record .cells-run > div {
+    flex-basis: 7.5rem;
+    padding-inline: var(--s-5) var(--s-3);
+  }
+  .record .cells-run > .journal,
+  .record .cells-run > .ids {
+    flex: 3 1 16rem;
+  }
+  .record .with-copy {
+    min-height: 1.75rem;
+  }
+
+  /* A correction is blue pen. It is news about the paper, not an answer to the flag. */
+  .correction {
+    margin-top: var(--s-4);
+    padding: var(--s-4) var(--s-5);
+    background: var(--ballpoint-wash);
+    border-left: 4px solid var(--ballpoint);
+  }
+  .correction h2 {
+    margin-bottom: var(--s-3);
+    font-family: var(--font-sans);
+    font-size: var(--t-base);
+    font-weight: 650;
+    font-stretch: 90%;
+    letter-spacing: 0;
+    line-height: 1.3;
+    color: var(--ballpoint);
+  }
+  .correction h2 span {
+    text-decoration: underline wavy 1.5px;
+    text-underline-offset: 0.3em;
+  }
+  .correction p {
+    margin: 0;
+    max-width: 64ch;
+  }
+  .correction .corr-go {
+    margin-top: var(--s-2);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+  }
+
   /* Journal notices: dated rows on a sheet. Red pen only for a retraction, as everywhere else. */
   .jn {
     margin-top: var(--s-5);
-    max-width: 46rem;
   }
   .jn-h {
     margin: 0 0 var(--s-2);
@@ -371,15 +478,36 @@ const citeText = p.case
     color: var(--ink-2);
   }
 
+  /* Our own case about this paper */
   .case {
-    margin-top: var(--s-6);
-    padding: var(--s-5);
+    margin-top: var(--s-5);
+    padding: 0 var(--s-5) var(--s-5);
     background: var(--sheet);
     border: var(--rule-strong);
     border-left: 4px solid var(--ink);
   }
-  .case .kicker {
-    margin-bottom: var(--s-2);
+  .case-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s-1) var(--s-2);
+    margin: 0 calc(-1 * var(--s-5)) var(--s-4);
+    padding: var(--s-2) var(--s-5);
+    font-family: var(--font-sans);
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 88%;
+    letter-spacing: 0;
+    line-height: 1.4;
+    color: var(--ink-2);
+    background: var(--gutter);
+    border-bottom: var(--rule);
+  }
+  .case-bar .mono {
+    color: var(--ink);
+  }
+  .case-status {
+    margin-left: auto;
   }
   .case-headline {
     font-family: var(--font-serif);
@@ -398,8 +526,15 @@ const citeText = p.case
     font-size: var(--t-lg);
     margin-bottom: var(--s-4);
   }
+  .list {
+    display: grid;
+    gap: var(--s-5);
+    min-width: 0;
+  }
   .caveat {
-    margin-top: var(--s-7);
+    margin-top: var(--s-5);
+  }
+  .caveat :global(.res-body) {
     max-width: var(--measure);
   }
   .caveat :global(p) {
@@ -410,9 +545,9 @@ const citeText = p.case
   }
 
   .actions {
-    margin-top: var(--s-7);
+    margin-top: var(--s-6);
     padding-top: var(--s-5);
-    border-top: var(--rule);
+    border-top: var(--rule-strong);
   }
   .action {
     display: grid;
@@ -464,11 +599,23 @@ const citeText = p.case
 
   /* Cite: one quiet line under the actions, as on case pages */
   .use {
-    margin-top: var(--s-6);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s-3) var(--s-6);
+    margin-top: var(--s-5);
     padding-top: var(--s-4);
     border-top: var(--rule-strong);
   }
+  .use .print-only {
+    margin: 0;
+    font-size: var(--t-sm);
+    overflow-wrap: anywhere;
+  }
   .cite {
+    flex: 1 1 18rem;
+    min-width: 0;
     font-size: var(--t-sm);
   }
   .cite summary {
@@ -487,5 +634,38 @@ const citeText = p.case
   }
   .cite-actions {
     margin: var(--s-2) 0 0;
+  }
+
+  @media (max-width: 40rem) {
+    .marks {
+      padding: var(--s-4) var(--s-4) 0;
+    }
+    h1 {
+      padding: var(--s-3) var(--s-4) var(--s-4);
+    }
+    .record .cells-run > div {
+      padding-inline: var(--s-4) var(--s-3);
+    }
+    .correction {
+      padding-inline: var(--s-4);
+    }
+  }
+  /* On paper the actions are gone, so the record ends with its caveat and how to cite it */
+  @media print {
+    .page {
+      padding-block: var(--s-4) 0;
+      max-width: none;
+    }
+    .actions {
+      display: none;
+    }
+    .reports {
+      margin-top: var(--s-5);
+    }
+    .record,
+    .correction,
+    .case {
+      break-inside: avoid;
+    }
   }
 </style>

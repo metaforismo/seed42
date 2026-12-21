@@ -4,6 +4,7 @@
  */
 import { getCollection } from 'astro:content';
 import { FLAG_SOURCES } from './flags';
+import { canonicalJournal, journalKey } from './journals';
 import { checkableOf, getPapers, type Paper } from './papers';
 import { SIGNAL_IDS, SIGNALS, SITE, STATUS_IDS, STATUSES, type SignalId, type StatusId } from './taxonomy';
 
@@ -116,47 +117,6 @@ export interface RegistryStats {
   by_source: SourceStat[];
   recent_activity: ActivityItem[];
 }
-
-const JOURNAL_ALIASES: Record<string, string> = {
-  'nat commun': 'Nature Communications',
-  'cell death dis': 'Cell Death & Disease',
-  'redox biol': 'Redox Biology',
-  'sci rep': 'Scientific Reports',
-  'sci adv': 'Science Advances',
-  'nat cell biol': 'Nature Cell Biology',
-  'nat med': 'Nature Medicine',
-  'nat mater': 'Nature Materials',
-  'nat neurosci': 'Nature Neuroscience',
-  'nat genet': 'Nature Genetics',
-  'nat biotechnol': 'Nature Biotechnology',
-  'nat chem': 'Nature Chemistry',
-  'nat chem biol': 'Nature Chemical Biology',
-  'nat struct mol biol': 'Nature Structural & Molecular Biology',
-  'nat microbiol': 'Nature Microbiology',
-  'nat energy': 'Nature Energy',
-  'commun biol': 'Communications Biology',
-  'mol cancer': 'Molecular Cancer',
-  'cell rep': 'Cell Reports',
-  'j exp med': 'Journal of Experimental Medicine',
-  'j exp clin cancer res': 'Journal of Experimental & Clinical Cancer Research',
-  'journal of experimental & clinical cancer research : cr': 'Journal of Experimental & Clinical Cancer Research',
-  'proc natl acad sci u s a': 'PNAS',
-  'proceedings of the national academy of sciences': 'PNAS',
-  'plos one': 'PLOS ONE',
-  'plos biol': 'PLOS Biology',
-  'plos biology': 'PLOS Biology',
-  'plos genet': 'PLOS Genetics',
-  'plos genetics': 'PLOS Genetics',
-  'plos pathog': 'PLOS Pathogens',
-  'plos pathogens': 'PLOS Pathogens',
-  elife: 'eLife',
-};
-
-const normJournal = (journal: string) => {
-  const clean = journal.trim().replace(/\s+/g, ' ');
-  const key = clean.toLowerCase();
-  return JOURNAL_ALIASES[key] ?? clean;
-};
 
 let statsCache: Promise<RegistryStats> | undefined;
 let feedCache: Promise<FeedEntry[]> | undefined;
@@ -380,9 +340,9 @@ async function buildStats(): Promise<RegistryStats> {
     }
 
     if (p.journal) {
-      const j = normJournal(p.journal);
+      const j = canonicalJournal(p.journal);
       if (j !== '') {
-        const key = j.toLowerCase();
+        const key = journalKey(j);
         let spellings = journalSpellings.get(key);
         if (!spellings) {
           spellings = new Map<string, number>();
