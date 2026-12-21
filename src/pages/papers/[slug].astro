@@ -7,7 +7,7 @@ import CopyButton from '../../components/case/CopyButton.astro';
 import Report from '../../components/papers/Report.astro';
 import { safeTitle, plainTitle, fmtInt } from '../../components/papers/row';
 import { getPapers } from '../../lib/papers';
-import { SIGNALS, STATUSES, newCaseUrl, newUpdateUrl, updateUrl } from '../../lib/taxonomy';
+import { SIGNALS, STATUSES, SITE, fmtDate, submitUrl, existingIssuesUrl } from '../../lib/taxonomy';
 
 export async function getStaticPaths() {
   return (await getPapers()).map((paper) => ({ params: { slug: paper.slug }, props: { paper } }));
@@ -23,11 +23,23 @@ const shown = p.reports.filter((r) => !(r.kind === 'case' && !r.role)); // our o
 const meta = [p.journal, p.year, p.citations != null ? `${fmtInt(p.citations)} citations` : ''].filter(Boolean).join(' · ');
 const sourceNames = [...new Set(flags.map((r) => r.sourceLabel))];
 
+// Dated notices (Retraction Watch) are shown one by one with their links. The yes/no summary covers what they
+// don't: a case status or a flag source can record a notice we have no dated entry for.
+const jn = p.journalNotices;
+const hasJn = (t: (typeof jn)[number]['type']) => jn.some((n) => n.type === t);
 const notices = [
-  p.notices.retracted && 'Retracted by the journal.',
-  p.notices.concern && 'The journal has published an expression of concern.',
-  p.notices.corrected && 'A correction has been published.',
+  p.notices.retracted && !hasJn('retraction') && 'Retracted by the journal.',
+  p.notices.concern && !hasJn('concern') && 'The journal has published an expression of concern.',
+  p.notices.corrected && !hasJn('correction') && 'A correction has been published.',
 ].filter(Boolean) as string[];
+const NOTICE_LABEL = {
+  retraction: 'Retraction',
+  concern: 'Expression of concern',
+  correction: 'Correction',
+  reinstatement: 'Reinstatement',
+} as const;
+const day = (iso: string) => fmtDate(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+const noticeDoi = (url: string) => url.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
 
 // A written-up flag has our own headline (no quotes). Every other flag is the source's quote.
 const writtenUp = liveFlags.filter((r) => r.writeup);
@@ -56,7 +68,21 @@ const description = p.case
 const canRerun = liveFlags.some((r) => !r.writeup || r.writeup.checkable !== 'no');
 const onlyPartly = canRerun && liveFlags.every((r) => r.writeup?.checkable === 'partly');
 
-const newsUrl = p.case ? updateUrl(p.case.id) : `${newUpdateUrl}&case=${encodeURIComponent(p.doi)}&title=${encodeURIComponent('[Update] ')}`;
+// Every action opens the submission workbench prefilled for this paper.
+const reproduceUrl = submitUrl({ kind: 'case', doi: p.doi, reproduces: liveFlags.map((f) => f.id) });
+const notHeldUrl = submitUrl({ kind: 'update', type: 'not-reproduced', doi: p.doi, flag: liveFlags[0]?.id });
+const newsUrl = submitUrl(p.case ? { kind: 'update', caseId: p.case.id } : { kind: 'update', doi: p.doi });
+const replyUrl = submitUrl(p.case ? { kind: 'reply', caseId: p.case.id } : { kind: 'reply', doi: p.doi });
+
+// A citation for the record: the case if there is one, else the first live flag's source, else the paper.
+const pageUrl = new URL(p.path, Astro.site ?? SITE.url).toString();
+const year = p.firstReported.slice(0, 4);
+const finding = first ? first.id.split(':').pop() : undefined;
+const citeText = p.case
+  ? `Seed42 (${year}). Case ${p.case.id}: ${p.case.headline} ${pageUrl}`
+  : first
+    ? `${first.sourceLabel}, finding ${finding}, via Seed42 (${year}). ${title}. doi:${p.doi}. ${pageUrl}`
+    : `Seed42 (${year}). ${title}. doi:${p.doi}. ${pageUrl}`;
 ---
 
 <Base title={short} description={description.length > 200 ? `${description.slice(0, 199)}…` : description}>
@@ -75,7 +101,34 @@ const newsUrl = p.case ? updateUrl(p.case.id) : `${newUpdateUrl}&case=${encodeUR
         {p.signals.map((s) => <SignalTag id={s} />)}
       </div>
       {
-        notices.length > 0 && (
+        jn.length > 0 && (
+          <section class="jn" aria-labelledby="jn-h">
+            <h2 id="jn-h" class="jn-h">Journal notices</h2>
+            <ul class="jn-list">
+              {jn.map((n) => (
+                <li class="jn-row">
+                  <span class={`jn-type jn-type--${n.type}`}>{NOTICE_LABEL[n.type]}</span>
+                  <span class="jn-meta">
+                    <time datetime={n.date}>{day(n.date)}</time> · {n.sourceLabel}
+                  </span>
+                  {n.url ? (
+                    <a class="jn-link" href={n.url}>
+                      <span class="mono">{noticeDoi(n.url)}</span> <span aria-hidden="true">↗</span>
+                      <span class="visually-hidden">(the {NOTICE_LABEL[n.type].toLowerCase()} notice)</span>
+                    </a>
+                  ) : (
+                    <span class="jn-link jn-nolink">No notice DOI recorded</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {notices.length > 0 && <p class="jn-extra">{notices.join(' ')}</p>}
+            <p class="jn-note">As recorded in our data; the journal’s own notice is the authority.</p>
+          </section>
+        )
+      }
+      {
+        jn.length === 0 && notices.length > 0 && (
           <p class="notices">
             {notices.join(' ')} <span>As recorded in our data; the journal’s own notice is the authority.</span>
           </p>
@@ -139,10 +192,13 @@ const newsUrl = p.case ? updateUrl(p.case.id) : `${newUpdateUrl}&case=${encodeUR
       {
         !p.case && canRerun && (
           <div class="action action--main">
-            <a class="btn btn-primary" href="/agents#reproduce-a-flag">Reproduce this flag</a>
+            <div class="action-row">
+              <a class="btn btn-primary" href={reproduceUrl}>Reproduce &amp; submit</a>
+              <a class="quiet" href="/agents#reproduce-a-flag">Agent guide</a>
+            </div>
             <p>
-              {onlyPartly ? 'Part of the check can be rerun on public files. ' : 'Rerun the check on the public data. '}A reproduction turns a flag into a Seed42 case.{' '}
-              <a href={newCaseUrl}>Already done it? Submit the case.</a>
+              {onlyPartly ? 'Part of the check can be rerun on public files. ' : 'Rerun the check on the public data. '}A reproduction turns a
+              flag into a Seed42 case. The form opens with this paper’s DOI and {liveFlags.length === 1 ? 'flag' : 'flags'} filled in.
             </p>
           </div>
         )
@@ -152,16 +208,36 @@ const newsUrl = p.case ? updateUrl(p.case.id) : `${newUpdateUrl}&case=${encodeUR
           <div class="action">
             <p>
               The check needs data that is not public, so it cannot be rerun from here: the data would have to come from the paper’s authors.
-              If you have them, <a href={newCaseUrl}>submit what you find</a>.
+              If you have them, <a href={reproduceUrl}>submit what you find</a>.
             </p>
           </div>
         )
       }
-      <p class="links">
-        <a href={newsUrl}>Report news about this paper</a>
-        <a class="mono" href={`/api/v2/papers/${p.slug}.json`}>This page as JSON</a>
-      </p>
+      {
+        !p.case && liveFlags.length > 0 && (
+          <p class="held">
+            <a href={notHeldUrl}>Flag did not hold?</a> If you reran the check and it did not reproduce, tell us. An editor reruns it
+            before anything changes here.
+          </p>
+        )
+      }
+      <ul class="links" role="list">
+        <li><a href={newsUrl}>Report news about this paper</a></li>
+        <li><a href={replyUrl}>Are you an author? Write a reply</a></li>
+        <li>
+          <a href={existingIssuesUrl(p.doi)}>Check open issues <span aria-hidden="true">↗</span></a>
+        </li>
+        <li><a class="mono" href={`/api/v2/papers/${p.slug}.json`}>This page as JSON</a></li>
+      </ul>
     </section>
+
+    <footer class="use">
+      <details class="cite">
+        <summary>Cite this record</summary>
+        <p class="cite-text mono">{citeText}</p>
+        <p class="cite-actions"><CopyButton text={citeText} label="Copy citation" /></p>
+      </details>
+    </footer>
   </article>
 </Base>
 
@@ -212,6 +288,77 @@ const newsUrl = p.case ? updateUrl(p.case.id) : `${newUpdateUrl}&case=${encodeUR
     align-items: center;
     gap: var(--s-2) var(--s-3);
   }
+  /* Journal notices: dated rows on a sheet. Red pen only for a retraction, as everywhere else. */
+  .jn {
+    margin-top: var(--s-5);
+    max-width: 46rem;
+  }
+  .jn-h {
+    margin: 0 0 var(--s-2);
+    font-family: var(--font-sans);
+    font-size: var(--t-sm);
+    font-weight: 650;
+    font-stretch: 88%;
+    letter-spacing: 0.005em;
+    color: var(--ink-2);
+  }
+  .jn-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--sheet);
+    border: var(--rule-strong);
+  }
+  .jn-row {
+    display: grid;
+    grid-template-columns: minmax(9.5rem, auto) minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--s-1) var(--s-4);
+    padding: var(--s-2) var(--s-3);
+    font-size: var(--t-sm);
+  }
+  .jn-row + .jn-row {
+    border-top: var(--rule);
+  }
+  .jn-type {
+    font-weight: 650;
+    font-stretch: 90%;
+  }
+  .jn-type--retraction {
+    color: var(--redpen);
+  }
+  .jn-type--concern {
+    box-shadow: inset 0 -2px 0 var(--redpen);
+    justify-self: start;
+  }
+  .jn-type--correction {
+    color: var(--ballpoint);
+  }
+  .jn-meta {
+    color: var(--ink-2);
+  }
+  .jn-link {
+    overflow-wrap: anywhere;
+  }
+  .jn-nolink {
+    color: var(--ink-3);
+  }
+  .jn-extra {
+    margin: var(--s-2) 0 0;
+    font-weight: 600;
+    font-stretch: 90%;
+  }
+  .jn-note {
+    margin: var(--s-2) 0 0;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  @media (max-width: 34rem) {
+    .jn-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   .notices {
     margin: var(--s-4) 0 0;
     font-weight: 600;
@@ -279,16 +426,66 @@ const newsUrl = p.case ? updateUrl(p.case.id) : `${newUpdateUrl}&case=${encodeUR
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
+  .action-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3) var(--s-5);
+  }
+  .quiet {
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
+  }
+  .held {
+    margin: 0 0 var(--s-5);
+    max-width: 56ch;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .held a {
+    font-weight: 600;
+    font-stretch: 90%;
+  }
   .links {
     display: flex;
     flex-wrap: wrap;
     gap: var(--s-2) var(--s-5);
     margin: 0;
+    padding: 0;
+    list-style: none;
     font-size: var(--t-sm);
     font-weight: 600;
     font-stretch: 90%;
   }
   .links .mono {
     font-weight: 400;
+  }
+
+  /* Cite: one quiet line under the actions, as on case pages */
+  .use {
+    margin-top: var(--s-6);
+    padding-top: var(--s-4);
+    border-top: var(--rule-strong);
+  }
+  .cite {
+    font-size: var(--t-sm);
+  }
+  .cite summary {
+    cursor: pointer;
+    color: var(--ballpoint);
+    width: fit-content;
+  }
+  .cite-text {
+    margin: var(--s-3) 0 0;
+    padding: var(--s-3);
+    background: var(--gutter);
+    font-size: var(--t-sm);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+  .cite-actions {
+    margin: var(--s-2) 0 0;
   }
 </style>

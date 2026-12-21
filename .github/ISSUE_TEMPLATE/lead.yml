@@ -13,6 +13,22 @@ body:
       description: What is being claimed, in one or two sentences, without naming people.
     validations:
       required: true
+  - type: dropdown
+    id: signals
+    attributes:
+      label: Signal
+      multiple: true
+      options:
+        - Random-number fingerprint
+        - Duplicated decimals
+        - Duplicated data
+        - Derived values
+        - Image reuse
+        - Impossible statistics
+        - Reporting error
+        - Reagent mismatch
+        - Paper-mill text
+        - Something else
   - type: textarea
     id: sources
     attributes:

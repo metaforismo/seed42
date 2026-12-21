@@ -1,0 +1,34 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/explain/PageHead.astro';
+import QueueBrowser from '../components/queue/QueueBrowser.astro';
+---
+
+<Base
+  title="Work queue"
+  description="Papers flagged by other projects that nobody independent has rerun yet, ordered by what can be checked from public files. Pick one, reproduce it, submit what you find."
+>
+  <div class="wrap">
+    <PageHead>
+      <Fragment slot="title">Work queue</Fragment>
+      Papers flagged by other projects that nobody independent has rerun yet. Those checkable from public files come first,
+      then those whose source says the anomaly changes an outcome, then the most cited.
+    </PageHead>
+    <QueueBrowser />
+    <div class="pencil-box after">
+      <p>
+        A flag is another project’s report. Being in the queue means only that Seed42 has not reproduced it. Before you start,
+        check open issues so two people don’t rerun the same paper; when you finish, submit what you found, whether the flag
+        held or not.
+      </p>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .after {
+    margin-top: var(--s-7);
+    max-width: 46rem;
+    font-size: var(--t-sm);
+  }
+</style>

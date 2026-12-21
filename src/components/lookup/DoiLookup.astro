@@ -243,7 +243,15 @@ const dict = {
       if (s.signals.length) body.append(sig);
       body.append(facts);
       if (st) body.append(explain);
-      body.append(open);
+      const actions = el('div', 'lk-actions');
+      actions.append(open);
+      if (!s.case) {
+        // A flag-only paper: the next step is a reproduction, and the form opens with this DOI filled in.
+        const rerun = el('a', 'lk-second', 'Reproduce this flag');
+        rerun.href = `/submit?kind=case&doi=${encodeURIComponent(doi)}`;
+        actions.append(rerun);
+      }
+      body.append(actions);
       card.append(top, body);
       return card;
     }
@@ -264,7 +272,7 @@ const dict = {
       );
       const more = el('p', 'lk-text lk-quiet');
       const a = el('a', undefined, 'Submit a finding');
-      a.href = '/submit';
+      a.href = `/submit?kind=case&doi=${encodeURIComponent(doi)}`;
       more.append('Seen something in this paper? ', a, '.');
       box.append(more);
       return box;
@@ -513,6 +521,17 @@ const dict = {
   .lk-quiet {
     font-size: var(--t-sm);
     color: var(--ink-2);
+  }
+  .lk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3) var(--s-5);
+  }
+  .lk-second {
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
   }
 
   @media (max-width: 36rem) {

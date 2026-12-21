@@ -5,11 +5,11 @@
  * - The server renders the first page only (50 rows), so the page works without JavaScript and can be indexed.
  * - The browser then loads /api/v2/search.json (on idle, or at the first interaction) and does the
  *   filtering, sorting and paging locally. Only ever one page of rows is in the DOM.
- * - State lives in the URL (?q=&signal=&status=&source=&decade=&case=1&impact=1&sort=&page=).
+ * - State lives in the URL (?q=&signal=&status=&source=&decade=&case=1&impact=1&checkable=1&sort=&page=).
  *
  * Rows come from ./row.ts, the filter logic from ./engine.ts.
  */
-import { getPapers, searchRow } from '../../lib/papers';
+import { getPapers, searchRow, checkableOf } from '../../lib/papers';
 import { FLAG_SOURCES } from '../../lib/flags';
 import { SIGNALS, SIGNAL_IDS, STATUSES, STATUS_IDS } from '../../lib/taxonomy';
 import '../marks.css';
@@ -35,6 +35,8 @@ const bySource = tally((p) => [...new Set(p.reports.map((r) => r.source))]);
 const byDecade = tally((p) => [decadeOf(p.year ?? null)].filter(Boolean));
 const withCase = papers.filter((p) => p.case).length;
 const withImpact = papers.filter((p) => p.impact === 'changes-outcome').length;
+// Same rule as readyToReproduce in engine.ts: no case yet, and a live flag that can be rerun from public files.
+const withCheckable = papers.filter((p) => !p.case && checkableOf(p) === 'yes').length;
 
 const signalOpts = SIGNAL_IDS.filter((id) => bySignal.has(id)).map((id) => ({ value: id, label: SIGNALS[id].label, n: bySignal.get(id)! }));
 const statusOpts = STATUS_IDS.filter((id) => byStatus.has(id)).map((id) => ({ value: id, label: STATUSES[id].label, n: byStatus.get(id)! }));
@@ -106,6 +108,10 @@ const SORTS = [
             <input type="checkbox" name="impact" value="1" />
             <span>Changes the outcome, per the source <span class="mono" data-n-impact>({fmtInt(withImpact)})</span></span>
           </label>
+          <label class="check">
+            <input type="checkbox" name="checkable" value="1" />
+            <span>Ready to reproduce from public files <span class="mono" data-n-checkable>({fmtInt(withCheckable)})</span></span>
+          </label>
         </div>
       </div>
     </details>
@@ -115,7 +121,10 @@ const SORTS = [
     <p class="pr-count" role="status" aria-live="polite" tabindex="-1" data-count>
       Showing 1–{Math.min(PAGE_SIZE, total)} of {fmtInt(total)} papers
     </p>
-    <button type="button" class="pr-clear" data-clear hidden>Clear filters</button>
+    <div class="pr-bar-end">
+      <button type="button" class="pr-clear" data-clear hidden>Clear filters</button>
+      <a class="pr-queue" href="/queue">Want to reproduce a flag? Open the work queue <span aria-hidden="true">→</span></a>
+    </div>
   </div>
 
   <div class="pr-table" data-top>
@@ -212,6 +221,7 @@ const SORTS = [
       select('sort').value = effectiveSort(state);
       input('case').checked = state.kase;
       input('impact').checked = state.impact;
+      input('checkable').checked = state.checkable;
     };
     const fromForm = () => {
       state.q = input('q').value;
@@ -221,6 +231,7 @@ const SORTS = [
       state.decade = select('decade').value;
       state.kase = input('case').checked;
       state.impact = input('impact').checked;
+      state.checkable = input('checkable').checked;
     };
 
     const urlFor = (s: State) => `${location.pathname}${toQuery(s)}`;
@@ -245,6 +256,7 @@ const SORTS = [
       set('decade', facets.decade);
       $('[data-n-case]').textContent = `(${fmtInt(facets.kase)})`;
       $('[data-n-impact]').textContent = `(${fmtInt(facets.impact)})`;
+      $('[data-n-checkable]').textContent = `(${fmtInt(facets.checkable)})`;
     };
 
     const exactDoi = () => {
@@ -286,7 +298,7 @@ const SORTS = [
       clearBtns.forEach((b) => {
         if (!b.closest('[data-empty]')) b.hidden = !filtered;
       });
-      const nActive = [state.signal, state.status, state.source, state.decade].filter(Boolean).length + Number(state.kase) + Number(state.impact);
+      const nActive = [state.signal, state.status, state.source, state.decade].filter(Boolean).length + Number(state.kase) + Number(state.impact) + Number(state.checkable);
       activeN.textContent = nActive ? `(${nActive})` : '';
 
       pager.hidden = pages === 1;
@@ -424,7 +436,7 @@ const SORTS = [
     toForm();
     const startsFiltered = isFiltered(state) || state.page > 1 || !!state.sort;
     if (startsFiltered) {
-      if (state.signal || state.status || state.source || state.decade || state.kase || state.impact) more.open = true;
+      if (state.signal || state.status || state.source || state.decade || state.kase || state.impact || state.checkable) more.open = true;
       void update('replace');
     } else {
       const idle: (f: () => void) => void = (window as any).requestIdleCallback ? (f) => (window as any).requestIdleCallback(f, { timeout: 4000 }) : (f) => setTimeout(f, 2000);
@@ -550,6 +562,7 @@ const SORTS = [
 
   .pindex .pr-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
     gap: var(--s-4);
@@ -582,6 +595,18 @@ const SORTS = [
   }
   .pindex .pr-clear[hidden] {
     display: none;
+  }
+  .pindex .pr-bar-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s-1) var(--s-5);
+    margin-left: auto;
+  }
+  .pindex .pr-queue {
+    font-size: var(--t-sm);
+    font-weight: 600;
+    font-stretch: 90%;
   }
 
   /* ---------- The grid ---------- */

@@ -1,0 +1,78 @@
+---
+/**
+ * One queue item, rendered on the server for the first page. Mirrors buildItem() in ./queue-row.ts class for
+ * class; change both together. Styles are global, in ./queue.css, so browser-built rows match.
+ */
+import { actions, CHECKABLE_TEXT, NOT_WRITTEN_UP, IMPACT_TEXT, type RowDict } from './queue-row';
+import { fmtInt, type QueueItem } from './queue-engine';
+
+interface Props {
+  item: QueueItem;
+  rank: number;
+  dict: RowDict;
+}
+const { item: it, rank, dict } = Astro.props;
+const a = actions(it);
+const bits = [it.journal, it.year ? String(it.year) : null, it.citations != null ? `${fmtInt(it.citations)} citations` : null].filter(Boolean);
+---
+
+<article class="q-item">
+  <span class="q-rank mono">{rank}</span>
+  <div class="q-main">
+    <p class="q-tags">
+      {it.signals.map((id) => <span class="signal-mark">{dict.signals[id] ?? id}</span>)}
+      <span class="q-cue"><span class={`q-cell q-cell--${it.checkable ?? 'none'}`} aria-hidden="true" /><span>{it.checkable ? CHECKABLE_TEXT[it.checkable] : NOT_WRITTEN_UP}</span></span>
+      {it.impact === 'changes-outcome' && <span class="q-impact">{IMPACT_TEXT}</span>}
+    </p>
+    <h3 class="q-title"><a href={`/papers/${it.slug}/`}>{it.title}</a></h3>
+    <p class="q-meta">
+      {bits.map((b) => <span class="q-meta-bit">{b}</span>)}
+      <span class="mono q-doi">{it.doi}</span>
+    </p>
+    {
+      it.flags.length > 0 && (
+        <div class="q-flags">
+          {it.flags.map((f) => (
+            <div class="q-flag">
+              <p class="q-flag-by">
+                Reported by {dict.sources[f.source] ?? f.source} · <span class="mono">{f.id}</span> ·{' '}
+                <a class="q-flag-src" href={f.url} target="_blank" rel="noopener">source report</a>
+              </p>
+              {f.headline_is_quote ? (
+                <blockquote class="src-quote q-flag-quote" cite={f.url}>
+                  <p>{f.headline}</p>
+                </blockquote>
+              ) : (
+                <p class="q-flag-head">{f.headline}</p>
+              )}
+              {(f.where || f.rule) && (
+                <dl class="q-check">
+                  {f.where && (
+                    <div class="q-check-row">
+                      <dt>Where</dt>
+                      <dd>{f.where}</dd>
+                    </div>
+                  )}
+                  {f.rule && (
+                    <div class="q-check-row">
+                      <dt>Rule</dt>
+                      <dd>
+                        <code class="q-rule"><span class="hl">{f.rule}</span></code>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              )}
+            </div>
+          ))}
+        </div>
+      )
+    }
+    <div class="q-acts">
+      <a class="btn q-go" href={a.reproduce}>Submit reproduction</a>
+      {a.notHeld && <a class="q-act" href={a.notHeld}>Did not hold</a>}
+      <a class="q-act" href={a.issues} target="_blank" rel="noopener">Check open issues ↗</a>
+      <a class="q-act" href={a.paper}>Open paper</a>
+    </div>
+  </div>
+</article>

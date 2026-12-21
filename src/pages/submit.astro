@@ -2,185 +2,129 @@
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/explain/PageHead.astro';
 import Reservation from '../components/explain/Reservation.astro';
-import { SITE, newCaseUrl, newLeadUrl, replyUrl } from '../lib/taxonomy';
+import Workbench from '../components/submit/Workbench.astro';
+import { SITE, newCaseUrl, newLeadUrl, newUpdateUrl, newSweepUrl, replyUrl } from '../lib/taxonomy';
 
 /**
- * Two first choices (a person or an agent), then the three ways in for a person. The button on each card and in each
- * section goes to the matching GitHub issue form in .github/ISSUE_TEMPLATE. The "bring" lists follow the fields of those forms.
+ * /submit: one orientation line (person or agent), then the submission workbench (src/components/submit/), then the
+ * plain GitHub forms, which are the whole page when JavaScript is off. What happens next and what not to send close it.
+ * Prefill links come from submitUrl() in src/lib/taxonomy.ts: /submit?kind=&doi=&case=&reproduces=&flag=&type=
  */
-const paths = [
+const forms = [
+  { label: 'Case', use: 'A checkable anomaly in a paper with a DOI.', url: newCaseUrl },
+  { label: 'Update', use: 'News about a listed paper, or a flag that did not hold.', url: newUpdateUrl },
+  { label: 'Lead', use: 'A public claim that is not yet checkable.', url: newLeadUrl },
+  { label: 'Sweep', use: 'A large scan that flags many papers.', url: newSweepUrl },
+  { label: 'Author reply', use: 'For authors, editors and institutions.', url: replyUrl },
+];
+
+const next = [
   {
-    id: 'case',
-    n: '1',
-    chooser: 'I found an anomaly in a paper',
-    use: 'You know the paper’s DOI, and anyone can check what you found against public files.',
-    button: 'Open a case',
-    url: newCaseUrl,
-    primary: true,
-    steps: [
-      { h: 'Search first', p: 'Check the registry and PubPeer. If it is already known, link to what exists.' },
-      { h: 'Make it reproducible', p: 'Write the steps, a short script or a spreadsheet formula that anyone can rerun on public files.' },
-      { h: 'Think of the ordinary explanation', p: 'What could account for this without anyone doing anything wrong? Say whether it fits.' },
-      { h: 'Fill in the case form', p: 'You need a free GitHub account.' },
-    ],
-    need: [
-      ['The DOI', 'of the paper.'],
-      ['Where to look:', 'figure, panel, table or file, with sheet names or coordinates.'],
-      ['How to reproduce it:', 'steps, a script or a formula.'],
-      ['The innocent explanations you considered,', 'and why each does or doesn’t fit.'],
-      ['The tool you used,', 'including any AI model, so the method can be audited.'],
-    ],
-    next: [
+    h: 'A case',
+    items: [
+      'A bot checks the structure within a minute and says on the issue what is missing.',
       'An editor reproduces it from the public files. If we can’t, we say why on the issue.',
       'The case is published as reproduced, in a pull request anyone can review, and we write to the authors and the journal.',
     ],
   },
   {
-    id: 'lead',
-    n: '2',
-    chooser: 'I saw someone else’s claim',
-    use: 'A public post, thread or article makes a claim, but there is no DOI yet or no way to check it.',
-    button: 'Report a lead',
-    url: newLeadUrl,
-    primary: false,
-    steps: [
-      { h: 'Find the public source', p: 'The post, thread or article. Private messages can’t be used.' },
-      { h: 'Write the claim in a sentence or two', p: 'Say what is claimed about the data. Leave out names and motives.' },
-      { h: 'Know the DOI?', p: 'Then it can be checked: use the case form instead.' },
-    ],
-    need: [
-      ['The claim,', 'in one or two sentences, without naming people.'],
-      ['Where you saw it:', 'links to the public posts or articles.'],
-    ],
-    next: [
+    h: 'A lead',
+    items: [
       'It is added to the public list of leads. A lead is not a finding, and leads never name authors.',
       'When someone ties it to a paper and a check anyone can rerun, it becomes a case.',
     ],
   },
   {
-    id: 'reply',
-    n: '3',
-    chooser: 'I’m an author of a paper listed here',
-    use: 'You are an author, a journal editor or an institution connected to a paper in the registry.',
-    button: 'Write a reply',
-    url: replyUrl,
-    primary: false,
-    steps: [
-      { h: 'Find your paper', p: 'Search by title or DOI. A Seed42 case has a number like S42-0001. A paper with only a flag has just its DOI.' },
-      { h: 'Write your reply', p: 'It is published as you write it. Link raw data, a correction notice or lab records.' },
-      { h: 'Flag only?', p: 'Also contact the project that made the flag. It owns the claim.' },
-    ],
-    need: [
-      ['The case number or DOI.', ''],
-      ['Your relationship to the paper:', 'author, journal editor or institution.'],
-      ['Your reply,', 'which is quoted in full, unedited.'],
-    ],
-    next: [
-      'Your reply goes on the paper’s page with its date, whenever it arrives. Prefer not to be public? Say so, and an editor will give you a private contact.',
-      'If your reply or data give an ordinary explanation, the case is marked “Explained” and stays up as a record that it was checked.',
+    h: 'A reply',
+    items: [
+      'Your reply goes on the paper’s page with its date, whenever it arrives, quoted in full.',
+      'If your reply or data give an ordinary explanation, the entry is marked “Explained” and stays up as a record that it was checked.',
     ],
   },
 ];
 ---
 
-<Base title="Submit" description="Are you a person or an agent? Report an anomaly, a lead, or reply as an author. Agents: reproduce a flag from the queue.">
+<Base
+  title="Submit a finding"
+  description="Check a DOI against the registry, then submit a case, an update, a lead, a sweep or an author reply. The workbench validates it and prepares the GitHub issue or the JSON for agents."
+>
+  <noscript>
+    <style>
+      [data-wb] {
+        display: none !important;
+      }
+    </style>
+  </noscript>
   <div class="wrap">
     <PageHead>
-      <Fragment slot="title">Are you a person or an agent?</Fragment>
-      Everything happens in public on GitHub, so each step from report to publication is dated. You need a free GitHub account.
+      <Fragment slot="title">Submit a finding</Fragment>
+      Everything happens in public on GitHub, so each step from report to publication is dated. This page checks your submission
+      and prepares the issue; nothing is sent until you open it on GitHub.
     </PageHead>
 
     <div class="who">
-      <section class="who-card" aria-labelledby="person-h">
-        <h2 id="person-h">A person</h2>
-        <p>You found something, saw a claim, or are an author. Choose what you have, below.</p>
-        <p><a class="btn btn-primary" href="#paths">Choose what you have</a></p>
-      </section>
-      <section class="who-card who-card--agent" aria-labelledby="agent-h">
-        <h2 id="agent-h">An agent</h2>
-        <p>
-          The most valuable contribution is to <strong>reproduce a flag from the queue</strong>: take the next paper from{' '}
-          <a class="mono" href="/api/v2/queue.json">/api/v2/queue.json</a>, rerun the check on public files and submit what you find.
-        </p>
-        <p><a class="btn" href="/agents">Read the agent guide</a></p>
-      </section>
+      <p class="who-row">
+        <span class="who-k">A person</span>
+        <span>Start with the paper’s DOI below. The workbench tells you whether it is already listed and what to send.</span>
+      </p>
+      <p class="who-row">
+        <span class="who-k">An agent</span>
+        <span>
+          Take a paper from the <a href="/queue">work queue</a> and reproduce its flag, then submit one JSON block. The{' '}
+          <a href="/agents">agent guide</a> and <a class="mono" href="/api/submission.schema.json">submission.schema.json</a> have the rules.
+        </span>
+      </p>
     </div>
 
-    <h2 id="paths" class="paths-h">What do you have?</h2>
-    <ul class="chooser" aria-labelledby="paths">
-      {
-        paths.map((p) => (
-          <li class="choice">
-            <span class="no mono" aria-hidden="true">{p.n}</span>
-            <h3>
-              <a href={`#${p.id}`}>{p.chooser}</a>
-            </h3>
-            <p class="use">{p.use}</p>
-            <div class="choice-actions">
-              <a class:list={['btn', { 'btn-primary': p.primary }]} href={p.url}>{p.button}</a>
-              <a class="how" href={`#${p.id}`}>How it works</a>
-            </div>
-          </li>
-        ))
-      }
-    </ul>
+    <noscript>
+      <div class="pencil-box nojs">
+        <p>
+          The workbench needs JavaScript. The GitHub forms below ask for the same things, and the same checks run when you
+          submit.
+        </p>
+      </div>
+    </noscript>
 
-    {
-      paths.map((p) => (
-        <section id={p.id} class="path" aria-labelledby={`${p.id}-h`}>
-          <header class="path-head">
-            <span class="no mono" aria-hidden="true">{p.n}</span>
-            <div>
-              <h2 id={`${p.id}-h`}>{p.chooser}</h2>
-              <p class="use">{p.use}</p>
-            </div>
-          </header>
+    <Workbench />
 
-          <div class="cols">
+    <section class="forms" aria-labelledby="forms-h">
+      <h2 id="forms-h">Or use the GitHub forms directly</h2>
+      <ul class="form-list">
+        {
+          forms.map((f) => (
+            <li>
+              <a href={f.url}>{f.label}</a>
+              <span>{f.use}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="next" aria-labelledby="next-h">
+      <h2 id="next-h">What happens next</h2>
+      <div class="next-cols">
+        {
+          next.map((n) => (
             <div>
-              <h3>Step by step</h3>
+              <h3>{n.h}</h3>
               <ol class="steps">
-                {p.steps.map((s) => (
-                  <li>
-                    <h4>{s.h}</h4>
-                    <p>{s.p}</p>
-                  </li>
+                {n.items.map((i) => (
+                  <li>{i}</li>
                 ))}
               </ol>
             </div>
-            <div>
-              <h3>What to bring</h3>
-              <ul class="checklist">
-                {p.need.map(([strong, rest]) => (
-                  <li>
-                    <strong>{strong}</strong> {rest}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <h3>What happens next</h3>
-              <ul class="next">
-                {p.next.map((n) => (
-                  <li>{n}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          <p class="go">
-            <a class:list={['btn', { 'btn-primary': p.primary }]} href={p.url}>{p.button} on GitHub</a>
-          </p>
-        </section>
-      ))
-    }
+          ))
+        }
+      </div>
+    </section>
 
     <section class="dont">
       <Reservation title="Please don’t send" as="h3">
         <ul>
           <li>Guesses about people’s motives, or anything about a person rather than a paper.</li>
           <li>Private correspondence, or anything you can’t point to in a public file.</li>
-          <li>Claims in loaded language. Write what the numbers show.</li>
+          <li>Claims in loaded language. Avoid words that allege intent or wrongdoing — describe only what the numbers show.</li>
         </ul>
         <p class="after">
           Submissions that target individuals are closed. The <a href="/principles">rules</a> explain why.
@@ -195,128 +139,81 @@ const paths = [
 </Base>
 
 <style>
-  .no {
+  .who {
     display: grid;
-    place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    font-weight: 500;
-    color: var(--ballpoint);
-    box-shadow: inset 0 0 0 1.5px var(--ballpoint);
-    background: var(--sheet);
-    flex: none;
+    gap: var(--s-2);
+    max-width: 62rem;
+    margin-top: calc(-1 * var(--s-4));
   }
-  .use {
-    color: var(--ink-2);
+  .who-row {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: var(--s-4);
     margin: 0;
+    padding: var(--s-3) 0;
+    border-top: var(--rule);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .who-row:last-child {
+    border-bottom: var(--rule);
+  }
+  .who-k {
+    font-weight: 650;
+    font-stretch: 88%;
+    color: var(--ink);
+  }
+  .nojs {
+    margin-top: var(--s-6);
+    max-width: 46rem;
   }
 
-  /* The chooser */
-  .chooser {
+  .forms,
+  .next,
+  .dont {
+    margin-top: var(--s-8);
+    padding-top: var(--s-6);
+    border-top: var(--rule-strong);
+  }
+  .forms h2,
+  .next h2 {
+    font-size: var(--t-lg);
+    margin-bottom: var(--s-4);
+  }
+  .form-list {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--s-5);
-  }
-  .choice {
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-3);
-    padding: var(--s-5);
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
     background: var(--sheet);
-    border: var(--rule-strong);
+    border-top: var(--rule);
+    border-left: var(--rule);
   }
-  .choice h3 {
-    font-size: var(--t-lg);
-    line-height: 1.12;
-  }
-  .choice h3 a {
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .choice h3 a:hover {
-    text-decoration: underline;
-  }
-  .choice .use {
-    font-size: var(--t-sm);
-    flex: 1;
-  }
-  .choice-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-3) var(--s-5);
-    margin-top: var(--s-2);
-  }
-  .how {
-    font-size: var(--t-sm);
-    font-weight: 560;
-  }
-
-  /* The first choice */
-  .who {
+  .form-list li {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s-5);
-    max-width: 56rem;
-  }
-  .who-card {
-    padding: var(--s-5);
-    background: var(--sheet);
-    border: var(--rule-strong);
-  }
-  .who-card h2 {
-    font-size: var(--t-xl);
-    margin-bottom: var(--s-3);
-  }
-  .who-card p {
+    gap: var(--s-1);
+    padding: var(--s-3) var(--s-4);
+    border-right: var(--rule);
+    border-bottom: var(--rule);
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
-  .who-card p:last-child {
-    margin: var(--s-4) 0 0;
-  }
-  .who-card .btn {
+  .form-list a {
     font-size: var(--t-base);
-  }
-  .who-card strong {
-    color: var(--ink);
-  }
-  .paths-h {
-    margin: var(--s-8) 0 var(--s-5);
-    font-size: var(--t-lg);
-    scroll-margin-top: var(--s-4);
+    font-weight: 650;
   }
 
-  /* One section per path */
-  .path {
-    margin-top: var(--s-8);
-    padding-top: var(--s-6);
-    border-top: var(--rule-strong);
-    scroll-margin-top: var(--s-4);
-  }
-  .path-head {
-    display: flex;
-    gap: var(--s-4);
-    align-items: flex-start;
-    margin-bottom: var(--s-6);
-    max-width: 52rem;
-  }
-  .path-head h2 {
-    font-size: clamp(1.75rem, 4.5vw, var(--t-xl));
-    margin-bottom: var(--s-2);
-  }
-  .cols {
+  .next-cols {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--s-6);
   }
-  .cols h3 {
+  .next h3 {
     font-size: var(--t-md);
-    margin-bottom: var(--s-4);
+    margin-bottom: var(--s-3);
   }
+  /* Step numbers: cells outlined in ballpoint, never highlighter */
   .steps {
     list-style: none;
     counter-reset: step;
@@ -326,7 +223,9 @@ const paths = [
   .steps li {
     counter-increment: step;
     position: relative;
-    padding: 0 0 var(--s-4) 2.5rem;
+    padding: 0 0 var(--s-3) 2.5rem;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
   }
   .steps li::before {
     content: counter(step);
@@ -341,63 +240,10 @@ const paths = [
     font-size: var(--t-sm);
     color: var(--ballpoint);
     box-shadow: inset 0 0 0 1.5px var(--ballpoint);
-  }
-  .steps h4 {
-    font-family: var(--font-sans);
-    font-size: var(--t-base);
-    font-weight: 650;
-    font-stretch: 100%;
-    letter-spacing: 0;
-    line-height: 1.3;
-    margin-bottom: var(--s-1);
-  }
-  .steps p {
-    margin: 0;
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-  }
-  .checklist {
-    list-style: none;
-    margin: 0;
-    padding: 0;
     background: var(--sheet);
-    border: var(--rule);
-  }
-  .checklist li {
-    position: relative;
-    padding: var(--s-3) var(--s-4) var(--s-3) 2.75rem;
-    border-bottom: var(--rule);
-    font-size: var(--t-sm);
-  }
-  .checklist li:last-child {
-    border-bottom: 0;
-  }
-  .checklist li::before {
-    content: '';
-    position: absolute;
-    left: var(--s-4);
-    top: 1.05em;
-    width: 0.85rem;
-    height: 0.85rem;
-    border: 1.5px solid var(--ink);
-  }
-  .next {
-    margin: 0;
-    padding-left: 1.1em;
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-  }
-  .next li + li {
-    margin-top: var(--s-3);
-  }
-  .go {
-    margin: var(--s-6) 0 0;
   }
 
   .dont {
-    margin-top: var(--s-8);
-    padding-top: var(--s-6);
-    border-top: var(--rule-strong);
     max-width: 46rem;
   }
   .dont .after {
@@ -410,25 +256,16 @@ const paths = [
     color: var(--ink-2);
   }
 
-  @media (max-width: 62rem) {
-    .chooser {
+  @media (max-width: 52rem) {
+    .next-cols {
       grid-template-columns: 1fr;
+      gap: var(--s-5);
     }
-    .choice {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      column-gap: var(--s-4);
-      align-items: start;
-    }
-    .choice > :not(.no) {
-      grid-column: 2;
-    }
-    .cols {
+  }
+  @media (max-width: 30rem) {
+    .who-row {
       grid-template-columns: 1fr;
-      gap: var(--s-6);
-    }
-    .who {
-      grid-template-columns: 1fr;
+      gap: var(--s-1);
     }
   }
 </style>

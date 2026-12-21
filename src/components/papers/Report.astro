@@ -11,6 +11,9 @@
  *   not yet      the source's headline, as an attributed quote with a link back, in the serif with quotation marks
  *                and a grey rule. Seed42's words never get quotation marks, so the two cannot be mistaken.
  *
+ * A recheck is our own rerun of a flag that did not hold, or held only in part. It is not an anomaly, so it gets no
+ * highlighter: our note sits on a sheet with a ballpoint rule, and the flags it reran are named.
+ *
  * A Seed42 case that merely involves this paper (it is the paper's second DOI, not its primary) shows our headline
  * as plain text. Highlighter appears once, on the check of a written-up flag: that line is the evidence.
  */
@@ -37,6 +40,11 @@ const IMPACT = {
   'changes-outcome': 'The source says this changes a reported outcome.',
   'undermines-figure': 'The source says this undermines a figure.',
 } as const;
+const RESULT = {
+  'not-reproduced': 'Did not reproduce',
+  'partly-reproduced': 'Partly reproduced',
+} as const;
+const external = /^https?:\/\//i.test(r.url);
 const CHECKABLE = {
   yes: 'Can be rerun from public files.',
   partly: 'Partly: some of the check can be rerun from public files.',
@@ -152,6 +160,41 @@ const CHECKABLE = {
         <a href={r.url}>Read the full report on {r.sourceLabel} <span aria-hidden="true">↗</span></a>
         {r.pubpeer && (
           <a href={r.pubpeer}>Discussion on PubPeer <span aria-hidden="true">↗</span></a>
+        )}
+      </p>
+    </article>
+  ) : r.kind === 'recheck' ? (
+    <article class="rep rep--recheck">
+      <header class="rep-head">
+        <p class="by">
+          Independent recheck <span class="mono">{r.id}</span> · <time datetime={r.reported}>{day(r.reported)}</time> ·{' '}
+          <span class="result">{RESULT[r.result ?? 'not-reproduced']}</span>
+        </p>
+        {showSignals && r.signals.length > 0 && (
+          <span class="tags">
+            {r.signals.map((s) => <SignalTag id={s} />)}
+          </span>
+        )}
+      </header>
+      {r.flags && r.flags.length > 0 && (
+        <p class="checked">
+          {r.flags.length === 1 ? 'Checked flag' : 'Checked flags'}{' '}
+          {r.flags.map((f, i) => (
+            <>
+              {i > 0 && ', '}
+              <span class="mono">{f}</span>
+            </>
+          ))}
+        </p>
+      )}
+      <div class="recheck-note">
+        <p>{r.headline}</p>
+      </div>
+      <p class="links">
+        {external ? (
+          <a href={r.url}>Read the recheck report <span aria-hidden="true">↗</span></a>
+        ) : (
+          <a href={r.url}>Read the recheck</a>
         )}
       </p>
     </article>
@@ -346,6 +389,31 @@ const CHECKABLE = {
     color: var(--ink-3);
   }
 
+  /* A recheck: our rerun of a flag. Not an anomaly, so no highlighter: a ballpoint rule on a sheet. */
+  .result {
+    color: var(--ink);
+  }
+  .checked {
+    margin: 0 0 var(--s-3);
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .checked .mono {
+    color: var(--ink);
+  }
+  .recheck-note {
+    max-width: 62ch;
+    padding: var(--s-4) var(--s-5);
+    background: var(--sheet);
+    border: var(--rule-strong);
+    border-left: 4px solid var(--ballpoint);
+  }
+  .recheck-note p {
+    margin: 0;
+    overflow-wrap: break-word;
+  }
+
   .impact,
   .gone,
   .role {
@@ -381,7 +449,8 @@ const CHECKABLE = {
     dd {
       padding-inline: var(--s-3);
     }
-    .innocent {
+    .innocent,
+    .recheck-note {
       padding-inline: var(--s-4);
     }
   }

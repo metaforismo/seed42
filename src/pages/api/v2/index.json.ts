@@ -21,6 +21,11 @@ export async function GET() {
         recheck: 'An independent rerun of a flag that did not hold, or held only in part. Its text is Seed42’s.',
       },
       v1: V1,
+      submit: {
+        workbench: `${SITE.url}/submit`,
+        queue_page: `${SITE.url}/queue`,
+        schema: `${SITE.url}/api/submission.schema.json`,
+      },
       agent_guide: `${SITE.url}/agent-guide.md`,
     },
     true,

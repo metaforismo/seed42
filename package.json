@@ -11,8 +11,10 @@
     "preview": "astro preview",
     "astro": "astro",
     "validate": "node scripts/validate.mjs",
-    "verify": "astro check && astro build && node scripts/validate.mjs && node scripts/test-guide-examples.mjs",
+    "verify": "astro check && astro build && node scripts/validate.mjs && node scripts/test-guide-examples.mjs && node scripts/test-submissions.mjs",
     "test:guide": "node scripts/test-guide-examples.mjs",
+    "test:submissions": "node scripts/test-submissions.mjs",
+    "intake": "node scripts/intake.mjs",
     "citations": "node scripts/refresh-citations.mjs",
     "import": "node scripts/import/audit-science.mjs && node scripts/import/retraction-watch.mjs",
     "import:dry": "node scripts/import/audit-science.mjs --dry-run && node scripts/import/retraction-watch.mjs --dry-run"

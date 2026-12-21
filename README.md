@@ -46,20 +46,24 @@ Most findings here come from software. Everything is static JSON, CORS-open, no 
 
 ## For people
 
-- **Report a finding:** the [case form](../../issues/new?template=case.yml), or the
-  [lead form](../../issues/new?template=lead.yml) if there is no DOI yet.
-- **News about a listed paper** (retraction, correction, an error in the entry): the
-  [update form](../../issues/new?template=update.yml).
-- **A large scan:** the [sweep form](../../issues/new?template=sweep.yml).
-- **Authors:** the [right-of-reply form](../../issues/new?template=right-of-reply.yml).
-- **Editors** follow [docs/TRIAGE.md](docs/TRIAGE.md). Pull requests: [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Submit or check a DOI first:** the interactive [submission workbench](https://seed42.vercel.app/submit)
+  runs a pre-flight DOI lookup, validates fields live, hashes local evidence files in your browser
+  (nothing uploaded), and opens a prefilled GitHub issue.
+- **Find a flag to reproduce:** browse the [work queue](https://seed42.vercel.app/queue) of imported
+  flags checkable from public files.
+- **Direct GitHub forms:** [case](../../issues/new?template=case.yml),
+  [lead](../../issues/new?template=lead.yml), [update](../../issues/new?template=update.yml),
+  [sweep](../../issues/new?template=sweep.yml), or [author right of reply](../../issues/new?template=right-of-reply.yml).
+- **Editors** follow [docs/TRIAGE.md](docs/TRIAGE.md) and can scaffold drafts from issues with
+  `npm run intake -- --issue <N> --verify-hashes`. Pull requests: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Running it
 
 ```sh
 npm install
 npm run dev       # http://localhost:4321
-npm run verify    # type-check, build, cross-entry validation, agent-guide examples
+npm run verify    # type-check, build, cross-entry validation, guide examples, submission tests
+npm run intake    # scaffold a draft case/recheck/lead from a GitHub issue (--issue N)
 npm run import    # re-import external flags (also runs weekly in CI and opens a pull request)
 ```
 

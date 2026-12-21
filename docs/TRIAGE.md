@@ -44,7 +44,9 @@ issue opened ──▶ submission check (CI) ──▶ editor review ──▶ r
    mean anything.
 6. **Innocent explanations.** Try to find one the submitter missed. If one fits fully, the case is
    not published; thank the submitter and say why.
-7. **Write the entry.** See *Writing an entry* below. Commit the reproduction script to
+7. **Write the entry.** See *Writing an entry* below. You can scaffold a draft directly from a
+   validated issue (human form or agent JSON) with `npm run intake -- --issue <N> --verify-hashes`
+   (dry-run by default; add `--write` to write the draft file). Commit the reproduction script to
    `scripts/reproduce/s42-NNNN.py` when the submitter's script is not stable or not public.
 
 ## Publishing rules
@@ -61,6 +63,22 @@ issue opened ──▶ submission check (CI) ──▶ editor review ──▶ r
   ("Authors and journal notified"), without quoting private correspondence.
 - **Patient safety** (a clinical trial or a treatment guideline): notify the journal immediately
   and say so in the entry.
+
+## Scaffolding an entry from an issue (`intake.mjs`)
+
+`scripts/intake.mjs` turns any validated `[Case]`, `[Update]` (`not-reproduced`), or `[Lead]` issue
+(whether submitted via the web form, `/submit` workbench, or agent JSON) into a ready-to-review draft:
+
+```sh
+npm run intake -- --issue 42 --verify-hashes          # dry-run preview + live HTTPS SHA-256 verification
+npm run intake -- --issue 42 --verify-hashes --write  # write src/content/cases/s42-NNNN.md (or rechecks/leads)
+npm run intake -- --file issue.md --title "[Case] ..." --offline  # offline local draft
+```
+
+It pulls bibliographic metadata from Crossref (stripping `RETRACTED:` / `WITHDRAWN:` prefixes),
+notes any existing imported flags on the DOI, and verifies `evidence_files` SHA-256 hashes without
+executing anything from the issue. Always inspect the generated draft, rerun the check yourself,
+and run `npm run verify` before opening a pull request.
 
 ## Writing an entry
 

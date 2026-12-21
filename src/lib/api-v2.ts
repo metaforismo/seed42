@@ -13,9 +13,9 @@
  * Contract: fields are only ever added. Removing or renaming one means /api/v3.
  * v1 (/api/registry.json and friends) covers cases only and stays as it is.
  */
-import { SITE } from './taxonomy';
+import { SITE, submitUrl } from './taxonomy';
 import { FLAG_SOURCES } from './flags';
-import { getPapers, shardOf, SEARCH_FIELDS, searchRow, type Paper } from './papers';
+import { CHECKABLE_RANK, checkableOf, getPapers, shardOf, SEARCH_FIELDS, searchRow, type Paper } from './papers';
 
 export const API_V2 = '2.0';
 export const V2 = `${SITE.url}/api/v2`;
@@ -116,8 +116,23 @@ export async function shards() {
   return out;
 }
 
+function eligibleQueuePapers(papers: Paper[]) {
+  const impactRank = (p: Paper) => (p.impact === 'changes-outcome' ? 0 : p.impact ? 1 : 2);
+  return papers
+    .filter((p) => !p.case && !p.notices.retracted && p.status === 'flagged' && !p.reports.some((r) => r.kind === 'recheck'))
+    .map((p) => ({ p, c: checkableOf(p) }))
+    .sort(
+      (a, b) =>
+        CHECKABLE_RANK[String(a.c) as keyof typeof CHECKABLE_RANK] -
+          CHECKABLE_RANK[String(b.c) as keyof typeof CHECKABLE_RANK] ||
+        impactRank(a.p) - impactRank(b.p) ||
+        (b.p.citations ?? 0) - (a.p.citations ?? 0),
+    );
+}
+
 export async function papersCounts() {
   const papers = await getPapers();
+  const eligible = eligibleQueuePapers(papers);
   const tally = (f: (p: Paper) => string[]) =>
     papers.reduce<Record<string, number>>((acc, p) => {
       for (const k of f(p)) acc[k] = (acc[k] ?? 0) + 1;
@@ -127,6 +142,8 @@ export async function papersCounts() {
     papers: papers.length,
     with_case: papers.filter((p) => p.case).length,
     flags_only: papers.filter((p) => !p.case).length,
+    checkable_yes: eligible.filter((x) => x.c === 'yes').length,
+    checkable_partly: eligible.filter((x) => x.c === 'partly').length,
     reports: papers.reduce((n, p) => n + p.reports.length, 0),
     flags: papers.reduce((n, p) => n + p.reports.filter((r) => r.kind === 'flag').length, 0),
     flags_written_up: papers.reduce((n, p) => n + p.reports.filter((r) => r.kind === 'flag' && r.writeup).length, 0),
@@ -136,11 +153,20 @@ export async function papersCounts() {
   };
 }
 
-/** The most reproducible live flag on a paper: yes, partly, no, or null when none is written up. */
-const CHECKABLE_RANK = { yes: 0, partly: 1, null: 2, no: 3 } as const;
-function checkable(p: Paper): 'yes' | 'partly' | 'no' | null {
-  const vals = p.reports.filter((r) => r.kind === 'flag' && !r.gone).map((r) => r.writeup?.checkable ?? null);
-  return vals.sort((a, b) => CHECKABLE_RANK[String(a) as keyof typeof CHECKABLE_RANK] - CHECKABLE_RANK[String(b) as keyof typeof CHECKABLE_RANK])[0] ?? null;
+/** Counts over all eligible queue papers (before any limit slice). */
+export async function queueCounts() {
+  const eligible = eligibleQueuePapers(await getPapers());
+  const by_signal: Record<string, number> = {};
+  for (const { p } of eligible) {
+    for (const s of p.signals) by_signal[s] = (by_signal[s] ?? 0) + 1;
+  }
+  return {
+    total_eligible: eligible.length,
+    checkable_yes: eligible.filter((x) => x.c === 'yes').length,
+    checkable_partly: eligible.filter((x) => x.c === 'partly').length,
+    changes_outcome: eligible.filter((x) => x.p.impact === 'changes-outcome').length,
+    by_signal,
+  };
 }
 
 /**
@@ -151,22 +177,35 @@ function checkable(p: Paper): 'yes' | 'partly' | 'no' | null {
  */
 export async function queue(limit = 500) {
   const papers = await getPapers();
-  const impactRank = (p: Paper) => (p.impact === 'changes-outcome' ? 0 : p.impact ? 1 : 2);
-  return papers
-    .filter((p) => !p.case && !p.notices.retracted && p.status === 'flagged' && !p.reports.some((r) => r.kind === 'recheck'))
-    .map((p) => ({ p, c: checkable(p) }))
-    .sort((a, b) => CHECKABLE_RANK[String(a.c) as keyof typeof CHECKABLE_RANK] - CHECKABLE_RANK[String(b.c) as keyof typeof CHECKABLE_RANK] || impactRank(a.p) - impactRank(b.p) || (b.p.citations ?? 0) - (a.p.citations ?? 0))
+  return eligibleQueuePapers(papers)
     .slice(0, limit)
-    .map(({ p, c }) => ({
-      doi: p.doi,
-      ...paperSummary(p),
-      citations: p.citations ?? null,
-      checkable: c,
-      flags: p.reports
-        .filter((r) => r.kind === 'flag' && !r.gone)
-        .map((r) => ({ id: r.id, source: r.source, url: r.url, signals: r.signals, headline: r.headline, headline_is_quote: r.quoted, rule: r.writeup?.rule ?? null, where: r.writeup?.where ?? null, checkable: r.writeup?.checkable ?? null })),
-      claim: `${SITE.repo}/issues?q=${encodeURIComponent(`"${p.doi}" in:body`)}`,
-    }));
+    .map(({ p, c }) => {
+      const liveFlags = p.reports.filter((r) => r.kind === 'flag' && !r.gone);
+      const liveFlagIds = liveFlags.map((r) => r.id);
+      return {
+        doi: p.doi,
+        ...paperSummary(p),
+        citations: p.citations ?? null,
+        checkable: c,
+        flags: liveFlags.map((r) => ({
+          id: r.id,
+          source: r.source,
+          url: r.url,
+          signals: r.signals,
+          headline: r.headline,
+          headline_is_quote: r.quoted,
+          rule: r.writeup?.rule ?? null,
+          where: r.writeup?.where ?? null,
+          checkable: r.writeup?.checkable ?? null,
+        })),
+        claim: `${SITE.repo}/issues?q=${encodeURIComponent(`"${p.doi}" in:body`)}`,
+        submit_url: `${SITE.url}${submitUrl({ kind: 'case', doi: p.doi, reproduces: liveFlagIds })}`,
+        not_reproduced_url:
+          liveFlagIds.length > 0
+            ? `${SITE.url}${submitUrl({ kind: 'update', type: 'not-reproduced', doi: p.doi, flag: liveFlagIds[0] })}`
+            : null,
+      };
+    });
 }
 
 export function sourcesJson() {

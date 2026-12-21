@@ -6,8 +6,8 @@ body:
   - type: input
     id: case
     attributes:
-      label: Case number
-      placeholder: S42-0001
+      label: Case number or paper DOI
+      placeholder: S42-0001 or 10.1038/s41467-020-18262-6
     validations:
       required: true
   - type: input

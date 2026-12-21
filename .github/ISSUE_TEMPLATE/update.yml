@@ -18,6 +18,11 @@ body:
       placeholder: S42-0003 or 10.1038/s41467-019-14157-3
     validations:
       required: true
+  - type: input
+    id: flag
+    attributes:
+      label: Flag ID (if reporting a flag that did not hold)
+      placeholder: audit-science:9407
   - type: dropdown
     id: type
     attributes:

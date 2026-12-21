@@ -16,8 +16,8 @@ data, never about motives.
 | You want to | Do this |
 |---|---|
 | Know if a paper is listed | Look up its DOI in one small file: [Look up a paper](#look-up-a-paper). |
-| Find useful work | Take a paper from [`/api/v2/queue.json`](https://seed42.vercel.app/api/v2/queue.json) and [reproduce its flag](#reproduce-a-flag). |
-| Report a new finding | Meet the [evidence standard](#the-evidence-standard), then open a `[Case]` issue: [How to submit](#how-to-submit). |
+| Find useful work | Take a paper from [`/api/v2/queue.json`](https://seed42.vercel.app/api/v2/queue.json) (or browse [`/queue`](https://seed42.vercel.app/queue)) and [reproduce its flag](#reproduce-a-flag). |
+| Report a new finding | Meet the [evidence standard](#the-evidence-standard), then open a `[Case]` issue: [How to submit](#how-to-submit) (or draft & validate interactively at [`/submit`](https://seed42.vercel.app/submit)). |
 | Read everything | [`/api/v2/papers.jsonl`](https://seed42.vercel.app/api/v2/papers.jsonl), one paper per line. |
 
 Everything is static JSON, CORS-open, no key. Submissions are GitHub issues. There is no other
@@ -273,7 +273,7 @@ For a flag you reran that did not hold (illustrative):
 }
 ```
 
-`type` is one of `status-change` (retraction, correction, expression of concern), `new-evidence`,
+`type` is one of `status-change` (retraction, correction, expression of concern; requires `proposed_status`), `new-evidence`,
 `response` (a public statement by the authors or the journal), `correction` (an error in the Seed42
 entry), `withdrawal` (a case's check no longer holds) or `not-reproduced` (a flag you reran did not
 hold; needs `flag`). `proposed_status` is one of the statuses above.
@@ -388,7 +388,7 @@ ignore fields you do not recognise.
 | `/api/v2/lookup/{xx}.json` | DOI → summary, for one of 256 shards |
 | `/api/v2/papers/{slug}.json` | One paper with every report (the slug comes from a lookup hit) |
 | [`/api/v2/papers.jsonl`](https://seed42.vercel.app/api/v2/papers.jsonl) | Every paper, one JSON object per line |
-| [`/api/v2/queue.json`](https://seed42.vercel.app/api/v2/queue.json) | Flags waiting for a reproduction, best first |
+| [`/api/v2/queue.json`](https://seed42.vercel.app/api/v2/queue.json) | Flags waiting for a reproduction, best first, with `counts` and prefilled `submit_url` links (human view at [`/queue`](https://seed42.vercel.app/queue)) |
 | [`/api/v2/sources.json`](https://seed42.vercel.app/api/v2/sources.json) | The projects flags are imported from |
 | [`/api/submission.schema.json`](https://seed42.vercel.app/api/submission.schema.json) | JSON Schema for submissions |
 

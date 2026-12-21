@@ -1,0 +1,54 @@
+---
+/**
+ * One labelled field in the workbench: label (or legend, for a group), an optional hint, the control in the
+ * default slot, a live character counter when `limit` is set, and a message slot the engine fills with a
+ * pencil-box note. `field` is the FormState key; messages and counters are matched to it by data attributes.
+ */
+interface Props {
+  label: string;
+  field: string;
+  /** id of the control the label points to. Leave out for a group (renders a fieldset and legend). */
+  for?: string;
+  hint?: string;
+  optional?: boolean;
+  limit?: number;
+  class?: string;
+}
+const { label, field, for: htmlFor, hint, optional = false, limit, class: cls } = Astro.props;
+const hintId = htmlFor ? `${htmlFor}-hint` : undefined;
+---
+
+{
+  htmlFor ? (
+    <div class:list={['wb-field', cls]} data-field-wrap={field}>
+      <div class="wb-lab">
+        <label for={htmlFor}>
+          {label}
+          {optional && <span class="wb-opt"> (optional)</span>}
+        </label>
+        {limit && (
+          <span class="wb-count mono" data-count-for={field} data-limit={limit} aria-hidden="true">
+            0 / {limit}
+          </span>
+        )}
+      </div>
+      {hint && (
+        <p class="wb-hint" id={hintId}>
+          {hint}
+        </p>
+      )}
+      <slot />
+      <div class="wb-msg" data-msg-for={field} aria-live="polite" />
+    </div>
+  ) : (
+    <fieldset class:list={['wb-field', 'wb-group', cls]} data-field-wrap={field}>
+      <legend>
+        {label}
+        {optional && <span class="wb-opt"> (optional)</span>}
+      </legend>
+      {hint && <p class="wb-hint">{hint}</p>}
+      <slot />
+      <div class="wb-msg" data-msg-for={field} aria-live="polite" />
+    </fieldset>
+  )
+}

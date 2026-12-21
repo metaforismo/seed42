@@ -27,7 +27,7 @@ for (const raw of blocks) {
   if (!obj.kind || Object.keys(obj).includes('...')) continue;
   const filled = JSON.parse(
     JSON.stringify(obj)
-      .replace(/<64 hex characters>/g, 'a'.repeat(64))
+      .replace(/<64 hex characters>/g, '0123456789abcdef'.repeat(4))
       .replace(/<correction-doi>/g, 's41467-026-00000-0'),
   );
   checked++;

@@ -150,5 +150,31 @@ export const updateUrl = (id: string) =>
 export const replyUrlFor = (id: string) =>
   `${replyUrl}&case=${encodeURIComponent(id)}&title=${encodeURIComponent(`[Reply] ${id}`)}`;
 
+export interface SubmitLinkOpts {
+  kind?: 'case' | 'update' | 'lead' | 'sweep' | 'reply';
+  doi?: string;
+  caseId?: string;
+  reproduces?: string[];
+  flag?: string;
+  type?: 'status-change' | 'new-evidence' | 'response' | 'correction' | 'withdrawal' | 'not-reproduced';
+}
+
+/** Relative URL for the interactive submission workbench, with optional prefill query params. */
+export function submitUrl(opts: SubmitLinkOpts = {}): string {
+  const p = new URLSearchParams();
+  if (opts.kind) p.set('kind', opts.kind);
+  if (opts.doi) p.set('doi', opts.doi);
+  if (opts.caseId) p.set('case', opts.caseId);
+  if (opts.reproduces?.length) p.set('reproduces', opts.reproduces.join(','));
+  if (opts.flag) p.set('flag', opts.flag);
+  if (opts.type) p.set('type', opts.type);
+  const qs = p.toString();
+  return qs ? `/submit?${qs}` : '/submit';
+}
+
+export const pubpeerSearchUrl = (doi: string) => `https://pubpeer.com/search?q=${encodeURIComponent(doi)}`;
+export const crossrefApiUrl = (doi: string) => `https://api.crossref.org/works/${encodeURIComponent(doi)}`;
+export const existingIssuesUrl = (doi: string) => `${SITE.repo}/issues?q=${encodeURIComponent(`"${doi}" in:body`)}`;
+
 export const fmtDate = (d: Date) =>
   d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });

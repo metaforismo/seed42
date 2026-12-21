@@ -34,9 +34,12 @@ body:
         - Random-number fingerprint
         - Duplicated decimals
         - Duplicated data
+        - Derived values
         - Image reuse
-        - Paper-mill text
         - Impossible statistics
+        - Reporting error
+        - Reagent mismatch
+        - Paper-mill text
         - Something else
     validations:
       required: true
@@ -47,6 +50,16 @@ body:
       description: Figure, panel, table or supplementary file, with sheet names, page numbers or coordinates.
     validations:
       required: true
+  - type: input
+    id: reproduces
+    attributes:
+      label: Flag ID(s) reproduced (if any)
+      description: If this paper already has flags in Seed42, list their IDs (e.g. audit-science:9407).
+  - type: textarea
+    id: evidence_files
+    attributes:
+      label: Evidence file URLs and SHA-256 hashes
+      description: Links to the public supplementary or figure files you used, with SHA-256 hashes if you have them.
   - type: textarea
     id: reproduce
     attributes:

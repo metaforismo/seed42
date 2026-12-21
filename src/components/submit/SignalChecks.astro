@@ -1,0 +1,31 @@
+---
+/**
+ * The nine signals as checkboxes, from src/lib/taxonomy.ts. Rendered once per mode that needs them; the
+ * workbench keeps the copies in step (they share data-field="signals").
+ */
+import { SIGNALS, SIGNAL_IDS } from '../../lib/taxonomy';
+
+interface Props {
+  prefix: string;
+}
+const { prefix } = Astro.props;
+/** First sentence only, so nine options stay scannable. */
+const short = (t: string) => {
+  const m = t.match(/^.*?[.:](?=\s|$)/);
+  return (m ? m[0] : t).replace(/[:]$/, '.');
+};
+---
+
+<ul class="wb-signals">
+  {
+    SIGNAL_IDS.map((id) => (
+      <li>
+        <input type="checkbox" id={`${prefix}-sig-${id}`} value={id} data-field="signals" />
+        <label for={`${prefix}-sig-${id}`}>
+          <span class="wb-sig-name">{SIGNALS[id].label}</span>
+          <span class="wb-sig-desc">{short(SIGNALS[id].explain)}</span>
+        </label>
+      </li>
+    ))
+  }
+</ul>

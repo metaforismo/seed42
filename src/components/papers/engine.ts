@@ -22,11 +22,13 @@ export interface State {
   kase: boolean;
   /** Only papers where a source says the anomaly changes a reported outcome. */
   impact: boolean;
+  /** Only papers with no case yet whose best live flag can be rerun from public files: ready to reproduce. */
+  checkable: boolean;
   /** '' means the default for the situation: relevance while searching, otherwise ranked. */
   sort: SortId | '';
   page: number;
 }
-export const emptyState = (): State => ({ q: '', signal: '', status: '', source: '', decade: '', kase: false, impact: false, sort: '', page: 1 });
+export const emptyState = (): State => ({ q: '', signal: '', status: '', source: '', decade: '', kase: false, impact: false, checkable: false, sort: '', page: 1 });
 
 export const norm = (s: string) =>
   s
@@ -70,6 +72,7 @@ export type Facets = {
   decade: Record<string, number>;
   kase: number;
   impact: number;
+  checkable: number;
 };
 
 export interface Result {
@@ -83,13 +86,17 @@ const TEXT = 1,
   SOURCE = 8,
   DECADE = 16,
   CASE = 32,
-  IMPACT = 64;
+  IMPACT = 64,
+  CHECKABLE = 128;
+
+/** Ready to reproduce: no Seed42 case yet, and a live flag that can be rerun from public files. */
+const readyToReproduce = (r: SearchRow) => r[12] === 'yes' && !r[8];
 
 export function run(entries: Entry[], s: State): Result {
   const q = norm(s.q).trim();
   const words = q.split(/\s+/).filter(Boolean);
   const doi = looksLikeDoi(s.q) ? normDoi(s.q) : '';
-  const facets: Facets = { signal: {}, status: {}, source: {}, decade: {}, kase: 0, impact: 0 };
+  const facets: Facets = { signal: {}, status: {}, source: {}, decade: {}, kase: 0, impact: 0, checkable: 0 };
   const hits: Entry[] = [];
   const bump = (m: Record<string, number>, k: string) => (m[k] = (m[k] ?? 0) + 1);
 
@@ -103,6 +110,7 @@ export function run(entries: Entry[], s: State): Result {
     if (s.decade && e.decade !== s.decade) fail |= DECADE;
     if (s.kase && !r[8]) fail |= CASE;
     if (s.impact && r[10] !== 'changes-outcome') fail |= IMPACT;
+    if (s.checkable && !readyToReproduce(r)) fail |= CHECKABLE;
 
     // A row counts towards a facet when nothing fails except possibly that facet's own filter.
     if (fail & TEXT) continue;
@@ -114,6 +122,7 @@ export function run(entries: Entry[], s: State): Result {
     if (only === 0 || only === DECADE) if (e.decade) bump(facets.decade, e.decade);
     if ((only === 0 || only === CASE) && r[8]) facets.kase++;
     if ((only === 0 || only === IMPACT) && r[10] === 'changes-outcome') facets.impact++;
+    if ((only === 0 || only === CHECKABLE) && readyToReproduce(r)) facets.checkable++;
     if (only === 0) hits.push(e);
   }
 
@@ -137,7 +146,7 @@ export function run(entries: Entry[], s: State): Result {
   return { hits, facets };
 }
 
-export const isFiltered = (s: State) => !!(s.q.trim() || s.signal || s.status || s.source || s.decade || s.kase || s.impact);
+export const isFiltered = (s: State) => !!(s.q.trim() || s.signal || s.status || s.source || s.decade || s.kase || s.impact || s.checkable);
 
 /** The URL query for a state; defaults are left out so shared links stay short. */
 export function toQuery(s: State): string {
@@ -149,6 +158,7 @@ export function toQuery(s: State): string {
   if (s.decade) p.set('decade', s.decade);
   if (s.kase) p.set('case', '1');
   if (s.impact) p.set('impact', '1');
+  if (s.checkable) p.set('checkable', '1');
   if (s.sort) p.set('sort', s.sort);
   if (s.page > 1) p.set('page', String(s.page));
   const out = p.toString();
@@ -171,6 +181,7 @@ export function fromQuery(search: string, allowed: Partial<Record<'signal' | 'st
   s.sort = pick('sort') as State['sort'];
   s.kase = p.get('case') === '1';
   s.impact = p.get('impact') === '1';
+  s.checkable = p.get('checkable') === '1';
   s.page = Math.max(1, Math.floor(Number(p.get('page'))) || 1);
   return s;
 }

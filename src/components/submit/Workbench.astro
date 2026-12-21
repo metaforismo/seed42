@@ -1,0 +1,398 @@
+---
+/**
+ * The submission workbench: a pre-flight DOI check, five submission modes as sheet tabs, live validation, and an
+ * output panel that opens a prefilled GitHub issue or hands an agent the exact JSON and a `gh` command.
+ *
+ * Progressive enhancement: without JavaScript the whole workbench is hidden (see the <noscript> style on the page)
+ * and the static GitHub form links on /submit do the job. Logic lives in ./submit-engine.ts (pure),
+ * ./lookup.ts (registry lookup), ./hash.ts (local SHA-256) and ./workbench.ts (the DOM).
+ *
+ * Query parameters (from submitUrl() in src/lib/taxonomy.ts): ?kind=&doi=&case=&reproduces=&flag=&type=
+ */
+import '../marks.css';
+import './workbench.css';
+import Field from './Field.astro';
+import SignalChecks from './SignalChecks.astro';
+import { SITE, STATUSES, STATUS_IDS } from '../../lib/taxonomy';
+import { UPDATE_TYPES, ROLES, LIMITS } from './submit-engine';
+
+const tabs = [
+  { id: 'case', label: 'Case', sub: 'or reproduce a flag' },
+  { id: 'update', label: 'Update', sub: 'or a flag did not hold' },
+  { id: 'lead', label: 'Lead', sub: 'a public claim' },
+  { id: 'sweep', label: 'Sweep', sub: 'a large scan' },
+  { id: 'reply', label: 'Author reply', sub: 'right of reply' },
+] as const;
+const config = {
+  repo: SITE.repo,
+  site: SITE.url,
+  statuses: Object.fromEntries(STATUS_IDS.map((id) => [id, STATUSES[id].label])),
+};
+---
+
+<section class="wb" data-wb aria-labelledby="wb-h">
+  <h2 id="wb-h" class="visually-hidden">Submission workbench</h2>
+  <script type="application/json" data-wb-config set:html={JSON.stringify(config).replace(/</g, '\\u003c')} />
+
+  <!-- Pre-flight: the DOI, looked up in the registry before anything else -->
+  <div class="wb-pre">
+    <div class="wb-fx">
+      <label class="wb-fx-name" for="pf-doi">Paper DOI</label>
+      <input
+        class="wb-fx-input mono"
+        id="pf-doi"
+        type="text"
+        inputmode="url"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        placeholder="10.1038/s41586-020-2649-2"
+        aria-describedby="pf-doi-hint"
+        data-field="doi"
+      />
+    </div>
+    <p class="wb-hint wb-pre-hint" id="pf-doi-hint">
+      Paste a DOI or an article link. The workbench checks the registry first, so you don’t duplicate a case or a flag.
+    </p>
+    <div class="wb-msg" data-msg-for="doi" aria-live="polite"></div>
+    <div class="wb-route" data-route aria-live="polite"></div>
+    <div class="wb-prelinks" data-prelinks hidden>
+      <p class="wb-prelinks-h">Before you submit, check what is already public</p>
+      <ul>
+        <li><a data-prelink="issues" href="#" target="_blank" rel="noopener">Open issues on GitHub <span aria-hidden="true">↗</span></a></li>
+        <li><a data-prelink="pubpeer" href="#" target="_blank" rel="noopener">PubPeer comments <span aria-hidden="true">↗</span></a></li>
+        <li><a data-prelink="crossref" href="#" target="_blank" rel="noopener">Crossref notices <span aria-hidden="true">↗</span></a></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Modes -->
+  <div class="wb-tabs" role="tablist" aria-label="What are you submitting?">
+    {
+      tabs.map((t, i) => (
+        <button
+          class="wb-tab"
+          type="button"
+          role="tab"
+          id={`wb-tab-${t.id}`}
+          aria-controls={`wb-panel-${t.id}`}
+          aria-selected={i === 0 ? 'true' : 'false'}
+          tabindex={i === 0 ? 0 : -1}
+          data-tab={t.id}
+        >
+          <span class="wb-tab-label">{t.label}</span>
+          <span class="wb-tab-sub">{t.sub}</span>
+        </button>
+      ))
+    }
+  </div>
+
+  <div class="wb-grid">
+    <form class="wb-form" novalidate data-wb-form>
+      <!-- Case -->
+      <div class="wb-panel" role="tabpanel" id="wb-panel-case" aria-labelledby="wb-tab-case" data-panel="case">
+        <p class="wb-panel-intro">
+          A checkable anomaly in a paper with a DOI. If the paper already has a flag from another project, your own rerun of
+          it becomes its Seed42 case.
+        </p>
+        <Field label="Flags you reproduced" field="reproduces" for="c-reproduces" optional hint="Flag ids from the registry, separated by commas. Ticking a flag above fills this in.">
+          <input id="c-reproduces" class="wb-input mono" type="text" autocomplete="off" spellcheck="false" placeholder="audit-science:9407" aria-describedby="c-reproduces-hint" data-field="reproduces" />
+        </Field>
+        <Field label="Headline" field="headline" for="c-headline" limit={LIMITS.headline} hint="One plain sentence: what does not add up, and where. Numbers, not adjectives. No names.">
+          <input id="c-headline" class="wb-input" type="text" maxlength={LIMITS.headline + 50} aria-describedby="c-headline-hint" data-field="headline" />
+        </Field>
+        <Field label="Signals" field="signals" hint="Tick every kind of anomaly the check shows.">
+          <SignalChecks prefix="c" />
+        </Field>
+        <Field label="Where to look" field="where" for="c-where" limit={LIMITS.where} hint="Figure and panel, sheet, columns and rows, page, or image crop coordinates.">
+          <textarea id="c-where" class="wb-input" rows="2" aria-describedby="c-where-hint" data-field="where"></textarea>
+        </Field>
+
+        <fieldset class="wb-field wb-group" data-field-wrap="evidence">
+          <legend>Evidence files</legend>
+          <p class="wb-hint">Every public file the check uses, pinned by its SHA-256 so everyone checks the same bytes.</p>
+          <ol class="wb-ev" data-evidence></ol>
+          <div class="wb-ev-foot">
+            <button class="btn wb-btn-sm" type="button" data-ev-add>Add another file</button>
+            <p class="wb-privacy">Hashed locally in your browser; nothing is uploaded.</p>
+          </div>
+          <template data-ev-tpl>
+            <li class="wb-ev-row" data-ev-row>
+              <span class="wb-ev-n mono" aria-hidden="true" data-ev-n>1</span>
+              <div class="wb-ev-cells">
+                <div class="wb-ev-cell">
+                  <label class="wb-ev-lab" data-ev-lab="url">Public link</label>
+                  <input class="wb-input mono" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…" data-ev="url" />
+                  <div class="wb-msg" data-ev-msg="url" aria-live="polite"></div>
+                </div>
+                <div class="wb-ev-cell">
+                  <label class="wb-ev-lab" data-ev-lab="sha256">SHA-256</label>
+                  <div class="wb-ev-sha">
+                    <input class="wb-input mono" type="text" autocomplete="off" spellcheck="false" maxlength="80" placeholder="64 hexadecimal characters" data-ev="sha256" />
+                    <span class="wb-file">
+                      <input class="visually-hidden" type="file" data-ev-file />
+                      <label class="btn wb-btn-sm" data-ev-file-lab>Hash local file</label>
+                    </span>
+                  </div>
+                  <p class="wb-ev-note" data-ev-note aria-live="polite"></p>
+                  <div class="wb-msg" data-ev-msg="sha256" aria-live="polite"></div>
+                </div>
+              </div>
+              <button class="wb-ev-del" type="button" data-ev-del>
+                <span aria-hidden="true">×</span><span class="visually-hidden" data-ev-del-label>Remove file</span>
+              </button>
+            </li>
+          </template>
+        </fieldset>
+
+        <Field label="How to reproduce it" field="steps" for="c-steps" limit={LIMITS.steps} hint="Steps anyone can follow on the public files: download, open, compute, compare.">
+          <textarea id="c-steps" class="wb-input" rows="5" aria-describedby="c-steps-hint" data-field="steps"></textarea>
+        </Field>
+        <div class="wb-pair">
+          <Field label="Public script or notebook" field="scriptUrl" for="c-script" optional>
+            <input id="c-script" class="wb-input mono" type="url" inputmode="url" placeholder="https://…" data-field="scriptUrl" />
+          </Field>
+          <Field label="Result" field="result" for="c-result" limit={LIMITS.result} hint="What the check prints.">
+            <input id="c-result" class="wb-input" type="text" placeholder="78 of 80 pairs share five decimals" aria-describedby="c-result-hint" data-field="result" />
+          </Field>
+        </div>
+        <Field label="Chance and look-elsewhere" field="chance" for="c-chance" optional limit={LIMITS.chance} hint="How often this would appear by chance, how you estimated it, and how many comparisons or papers you scanned to find it.">
+          <textarea id="c-chance" class="wb-input" rows="2" aria-describedby="c-chance-hint" data-field="chance"></textarea>
+        </Field>
+        <Field class="wb-field--pencil" label="Innocent explanation considered" field="innocent" for="c-innocent" limit={LIMITS.innocent} hint="What could explain this without anyone doing anything wrong, and whether the evidence fits.">
+          <textarea id="c-innocent" class="wb-input" rows="3" aria-describedby="c-innocent-hint" data-field="innocent"></textarea>
+        </Field>
+        <Field label="Earlier public reports" field="firstReported" for="c-first" optional hint="One https:// link per line: PubPeer, a post, the flag’s source page. Filled in when you reproduce a flag.">
+          <textarea id="c-first" class="wb-input mono" rows="2" placeholder="https://…" aria-describedby="c-first-hint" data-field="firstReported"></textarea>
+        </Field>
+      </div>
+
+      <!-- Update -->
+      <div class="wb-panel" role="tabpanel" id="wb-panel-update" aria-labelledby="wb-tab-update" data-panel="update" hidden>
+        <p class="wb-panel-intro">
+          News about a paper already in the registry: a journal notice, a public response, new evidence, an error in our
+          entry, or your rerun of a flag that did not hold.
+        </p>
+        <Field label="Case id" field="caseId" for="u-case" optional hint="For a paper with a Seed42 case. Without one, the DOI above is used.">
+          <input id="u-case" class="wb-input mono" type="text" autocomplete="off" spellcheck="false" placeholder="S42-0001" aria-describedby="u-case-hint" data-field="caseId" />
+        </Field>
+        <Field label="What changed" field="updateType" for="u-type">
+          <select id="u-type" class="wb-input" data-field="updateType">
+            <option value="">Choose one</option>
+            {UPDATE_TYPES.map((t) => <option value={t.id}>{t.label}</option>)}
+          </select>
+        </Field>
+        <div data-when="updateType=status-change" hidden>
+          <Field label="Proposed status" field="proposedStatus" for="u-status">
+            <select id="u-status" class="wb-input" data-field="proposedStatus">
+              <option value="">Choose one</option>
+              {STATUS_IDS.map((id) => <option value={id}>{STATUSES[id].label}</option>)}
+            </select>
+          </Field>
+        </div>
+        <div data-when="updateType=not-reproduced" hidden>
+          <Field label="The flag that did not hold" field="flag" for="u-flag" hint="Flag id, such as audit-science:9407. Flags on this paper are suggested once the DOI is found.">
+            <input id="u-flag" class="wb-input mono" type="text" list="u-flag-list" autocomplete="off" spellcheck="false" placeholder="audit-science:9407" aria-describedby="u-flag-hint" data-field="flag" />
+            <datalist id="u-flag-list" data-flag-list></datalist>
+          </Field>
+        </div>
+        <Field label="Details" field="text" for="u-text" limit={LIMITS.text} hint="What changed. Quote statements word for word in quotation marks and link them; otherwise say it is a summary.">
+          <textarea id="u-text" class="wb-input" rows="5" aria-describedby="u-text-hint" data-field="text"></textarea>
+        </Field>
+        <Field label="Sources" field="sources" for="u-sources" hint="One https:// link per line: the notice, the response, your script or files.">
+          <textarea id="u-sources" class="wb-input mono" rows="3" placeholder="https://…" aria-describedby="u-sources-hint" data-field="sources"></textarea>
+        </Field>
+      </div>
+
+      <!-- Lead -->
+      <div class="wb-panel" role="tabpanel" id="wb-panel-lead" aria-labelledby="wb-tab-lead" data-panel="lead" hidden>
+        <p class="wb-panel-intro">
+          A public claim that is not yet tied to a DOI, or not yet checkable. A lead is not a finding, and leads never name
+          people.
+        </p>
+        <Field label="The claim" field="claim" for="l-claim" limit={LIMITS.claim} hint="What was claimed, about which kind of paper, in one or two sentences. Leave out names and motives.">
+          <textarea id="l-claim" class="wb-input" rows="3" aria-describedby="l-claim-hint" data-field="claim"></textarea>
+        </Field>
+        <Field label="Signals" field="signals">
+          <SignalChecks prefix="l" />
+        </Field>
+        <Field label="Public sources" field="sources" for="l-sources" hint="One https:// link per line. Private messages can’t be used.">
+          <textarea id="l-sources" class="wb-input mono" rows="3" placeholder="https://…" aria-describedby="l-sources-hint" data-field="sources"></textarea>
+        </Field>
+        <Field label="Why it isn’t a case yet" field="whyNotACase" for="l-why" optional limit={LIMITS.whyNotACase}>
+          <textarea id="l-why" class="wb-input" rows="2" data-field="whyNotACase"></textarea>
+        </Field>
+      </div>
+
+      <!-- Sweep -->
+      <div class="wb-panel" role="tabpanel" id="wb-panel-sweep" aria-labelledby="wb-tab-sweep" data-panel="sweep" hidden>
+        <p class="wb-panel-intro">A large scan that flags many papers at once, published by a team, a project or a tool.</p>
+        <div class="wb-pair">
+          <Field label="Name" field="sweepName" for="s-name" limit={LIMITS.sweepName}>
+            <input id="s-name" class="wb-input" type="text" data-field="sweepName" />
+          </Field>
+          <Field label="Run by" field="sweepBy" for="s-by" limit={LIMITS.sweepBy} hint="Team, project or tool. A person only if they published under their name.">
+            <input id="s-by" class="wb-input" type="text" aria-describedby="s-by-hint" data-field="sweepBy" />
+          </Field>
+        </div>
+        <Field label="Published" field="published" for="s-published">
+          <input id="s-published" class="wb-input mono wb-input--date" type="date" data-field="published" />
+        </Field>
+        <Field label="Signals" field="signals">
+          <SignalChecks prefix="s" />
+        </Field>
+        <div class="wb-pair">
+          <Field label="Scanned" field="scanned" for="s-scanned" hint="What and how many.">
+            <input id="s-scanned" class="wb-input" type="text" placeholder="12,400 papers with source data" aria-describedby="s-scanned-hint" data-field="scanned" />
+          </Field>
+          <Field label="Flagged" field="flagged" for="s-flagged" hint="How many, by what rule.">
+            <input id="s-flagged" class="wb-input" type="text" placeholder="214 papers" aria-describedby="s-flagged-hint" data-field="flagged" />
+          </Field>
+        </div>
+        <Field label="Method" field="method" for="s-method">
+          <textarea id="s-method" class="wb-input" rows="3" data-field="method"></textarea>
+        </Field>
+        <Field class="wb-field--pencil" label="Caveat" field="caveat" for="s-caveat" limit={LIMITS.caveat} hint="What the scan cannot see, and its likely false-positive rate.">
+          <textarea id="s-caveat" class="wb-input" rows="3" aria-describedby="s-caveat-hint" data-field="caveat"></textarea>
+        </Field>
+        <Field label="Results file" field="resultsUrl" for="s-results" optional hint="The list of flagged papers, ideally a CSV with DOIs.">
+          <input id="s-results" class="wb-input mono" type="url" inputmode="url" placeholder="https://…" aria-describedby="s-results-hint" data-field="resultsUrl" />
+        </Field>
+        <Field label="Sources" field="sources" for="s-sources" hint="One https:// link per line.">
+          <textarea id="s-sources" class="wb-input mono" rows="2" placeholder="https://…" aria-describedby="s-sources-hint" data-field="sources"></textarea>
+        </Field>
+      </div>
+
+      <!-- Reply -->
+      <div class="wb-panel" role="tabpanel" id="wb-panel-reply" aria-labelledby="wb-tab-reply" data-panel="reply" hidden>
+        <p class="wb-panel-intro">
+          For authors, journal editors and institutions connected to a paper in the registry. Your reply is published in full,
+          unedited, on the paper’s page with its date.
+        </p>
+        <Field label="Case id" field="caseId" for="r-case" optional hint="A Seed42 case looks like S42-0001. For a paper with only a flag, the DOI above is used.">
+          <input id="r-case" class="wb-input mono" type="text" autocomplete="off" spellcheck="false" placeholder="S42-0001" aria-describedby="r-case-hint" data-field="caseId" />
+        </Field>
+        <Field label="Your relationship to the paper" field="role">
+          <div class="wb-radios">
+            {
+              ROLES.map((r) => (
+                <span class="wb-radio">
+                  <input type="radio" name="wb-role" id={`r-role-${r.id}`} value={r.id} data-field="role" />
+                  <label for={`r-role-${r.id}`}>{r.label}</label>
+                </span>
+              ))
+            }
+          </div>
+        </Field>
+        <Field label="In a few words" field="roleDetail" for="r-role-detail" optional>
+          <input id="r-role-detail" class="wb-input" type="text" placeholder="Corresponding author" data-field="roleDetail" />
+        </Field>
+        <Field label="Your reply" field="reply" for="r-reply" hint="Quoted in full on the paper’s page, exactly as you write it.">
+          <textarea id="r-reply" class="wb-input" rows="7" aria-describedby="r-reply-hint" data-field="reply"></textarea>
+        </Field>
+        <Field label="Supporting links" field="links" for="r-links" optional hint="One https:// link per line: raw data, a correction notice, lab records.">
+          <textarea id="r-links" class="wb-input mono" rows="3" placeholder="https://…" aria-describedby="r-links-hint" data-field="links"></textarea>
+        </Field>
+        <div class="pencil-box wb-reassure">
+          <p>
+            Prefer not to reply in public? Say so in the issue and an editor will give you a private contact. If your reply or
+            data give an ordinary explanation, the entry is marked “Explained” and stays up as a record that it was checked.
+          </p>
+        </div>
+      </div>
+
+      <!-- Credit and method: shared by every mode except the reply -->
+      <fieldset class="wb-credit" data-credit>
+        <legend>Credit and method</legend>
+        <div class="wb-pair">
+          <Field label="Name or handle" field="foundName" for="fb-name" optional limit={LIMITS.foundName} hint="Leave blank to stay anonymous. No email addresses.">
+            <input id="fb-name" class="wb-input" type="text" autocomplete="off" aria-describedby="fb-name-hint" data-field="foundName" />
+          </Field>
+          <Field label="Tool or AI model" field="foundTool" for="fb-tool" limit={LIMITS.foundTool} hint="Model and version, plus any scanner, so the method can be audited.">
+            <input id="fb-tool" class="wb-input" type="text" autocomplete="off" placeholder="Python 3.12 + pandas; or a model name and version" aria-describedby="fb-tool-hint" data-field="foundTool" />
+          </Field>
+        </div>
+        <Field label="Prompt or method" field="foundPrompt" for="fb-prompt" optional limit={LIMITS.foundPrompt} hint="The prompt you gave, or a link to it.">
+          <textarea id="fb-prompt" class="wb-input" rows="2" aria-describedby="fb-prompt-hint" data-field="foundPrompt"></textarea>
+        </Field>
+      </fieldset>
+
+      <!-- Pre-flight checks: case only -->
+      <fieldset class="wb-checks" data-checks>
+        <legend>Pre-flight checks</legend>
+        <ul class="wb-checklist-in">
+          <li>
+            <input type="checkbox" id="ck-doi" data-field="chkDoiIndex" />
+            <label for="ck-doi">I checked the registry for this DOI <span class="wb-auto" data-auto-doi hidden>(done by this page)</span></label>
+          </li>
+          <li>
+            <input type="checkbox" id="ck-issues" data-field="chkExistingIssues" />
+            <label for="ck-issues">I checked open issues on GitHub for this DOI</label>
+          </li>
+          <li>
+            <input type="checkbox" id="ck-pubpeer" data-field="chkPubpeer" />
+            <label for="ck-pubpeer">I checked PubPeer <span class="wb-opt">(optional)</span></label>
+          </li>
+          <li>
+            <input type="checkbox" id="ck-crossref" data-field="chkCrossref" />
+            <label for="ck-crossref">I checked Crossref for corrections or retractions <span class="wb-opt">(optional)</span></label>
+          </li>
+        </ul>
+        <div class="wb-msg" data-msg-for="chkPubpeer" aria-live="polite"></div>
+      </fieldset>
+      <div class="wb-msg" data-msg-for="kind" aria-live="polite"></div>
+    </form>
+
+    <!-- Output -->
+    <aside class="wb-out" aria-labelledby="wb-out-h">
+      <div class="wb-out-in">
+        <div class="wb-out-head">
+          <h3 id="wb-out-h" class="wb-out-title">Your submission</h3>
+          <p class="wb-ready" data-ready-line aria-live="polite">
+            <span class="cell" data-ready-cell aria-hidden="true"></span>
+            <span data-ready-text>Fill in the form to prepare it.</span>
+          </p>
+        </div>
+
+        <div class="wb-out-tabs" role="tablist" aria-label="How to submit">
+          <button class="wb-out-tab" type="button" role="tab" id="wb-o-web" aria-controls="wb-op-web" aria-selected="true" data-otab="web">Open on GitHub</button>
+          <button class="wb-out-tab" type="button" role="tab" id="wb-o-json" aria-controls="wb-op-json" aria-selected="false" tabindex="-1" data-otab="json">Agent JSON and CLI</button>
+        </div>
+
+        <div class="wb-op" role="tabpanel" id="wb-op-web" aria-labelledby="wb-o-web" data-opanel="web">
+          <p class="wb-out-label">Issue title</p>
+          <p class="wb-title-preview mono" data-title-preview>[Case]</p>
+          <div class="wb-go">
+            <a class="btn btn-primary wb-go-btn" href={`${SITE.repo}/issues/new`} target="_blank" rel="noopener" aria-disabled="true" data-open>Open on GitHub</a>
+            <button class="btn wb-go-btn" type="button" data-copy-open hidden>Copy body and open a blank issue</button>
+          </div>
+          <p class="wb-go-note" data-go-note>Nothing is sent from this page. GitHub opens with the issue filled in; you review it and press Submit there.</p>
+        </div>
+
+        <div class="wb-op" role="tabpanel" id="wb-op-json" aria-labelledby="wb-o-json" data-opanel="json" hidden>
+          <p class="wb-out-label" data-json-label>JSON for the issue body</p>
+          <pre class="wb-pre-out" tabindex="0" aria-label="Submission preview"><code data-json-out></code></pre>
+          <div class="wb-copy-row">
+            <button class="btn wb-btn-sm" type="button" data-copy="json">Copy JSON</button>
+            <button class="btn wb-btn-sm" type="button" data-copy="gh">Copy gh command</button>
+            <span class="wb-copied" data-copied aria-live="polite"></span>
+          </div>
+          <p class="wb-go-note">
+            Validated against <a class="mono" href="/api/submission.schema.json">/api/submission.schema.json</a>. Title prefix and one
+            <code>```json</code> block are what the checker needs; it replies on the issue within a minute.
+          </p>
+        </div>
+
+        <div class="wb-check-out">
+          <p class="wb-out-label">Checklist</p>
+          <ul class="wb-checklist" data-checklist></ul>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<script>
+  import { initWorkbench } from './workbench';
+  document.querySelectorAll<HTMLElement>('[data-wb]').forEach(initWorkbench);
+</script>

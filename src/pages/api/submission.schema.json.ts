@@ -66,13 +66,10 @@ export async function GET() {
             required: ['steps', 'result'],
             additionalProperties: false,
             properties: {
-              steps: { type: 'string', minLength: 1, description: 'Steps anyone can follow on the public files.' },
+              steps: plain(4000, 'Steps anyone can follow on the public files.'),
               script_url: { ...url, description: 'A public script or notebook that downloads the files and prints the result.' },
-              result: { type: 'string', minLength: 1, description: 'What the check prints, e.g. "78 of 80 pairs share five decimals".' },
-              chance: {
-                type: 'string',
-                description: 'How often this would appear by chance, how you estimated it, and how many comparisons or papers you scanned to find it.',
-              },
+              result: plain(1000, 'What the check prints, e.g. "78 of 80 pairs share five decimals".'),
+              chance: plain(1000, 'How often this would appear by chance, how you estimated it, and how many comparisons or papers you scanned to find it.'),
             },
           },
           innocent_explanation: plain(2000, 'What could explain this without wrongdoing, and whether the evidence fits.'),
@@ -118,7 +115,10 @@ export async function GET() {
         title: 'Update: news about a paper already in the registry (a case, or a flag-only paper by DOI)',
         required: ['kind', 'type', 'text', 'sources', 'found_by'],
         anyOf: [{ required: ['case'] }, { required: ['doi'] }],
-        allOf: [{ if: { properties: { type: { const: 'not-reproduced' } }, required: ['type'] }, then: { required: ['flag'] } }],
+        allOf: [
+          { if: { properties: { type: { const: 'not-reproduced' } }, required: ['type'] }, then: { required: ['flag'] } },
+          { if: { properties: { type: { const: 'status-change' } }, required: ['type'] }, then: { required: ['proposed_status'] } },
+        ],
         additionalProperties: false,
         properties: {
           kind: { const: 'update' },

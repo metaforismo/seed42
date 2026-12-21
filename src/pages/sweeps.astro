@@ -4,7 +4,7 @@ import Base from '../layouts/Base.astro';
 import SignalTag from '../components/SignalTag.astro';
 import PageHead from '../components/explain/PageHead.astro';
 import Reservation from '../components/explain/Reservation.astro';
-import { fmtDate, newLeadUrl } from '../lib/taxonomy';
+import { fmtDate, submitUrl } from '../lib/taxonomy';
 import { getFlags, FLAG_SOURCES } from '../lib/flags';
 import { papersCounts } from '../lib/api-v2';
 
@@ -80,7 +80,7 @@ const rowCount = 10 + maxExtras;
         }
       </ul>
       <p class="imp-note">
-        Imported flags are the source’s claims. We show their headline as a quote, link to their report and have not rerun them.{' '}
+        Imported flags are the source’s claims. Our editors restate each one in Seed42’s format beside the source’s own headline and link to their report, without rerunning it.{' '}
         <a href="/principles#flags">How we treat flags</a>
       </p>
     </section>
@@ -198,7 +198,7 @@ const rowCount = 10 + maxExtras;
         </p>
       </div>
       <p class="missing">
-        Know a sweep that is missing? <a href={newLeadUrl}>Tell us about it</a>, with a link to the public write-up.
+        Know a sweep that is missing? <a href={submitUrl({ kind: 'sweep' })}>Tell us about it</a>, with a link to the public write-up.
       </p>
     </section>
   </div>

@@ -1,0 +1,115 @@
+---
+/**
+ * The work queue: papers flagged by other projects that nobody independent has rerun yet, in the API's order
+ * (checkable from public files first, then outcome-changing impact, then citations).
+ *
+ * - The server renders the summary, the filter bar and the first page from queue(50), so the page works without
+ *   JavaScript and can be indexed. Without JavaScript all 50 rows show and the filters are hidden.
+ * - The browser shows 25 rows a page and, at the first interaction (or when idle), loads /api/v2/queue.json and
+ *   filters, counts and pages locally. Only one page of rows is ever in the DOM.
+ * - State lives in the URL: ?q=&signal=&checkable=&impact=1&page=
+ *
+ * Filtering in ./queue-engine.ts, rows in ./queue-row.ts (browser) and ./QueueItem.astro (server).
+ */
+import '../marks.css';
+import './queue.css';
+import QueueItem from './QueueItem.astro';
+import { queue, queueCounts } from '../../lib/api-v2';
+import { FLAG_SOURCES } from '../../lib/flags';
+import { SIGNALS, SIGNAL_IDS } from '../../lib/taxonomy';
+import { PAGE_SIZE, fmtInt, type QueueItem as Item } from './queue-engine';
+import type { RowDict } from './queue-row';
+
+const items = (await queue(50)) as unknown as Item[];
+const counts = await queueCounts();
+const dict: RowDict = {
+  signals: Object.fromEntries(SIGNAL_IDS.map((id) => [id, SIGNALS[id].label])),
+  sources: Object.fromEntries(Object.values(FLAG_SOURCES).map((s) => [s.id, s.label])),
+};
+const signalOpts = SIGNAL_IDS.filter((id) => counts.by_signal[id]).map((id) => ({ id, label: SIGNALS[id].label, n: counts.by_signal[id] }));
+const pages = Math.max(1, Math.ceil(counts.total_eligible / PAGE_SIZE));
+const metrics = [
+  { n: counts.total_eligible, label: 'Waiting for a reproduction' },
+  { n: counts.checkable_yes, label: 'Checkable from public files' },
+  { n: counts.checkable_partly, label: 'Partly checkable' },
+  { n: counts.changes_outcome, label: 'Source says it changes an outcome' },
+];
+---
+
+<section class="q" data-queue aria-label="Work queue">
+  <script type="application/json" data-q-dict set:html={JSON.stringify({ ...dict, total: counts.total_eligible }).replace(/</g, '\\u003c')} />
+
+  <dl class="q-sum">
+    {
+      metrics.map((m) => (
+        <div class="q-sum-cell">
+          <dt>{m.label}</dt>
+          <dd class="mono">{fmtInt(m.n)}</dd>
+        </div>
+      ))
+    }
+  </dl>
+  <p class="q-sum-links">
+    <a class="mono" href="/api/v2/queue.json">/api/v2/queue.json</a>
+    <span aria-hidden="true">·</span>
+    <a href="/agents#reproduce-a-flag">How to reproduce a flag</a>
+  </p>
+
+  <form class="q-bar" role="search" data-q-form hidden>
+    <div class="q-bar-search">
+      <label for="q-search">Search</label>
+      <input id="q-search" class="q-input" type="search" autocomplete="off" spellcheck="false" placeholder="Title, journal, DOI or rule" data-q="q" />
+    </div>
+    <div class="q-bar-field">
+      <label for="q-signal">Signal</label>
+      <select id="q-signal" class="q-input" data-q="signal">
+        <option value="">Any signal</option>
+        {signalOpts.map((o) => <option value={o.id} data-label={o.label}>{o.label} ({fmtInt(o.n)})</option>)}
+      </select>
+    </div>
+    <div class="q-bar-field">
+      <label for="q-checkable">Checkable</label>
+      <select id="q-checkable" class="q-input" data-q="checkable">
+        <option value="">Any</option>
+        <option value="yes" data-label="Public files">Public files ({fmtInt(counts.checkable_yes)})</option>
+        <option value="partly" data-label="Partly public">Partly public ({fmtInt(counts.checkable_partly)})</option>
+      </select>
+    </div>
+    <div class="q-bar-check">
+      <input id="q-impact" type="checkbox" data-q="impact" />
+      <label for="q-impact">Changes the outcome, per the source <span class="q-n mono" data-q-impact-n>({fmtInt(counts.changes_outcome)})</span></label>
+    </div>
+  </form>
+
+  <div class="q-status">
+    <p class="q-count" aria-live="polite" data-q-count>
+      Showing the first {fmtInt(Math.min(items.length, PAGE_SIZE))} of {fmtInt(counts.total_eligible)} papers, best first.
+    </p>
+    <button class="q-reset" type="button" data-q-reset hidden>Clear filters</button>
+  </div>
+
+  <div class="q-list" data-q-list>
+    {items.map((it, i) => <QueueItem item={it} rank={i + 1} dict={dict} />)}
+  </div>
+
+  <div class="pencil-box q-empty" data-q-empty hidden>
+    <p>No paper in the queue matches these filters. That only means none is waiting with this combination.</p>
+  </div>
+
+  <nav class="q-pager" aria-label="Queue pages" data-q-pager hidden>
+    <button class="btn q-page-btn" type="button" data-q-prev>Previous</button>
+    <span class="q-page mono" data-q-page>1 / {pages}</span>
+    <button class="btn q-page-btn" type="button" data-q-next>Next</button>
+  </nav>
+
+  <noscript>
+    <p class="q-noscript">
+      The first {items.length} papers are shown. The full queue is in <a class="mono" href="/api/v2/queue.json">/api/v2/queue.json</a>.
+    </p>
+  </noscript>
+</section>
+
+<script>
+  import { initQueue } from './queue-client';
+  document.querySelectorAll<HTMLElement>('[data-queue]').forEach(initQueue);
+</script>

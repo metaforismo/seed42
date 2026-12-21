@@ -269,12 +269,27 @@ export async function getPaper(doi: string): Promise<Paper | undefined> {
   return (await getPapers()).find((p) => p.doi === k);
 }
 
+export type Checkable = 'yes' | 'partly' | 'no' | null;
+export const CHECKABLE_RANK = { yes: 0, partly: 1, null: 2, no: 3 } as const;
+
+/** The most reproducible live flag on a paper: yes, partly, no, or null when none is written up. */
+export function checkableOf(p: Paper): Checkable {
+  const vals = p.reports.filter((r) => r.kind === 'flag' && !r.gone).map((r) => r.writeup?.checkable ?? null);
+  return (
+    vals.sort(
+      (a, b) =>
+        CHECKABLE_RANK[String(a) as keyof typeof CHECKABLE_RANK] -
+        CHECKABLE_RANK[String(b) as keyof typeof CHECKABLE_RANK],
+    )[0] ?? null
+  );
+}
+
 /**
  * The compact search index the /papers page loads in the browser.
  * Positional rows keep it small: 2,000 papers ≈ 90 KB gzipped.
  * Field order is part of the contract; append new fields at the end.
  */
-export const SEARCH_FIELDS = ['slug', 'doi', 'title', 'journal', 'year', 'citations', 'status', 'signals', 'case', 'sources', 'impact', 'reported'] as const;
+export const SEARCH_FIELDS = ['slug', 'doi', 'title', 'journal', 'year', 'citations', 'status', 'signals', 'case', 'sources', 'impact', 'reported', 'checkable'] as const;
 export type SearchRow = [
   slug: string,
   doi: string,
@@ -288,6 +303,7 @@ export type SearchRow = [
   sources: string[],
   impact: Impact | null,
   reported: string,
+  checkable: Checkable,
 ];
 
 export function searchRow(p: Paper): SearchRow {
@@ -304,5 +320,6 @@ export function searchRow(p: Paper): SearchRow {
     [...new Set(p.reports.map((r) => r.source))],
     p.impact ?? null,
     p.firstReported,
+    checkableOf(p),
   ];
 }
